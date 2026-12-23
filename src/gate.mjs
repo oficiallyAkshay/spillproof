@@ -16,6 +16,7 @@ import { packList } from './tarball.mjs';
 import { runGitleaks } from './gitleaks.mjs';
 import { verifyFrozen, hasFixtures, ROOT } from './selfcheck.mjs';
 import { loadRepoSettings, REPO_SETTINGS_FILE } from './reposettings.mjs';
+import { nameRule, bytesRule, textRule } from './exports.mjs';
 import { loadPolicy, lineAllowed, fileRuleAllowed, pathAllowed, withPackageAllow } from './policy.mjs';
 
 const MAX_TEXT = 5 * 1024 * 1024;
@@ -75,8 +76,8 @@ export function runGate(target, opts = {}) {
   // A configured pattern file that cannot be read, or a line of it that does not compile, is a finding named by role, never by path.
   const pat = loadPatterns(opts.patternFile);
   for (const p of pat.problems) add(p.rule, 'pattern-file', p.line);
-  const scan = makeTextScanner({ lists, patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy });
-  const scanLine = (file, line, text) => { for (const r of scan(text)) if (!lineAllowed(policy, file, text, r) && !fileRuleAllowed(policy, file, r)) add(r, file, line); };
+  const scan = makeTextScanner({ lists, patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] } });
+  const scanLine = (file, line, text) => { for (const r of scan(text, file)) if (!lineAllowed(policy, file, text, r) && !fileRuleAllowed(policy, file, r)) add(r, file, line); };
   const denyDirs = opts.denyDirs || DEFAULT_DENY_DIRS;
   const ex = exiftoolPath();
   // The one byte check for a tree file and a file version only history holds: an image's metadata (read from `abs`), else binary content.
@@ -84,6 +85,8 @@ export function runGate(target, opts = {}) {
   const checkBytes = (id, file, abs, read) => {
     const ext = path.extname(file).slice(1).toLowerCase();
     if (IMAGE_EXT.has(ext)) {
+      // A database kept under a picture's name: the first bytes decide, not the name.
+      try { const fd = fs.openSync(abs, 'r'); const head = Buffer.alloc(16); fs.readSync(fd, head, 0, 16, 0); fs.closeSync(fd); const byHead = bytesRule(head); if (byHead) add(byHead, id); } catch { /* the image reader reports an unreadable file */ }
       const meta = imageMetadata(abs, ext);
       if (!meta) { if (!pathAllowed(policy, file, 'binary-file')) add('binary-file', id); } else for (const m of meta) { add('image-metadata', id, m.line || 0); scanLine(id, m.line || 0, m.text); }
       if (ex && exiftoolHasMeta(abs)) add('image-metadata', id, 0);
@@ -91,7 +94,9 @@ export function runGate(target, opts = {}) {
     }
     const buf = read();
     if (!buf) return null;
+    const byBytes = bytesRule(buf); if (byBytes) add(byBytes, id);
     if (isBinary(buf)) { if (!IMAGE_EXT.has(ext) && !pathAllowed(policy, file, 'binary-file')) add('binary-file', id); return null; }
+    const byText = textRule(buf.toString('utf8')); if (byText) add(byText, id);
     return buf;
   };
 
@@ -122,6 +127,7 @@ export function runGate(target, opts = {}) {
     const rule = checkPath(f, { dir, denyDirs, policy });
     if (rule) add(rule, f);
     scanLine(f, 0, f);
+    const byName = nameRule(f); if (byName) add(byName, f);
     const buf = checkBytes(f, f, abs, () => {
       if (st.size <= MAX_TEXT) return fs.readFileSync(abs);
       if (rule !== 'secret-file') add('file-too-large', f);
@@ -178,6 +184,7 @@ export function runGate(target, opts = {}) {
           const meta = metaLine.split(' ');
           if (meta[4][0] === 'D') continue;
           scanLine(`history:${commit}:${file}`, 0, file);
+          const hName = nameRule(file); if (hName) add(hName, `history:${commit}:${file}`);
           const mode = meta[1]; const oid = meta[3];
           const key = `${oid}\0${file}`;
           if (mode !== '160000' && mode !== '120000' && !histSeen.has(key) && headTree.get(file) !== oid) {

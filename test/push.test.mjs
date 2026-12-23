@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { installHook } from '../src/hookinstall.mjs';
 import { ROOT } from '../src/selfcheck.mjs';
-import { mk, sh, GIT_ENV, TEST_LIST, OK_ID } from './helpers.mjs';
+import { mk, sh, GIT_ENV, TEST_LIST, OK_ID, freshList } from './helpers.mjs';
 
 // A global git setting such as a shared hooks folder must not reach the hook install of these tests.
 process.env.GIT_CONFIG_GLOBAL = '/dev/null'; process.env.GIT_CONFIG_NOSYSTEM = '1';
@@ -46,7 +46,7 @@ function world() {
   const inst = installHook(work);
   assert.ok(inst.ok, inst.message);
   const home = mk('home-');
-  const env = { ...GIT_ENV, HOME: home, SPILLPROOF_CLI: BIN, SPILLPROOF_WORDLIST: TEST_LIST, SPILLPROOF_FINDINGS_DIR: mk('find-') };
+  const env = { ...GIT_ENV, HOME: home, SPILLPROOF_CLI: BIN, SPILLPROOF_WORDLIST: freshList(), SPILLPROOF_FINDINGS_DIR: mk('find-') };
   const hookFile = path.join(work, '.git', 'hooks', 'pre-push');
   return {
     base, remote, work, home, env, hookFile,

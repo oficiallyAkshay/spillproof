@@ -9,7 +9,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { findingsDir as defFindingsDir, baseDir } from './env.mjs';
-import { git } from './files.mjs';
+import { nameRule, bytesRule, textRule, isNotePath } from './exports.mjs';
+import { git, readBlobs } from './files.mjs';
 import { readCommits, checkIdentities, readTagChain } from './identity.mjs';
 import { openPrivateList, privateListSource } from './wordlist.mjs';
 import { makeTextScanner, loadPatterns } from './content.mjs';
@@ -25,11 +26,9 @@ const ZERO = /^0+$/;
 const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 export const DEFAULT_OWN_ROOT_BRANCHES = ['badges', 'footfall'];
 const CACHE_TIPS = 300;
+const MAX_LIST_AGE_HOURS = 48;
 
-// Private notes: a Claude memory folder, MEMORY.md, a projects/<name>/inbox, and a note file with its front matter.
-const NOTE_PATHS = [/(^|\/)\.claude\/(.+\/)?memory(\/|$)/i, /(^|\/)MEMORY\.md$/, /(^|\/)projects\/[^/]+\/inbox(\/|\.|$)/i];
-const NOTE_FRONT = /^---\n[\s\S]*?\bmetadata:\s*\n\s+type:\s*(?:user|feedback|project|reference)\b/;
-export const isNotePath = (p) => NOTE_PATHS.some((re) => re.test(p));
+export { isNotePath };
 
 const version = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return '0'; } };
 const digest = (file) => { try { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); } catch { return null; } };
@@ -121,14 +120,20 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
   const ci = opts.ci || null;
   const list = ci ? { list: null } : openPrivateList(opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings, env));
   if (!ci && !list.list) return fail(`${list.why}: set SPILLPROOF_WORDLIST to the list file (or build one with spillproof-wordlist)`);
+  // The list must be fresh: a list built more than two days ago stops the push, and the refusal says how to rebuild it.
+  const listFile = ci ? '' : opts.wordlist || privateListSource(opts.wordlistSettings, env).file;
+  if (!ci) {
+    const ageHours = (Date.now() - fs.statSync(listFile).mtimeMs) / 3600000;
+    if (ageHours > (opts.maxListAgeHours ?? MAX_LIST_AGE_HOURS)) return fail('the private word list is more than 2 days old: rebuild it with spillproof-wordlist (name your private clones, or pass your list settings file), then push again');
+  }
   const pat = loadPatterns(opts.patternFile);
   if (pat.problems.length) return fail('the pattern file in your settings cannot be used: fix it, then push again');
   const tool = gitleaksFault();
   if (tool) return fail(tool);
   const policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
-  const scan = makeTextScanner({ lists: ci ? [] : [list.list], patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy });
+  const scan = makeTextScanner({ lists: ci ? [] : [list.list], patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] } });
   const add = (rule, file, line = 0) => findings.push({ rule, file, line });
-  const scanLine = (file, line, text) => { for (const r of scan(text)) if (!lineAllowed(policy, file, text, r) && !fileRuleAllowed(policy, file, r)) add(r, file, line); };
+  const scanLine = (file, line, text) => { for (const r of scan(text, file)) if (!lineAllowed(policy, file, text, r) && !fileRuleAllowed(policy, file, r)) add(r, file, line); };
 
   // 2. The remote's main, and its first commits.
   const remoteInfo = ci ? (ci.base ? { main: ci.base } : { empty: true }) : askRemote(dir, url || remote, env);
@@ -146,7 +151,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
   // 3. The commits the remote lacks: reachable from a pushed tip, not from anything the remote is known to hold.
   const held = localCommits(dir, [...(remoteInfo.main ? [remoteInfo.main] : []), ...(remoteInfo.holds || []), ...refs.map((e) => e.rsha)]);
   const remoteExcl = ['--not', ...held];
-  const wordFile = ci ? '' : opts.wordlist || privateListSource(opts.wordlistSettings, env).file;
+  const wordFile = listFile;
   const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digest(wordFile || ''), digest(opts.patternFile || ''), digest(opts.policyFile || path.join(ROOT, 'policy.json')), opts.allowedNames || [], opts.allowedEmails || [], opts.readCommand || null])).digest('hex');
   const cachedAll = ci ? [] : readCache(env, cacheKey);
   const cached = localCommits(dir, cachedAll);
@@ -193,7 +198,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
     if (!commits) add('history-unreadable', 'history-log');
     for (const { sha, body } of commits || []) body.split('\n').forEach((l, i) => scanLine(`commit:${sha.slice(0, 8)}`, i + 1, l));
     if (shas.length) {
-      const diffs = historyDiff(dir, shas);
+      const diffs = historyDiff(dir, shas); const blobs = [];
       const msgOf = new Map((commits || []).map((c) => [c.sha, c.body]));
       const readable = (text) => scan(text).length === 0;
       if (!diffs) add('history-unreadable', 'history-diff');
@@ -205,21 +210,26 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
             if (meta.split(' ')[4][0] === 'D' || seen.has(file)) continue;
             seen.add(file);
             scanLine(`history:${label}:${file}`, 0, file);
-            if (isNotePath(file)) add('private-notes', `history:${label}:${file}`);
+            const byName = nameRule(file); if (byName) add(byName, `history:${label}:${file}`);
           }
-          const head = new Map(); const addedBy = new Map();
+          const texts = new Map(); const binary = []; const addedBy = new Map();
+          for (const b of sec.blocks) if (b.lines.some((l) => l.startsWith('Binary files '))) binary.push(b.file);
+          for (const [meta, file] of sec.raw) if (meta.split(' ')[4][0] !== 'D' && binary.includes(file)) blobs.push([`history:${label}:${file}`, meta.split(' ')[3]]);
           for (const e of diffAdded(sec.blocks.flatMap((b) => b.lines))) {
             if (e.text === undefined) continue;
             if (!addedBy.has(e.file)) addedBy.set(e.file, []);
             addedBy.get(e.file).push(e.text);
             const f = `history:${label}:${e.file}`;
             scanLine(f, e.line, e.text);
-            if (e.line <= 12 && /\.md$/i.test(e.file)) head.set(e.file, `${head.get(e.file) || ''}${e.text}\n`);
+            texts.set(e.file, `${texts.get(e.file) || ''}${e.text}\n`);
           }
-          for (const [file, text] of head) if (NOTE_FRONT.test(text)) add('private-notes', `history:${label}:${file}`);
+          for (const [file, text] of texts) { const r = textRule(text); if (r) add(r, `history:${label}:${file}`); }
           if (opts.readCommand?.length) toRead.push(...commitItems({ message: msgOf.get(sha), added: [...addedBy].map(([file, lines]) => ({ file, lines })), clean: readable }));
         }
       }
+      // A binary file a push adds is read for the first bytes of a database.
+      const bin = readBlobs(dir, [...new Set(blobs.map((x) => x[1]))]);
+      for (const [id, oid] of blobs) { const r = bytesRule(bin.get(oid)); if (r) add(r, id); }
       // Secrets: gitleaks over the same commits.
       const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
       const outDir = opts.findingsDir || defFindingsDir(env);
