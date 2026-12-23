@@ -1,0 +1,37 @@
+name: Spillproof
+description: Refuses a pull request or push that adds a key, contact detail, message export, notes file, database or old history. Scans only the new commits, by the general rules only.
+author: Spillproof
+branding:
+  icon: shield
+  color: gray-dark
+# The action takes no private list and no hashes. These inputs exist only so that a caller who sets one is refused at start.
+inputs:
+  wordlist:
+    description: Refused. The action takes no private list.
+    required: false
+    default: ""
+  hashes:
+    description: Refused. The action takes no hashes.
+    required: false
+    default: ""
+  private-list:
+    description: Refused. The action takes no private list.
+    required: false
+    default: ""
+  config:
+    description: Refused. The action takes no settings file.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: screen the new commits
+      shell: sh
+      env:
+        EVENT: ${{ github.event_name }}
+        BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ACTION_PATH: ${{ github.action_path }}
+        REFUSED: ${{ inputs.wordlist }}${{ inputs.hashes }}${{ inputs.private-list }}${{ inputs.config }}
+      run: sh "${ACTION_PATH}/action/run.sh"

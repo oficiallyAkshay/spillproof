@@ -68,6 +68,24 @@ jobs:
 
 This repository's own ci runs the same steps on its test fixture (`fixtures/stranger/repo`), with the package packed from the checkout in place of the published one.
 
+## In ci: the action
+
+One step, no secret, no private list. It screens only the commits a pull request or a push adds. Pin it to the full commit id of a release.
+
+```yaml
+on: [pull_request, push]
+permissions: { contents: read }
+jobs:
+  spillproof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<full commit id>
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: oficiallyAkshay/spillproof@<full commit id of a release>
+```
+
+It refuses to start when it is given a private list, hashes or a settings file. The log holds the repository's rule ids and counts only. The full scan (`spillproof .`) stays in the release step.
+
 ## Limits
 
 - **A name in none of the folders you named is not on the list.** The list knows only the names it was built from: your git settings, your account and home path, and the folders you named. A client or project name that is in none of them is not caught. Add the folder, or put the names one per line in a file and pass it with `--extra-file`, then build the list again. Encoded forms (base64, reversed text) are not checked.
