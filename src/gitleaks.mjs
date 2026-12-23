@@ -10,6 +10,7 @@ import { cleanEnv, findTool, findNonExecutable } from './env.mjs';
 const FOUND = findTool('gitleaks', ['/usr/local/bin/gitleaks', '/opt/homebrew/bin/gitleaks', '/usr/bin/gitleaks']) || 'gitleaks (not found on PATH)';
 // The session hook passes its own environment to textFindings, which names the program for that call only.
 let NAMED = process.env.SPILLPROOF_GITLEAKS;
+export const GITLEAKS = NAMED || FOUND;
 const bin = () => NAMED || FOUND;
 
 // The default rules, plus one reviewed allowance: a PostHog project key (phc_) is public by design (an app or a page ships it to every user;
