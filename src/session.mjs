@@ -77,7 +77,7 @@ export function publishingCalls(command, cwd) {
       const wrap = path.basename(words[0] ?? '');
       if (m) { env[m[1]] = m[2]; words = words.slice(1); continue; }
       if (KEYWORDS.has(words[0])) { words = words.slice(1); continue; }
-      if (wrap === 'busybox' && SHELLS.has(path.basename(words[1] ?? ''))) { words = words.slice(1); continue; }
+      if (wrap === 'busybox') { words = words.slice(1); continue; }   // transparent: the applet is parsed as the command
       if (!Object.hasOwn(PREFIXES, wrap)) break;
       words = words.slice(1);
       let split = null;
