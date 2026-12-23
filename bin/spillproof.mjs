@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { parseCli, usageFail } from '../src/cli.mjs';
 import { runGate } from '../src/gate.mjs';
@@ -12,13 +13,30 @@ import { runPush, pushReport, loadPushConfig } from '../src/push.mjs';
 
 const NAME = 'spillproof';
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --install-hook [repo] | --selfcheck`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [repo] | --install-hook [repo] | --selfcheck`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, remote: { type: 'string' }, url: { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
 if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not both', USAGE);
+// --ci screens the commits a pull request or a push adds (head, not base) by the general rules only. It takes no private list,
+// no hashes and no settings file, and refuses to start when it is given one, by flag or by environment.
+if (flags.ci) {
+  const given = ['config', 'wordlist', 'hashes'].filter((o) => flags[o] !== undefined).map((o) => `--${o}`);
+  const envGiven = ['SPILLPROOF_WORDLIST', 'SPILLPROOF_HOME', 'SPILLPROOF_PRIVATE_LIST', 'SPILLPROOF_CONFIG'].filter((v) => process.env[v]);
+  if (given.length || envGiven.length) usageFail(NAME, '--ci uses the general rules only and takes no private list, hashes or settings file', USAGE);
+  const sha = /^[0-9a-f]{40}([0-9a-f]{24})?$/; const zero = /^0+$/;
+  const base = flags.base && !zero.test(flags.base) ? flags.base : '';
+  if (base && !sha.test(base)) usageFail(NAME, '--base must be a full commit id', USAGE);
+  const repo = path.resolve(positionals[0] || '.');
+  const say = (l) => console.error(`${NAME} ci: ${l}`);
+  const headRef = flags.head || 'HEAD';
+  const res = runPush({ dir: repo, lines: `${headRef} ${headRef} refs/heads/ci ${base || '0'.repeat(40)}\n`, opts: { ci: { base }, findingsDir: fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-ci-')) } });
+  delete res.record;
+  for (const l of pushReport(res)) say(l);
+  process.exit(res.pass ? 0 : 1);
+}
 // --push reads the lines git gives a pre-push hook on standard input and screens only the commits the remote lacks.
 if (flags.push) {
   const repo = path.resolve(positionals[0] || '.');

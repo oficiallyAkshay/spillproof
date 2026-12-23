@@ -110,19 +110,21 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
   const fail = (m) => { faults.push(m); return result(); };
 
   // 1. What must work before anything is read.
-  const list = openPrivateList(opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings, env));
-  if (!list.list) return fail(`${list.why}: set SPILLPROOF_WORDLIST to the list file (or build one with spillproof-wordlist)`);
+  // CI mode (opts.ci = { base }): general rules only, no private list, the range is the pull request's or push's new commits.
+  const ci = opts.ci || null;
+  const list = ci ? { list: null } : openPrivateList(opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings, env));
+  if (!ci && !list.list) return fail(`${list.why}: set SPILLPROOF_WORDLIST to the list file (or build one with spillproof-wordlist)`);
   const pat = loadPatterns(opts.patternFile);
   if (pat.problems.length) return fail('the pattern file in your settings cannot be used: fix it, then push again');
   const tool = gitleaksFault();
   if (tool) return fail(tool);
   const policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
-  const scan = makeTextScanner({ lists: [list.list], patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy });
+  const scan = makeTextScanner({ lists: ci ? [] : [list.list], patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy });
   const add = (rule, file, line = 0) => findings.push({ rule, file, line });
   const scanLine = (file, line, text) => { for (const r of scan(text)) if (!lineAllowed(policy, file, text, r) && !fileRuleAllowed(policy, file, r)) add(r, file, line); };
 
   // 2. The remote's main, and its first commits.
-  const remoteInfo = askRemote(dir, url || remote, env);
+  const remoteInfo = ci ? (ci.base ? { main: ci.base } : { empty: true }) : askRemote(dir, url || remote, env);
   if (remoteInfo.fault) return fail(remoteInfo.fault);
   let mainRoots = null;
   if (remoteInfo.main) {
@@ -136,9 +138,9 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
   const heldBy = [...(remoteInfo.main ? [remoteInfo.main] : []), ...refs.map((e) => e.rsha)];
   const held = localCommits(dir, heldBy);
   const remoteExcl = ['--not', ...(/^[\w.-]+$/.test(remote) ? [`--remotes=${remote}`] : []), ...held];
-  const wordFile = opts.wordlist || privateListSource(opts.wordlistSettings, env).file;
+  const wordFile = ci ? '' : opts.wordlist || privateListSource(opts.wordlistSettings, env).file;
   const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digest(wordFile || ''), digest(opts.patternFile || ''), digest(opts.policyFile || path.join(ROOT, 'policy.json')), opts.allowedNames || [], opts.allowedEmails || []])).digest('hex');
-  const cachedAll = readCache(env, cacheKey);
+  const cachedAll = ci ? [] : readCache(env, cacheKey);
   const cached = localCommits(dir, cachedAll);
   const tips = [];
   for (const e of refs) {
@@ -231,7 +233,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
         fs.writeFileSync(rec, JSON.stringify({ findings }, null, 2), { mode: 0o600 });
         res.record = rec;
       } catch { /* the counts still print */ }
-    } else if (!faults.length) writeCache(env, cacheKey, cachedAll, tips.map((t) => t.tip));
+    } else if (!faults.length && !ci) writeCache(env, cacheKey, cachedAll, tips.map((t) => t.tip));
     return res;
   }
 }

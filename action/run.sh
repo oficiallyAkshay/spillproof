@@ -1,0 +1,34 @@
+#!/bin/sh
+# Spillproof action: screens the commits a pull request or a push adds. Reads only these variables, set by action.yml:
+# EVENT, BASE, HEAD, DEFAULT_BRANCH, ACTION_PATH, REFUSED (names of inputs that were given, if any).
+set -eu
+if [ -n "${REFUSED:-}" ]; then
+  echo "spillproof: the action uses the general rules only and takes no private list, hashes or settings file" >&2
+  exit 2
+fi
+case "$HEAD" in *[!0-9a-f]*|'') echo "spillproof: no head commit to scan" >&2; exit 2 ;; esac
+case "$BASE" in *[!0-9a-f]*) echo "spillproof: the base is not a commit id" >&2; exit 2 ;; esac
+case "$BASE" in 0*) if [ -z "$(printf '%s' "$BASE" | tr -d 0)" ]; then BASE=""; fi ;; esac
+
+# gitleaks: version pinned, archive checked against its published sha256; skipped when one is already installed.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  tmp="${RUNNER_TEMP:-/tmp}"
+  curl -fsSL -o "$tmp/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+  echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $tmp/gitleaks.tar.gz" | sha256sum -c - >/dev/null
+  tar -xzf "$tmp/gitleaks.tar.gz" -C "$tmp" gitleaks
+  sudo install -m 0755 "$tmp/gitleaks" /usr/local/bin/gitleaks
+fi
+
+# The commits must be here: deepen a shallow checkout only as far as needed.
+fetch() { git fetch -q --no-tags --no-recurse-submodules "$@" 2>/dev/null || true; }
+if [ -z "$BASE" ] && [ "$EVENT" = push ] && [ -n "${DEFAULT_BRANCH:-}" ]; then
+  fetch origin "$DEFAULT_BRANCH"
+  BASE=$(git rev-parse -q --verify "refs/remotes/origin/$DEFAULT_BRANCH^{commit}" 2>/dev/null || true)
+fi
+if ! git cat-file -e "$HEAD^{commit}" 2>/dev/null; then fetch --depth=1 origin "$HEAD"; fi
+if [ -n "$BASE" ] && ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then fetch --depth=1 origin "$BASE"; fi
+if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+  git rev-list "$HEAD" ${BASE:+--not "$BASE"} >/dev/null 2>&1 || fetch --unshallow origin
+fi
+
+exec node "$ACTION_PATH/bin/spillproof.mjs" --ci ${BASE:+--base "$BASE"} --head "$HEAD"
