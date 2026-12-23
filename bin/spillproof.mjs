@@ -8,17 +8,31 @@ import { plantedLeakCheck } from '../src/plantcheck.mjs';
 import { runDiff } from '../src/diffscan.mjs';
 import { installHook } from '../src/hookinstall.mjs';
 import { settingsFault } from '../src/settings.mjs';
+import { runPush, pushReport, loadPushConfig } from '../src/push.mjs';
 
 const NAME = 'spillproof';
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --install-hook [repo] | --selfcheck`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --install-hook [repo] | --selfcheck`;
 const fail = (msg) => usageFail(NAME, msg, USAGE);
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, remote: { type: 'string' }, url: { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
 if (flags.json && flags.report) fail('use --json or --report, not both');
+// --push reads the lines git gives a pre-push hook on standard input and screens only the commits the remote lacks.
+if (flags.push) {
+  const repo = path.resolve(positionals[0] || '.');
+  const say = (l) => console.error(`${NAME} pre-push: ${l}`);
+  const cfg = loadPushConfig(flags.config);
+  if (cfg.fault) { say(`refused: ${cfg.fault}`); process.exit(1); }
+  if (cfg.note) say(cfg.note);
+  let lines = '';
+  try { lines = fs.readFileSync(0, 'utf8'); } catch { /* nothing to push */ }
+  const res = runPush({ dir: repo, lines, remote: flags.remote || '', url: flags.url || '', opts: cfg.opts });
+  for (const l of pushReport(res)) say(l);
+  process.exit(res.pass ? 0 : 1);
+}
 if (flags['install-hook']) {
   const r = installHook(positionals[0] || '.');
   if (!r.ok) fail(r.message);

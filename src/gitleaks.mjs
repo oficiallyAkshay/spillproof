@@ -13,11 +13,12 @@ export const GITLEAKS = process.env.SPILLPROOF_GITLEAKS || findTool('gitleaks', 
 // it can only send events). A PostHog personal key (phx_) and every other secret still fire.
 const GITLEAKS_CONFIG = "[extend]\nuseDefault = true\n\n[allowlist]\ndescription = \"PostHog project keys are public\"\nregexes = ['''^phc_[A-Za-z0-9]{32,}$''']\n";
 
-function pass({ dir, noGit, reportFile, cfg, ign }) {
+function pass({ dir, noGit, reportFile, cfg, ign, logOpts }) {
   fs.writeFileSync(reportFile, '', { mode: 0o600 }); fs.chmodSync(reportFile, 0o600);
   const args = ['detect', '--source', dir, '--redact', '--no-banner', '--log-level', 'error', '--exit-code', '0', '--ignore-gitleaks-allow',
     '--config', cfg, '--gitleaks-ignore-path', ign, '--report-format', 'json', '--report-path', reportFile];
   if (noGit) args.push('--no-git');
+  if (logOpts) args.push('--log-opts', logOpts);
   const r = spawnSync('/bin/sh', ['-c', 'umask 077; exec "$0" "$@"', GITLEAKS, ...args], { env: cleanEnv(), encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
   const why = String(r.stderr || '').split('\n').map((l) => l.trim()).find(Boolean);
   const said = why ? `: ${why.slice(0, 200)}` : '';
@@ -49,6 +50,24 @@ function toolFault() {
 
 // A gitleaks that is present but fails (crash, wrong architecture, not executable, a folder) is a tool fault too.
 const failedFault = (why) => `gitleaks at ${GITLEAKS} failed to run (${why}); reinstall it or point SPILLPROOF_GITLEAKS at a working gitleaks, then run again.`;
+
+// The fault of a gitleaks that is missing or cannot run, or null.
+export const gitleaksFault = () => toolFault();
+
+// One pass over the commits a revision expression names (`<tips> --not <excluded>`), for a push. Same result shape as runGitleaks.
+export function runGitleaksRange({ dir, logOpts, findingsDir, runId }) {
+  const early = toolFault();
+  if (early) return { findings: [], raw: {}, fault: early };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-'));
+  try {
+    const cfg = path.join(tmp, 'gitleaks.toml'); fs.writeFileSync(cfg, GITLEAKS_CONFIG);
+    const ign = path.join(tmp, 'ignore'); fs.mkdirSync(ign);
+    const reportFile = path.join(findingsDir, `${runId}-gitleaks-push.json`);
+    const res = pass({ dir, noGit: false, reportFile, cfg, ign, logOpts });
+    if (res.error) return { findings: [], raw: {}, fault: failedFault(res.error) };
+    return { raw: { push: reportFile }, findings: res.entries.map((e) => ({ rule: String(e.RuleID), file: `history:${String(e.Commit || '').slice(0, 8)}:${e.File}`, line: Number(e.StartLine) || 0 })) };
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
 
 // Returns { findings, raw, fault? } ; raw only goes into the private findings file.
 export function runGitleaks({ dir, isGit, findingsDir, runId }) {

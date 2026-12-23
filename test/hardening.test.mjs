@@ -168,81 +168,60 @@ test('CLI --report on a directory that is not a git repo has commit null and nev
   assert.equal(JSON.parse(r.stdout).commit, null);
 });
 
-// ---- (8) pre-push hook
+// ---- (8) pre-push hook (push mode: test/push.test.mjs holds the cases of what a push scans)
 const HOOK = path.join(ROOT, 'hooks', 'pre-push');
-function runHook(dir, { verdict, extraEnv = {}, sha, pushed } = {}) {
-  const head = sha || sh(dir, ['rev-parse', 'HEAD']).trim();
-  const vf = path.join(mk('verdict-'), 'verdict.txt');
-  if (verdict !== undefined) fs.writeFileSync(vf, verdict.replaceAll('{HEAD}', head));
-  const env = { ...GIT_ENV, SPILLPROOF_CLI: BIN, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: TEST_LIST, SPILLPROOF_VERDICT: vf, ...extraEnv };
-  return spawnSync('sh', [HOOK, 'origin', 'file:///nowhere'], { cwd: dir, env, encoding: 'utf8', input: `refs/heads/main ${pushed || head} refs/heads/main ${'0'.repeat(40)}\n` });
-}
-test('pre-push hook: an annotated tag on the checked-out commit passes; a tag on another commit or a missing id stops the push', () => {
+function pushRepo() {
+  const base = mk('hook-'); const remote = path.join(base, 'remote.git');
+  sh(base, ['init', '-q', '--bare', '-b', 'main', remote]);
   const dir = candidate([CLEAN]);
-  const verdict = 'COMMIT: {HEAD}\nVERDICT: CLEAR\n';
-  sh(dir, ['tag', '-a', 'v1', '-m', 'release']);
-  sh(dir, ['tag', 'light']);
-  const ok = runHook(dir, { verdict, pushed: sh(dir, ['rev-parse', 'v1']).trim() });
-  assert.equal(ok.status, 0, ok.stderr);
-  assert.equal(runHook(dir, { verdict, pushed: sh(dir, ['rev-parse', 'light']).trim() }).status, 0);
+  sh(dir, ['push', '-q', remote, 'main']);
   write(dir, 'docs/next.md', 'next\n'); sh(dir, ['add', '-A']); sh(dir, ['commit', '-q', '-m', 'next']);
-  const other = runHook(dir, { verdict, pushed: sh(dir, ['rev-parse', 'v1']).trim() });
-  assert.equal(other.status, 1);
-  assert.match(other.stderr, /other than the checked-out HEAD/);
-  const none = runHook(dir, { verdict, pushed: 'b'.repeat(40) });
-  assert.equal(none.status, 1);
-  assert.match(none.stderr, /not a commit/);
-});
-test('pre-push hook: clean tree plus a CLEAR verdict for the pushed commit passes', () => {
-  const r = runHook(candidate([CLEAN]), { verdict: 'COMMIT: {HEAD}\nVERDICT: CLEAR\nFINDINGS:\n' });
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-});
-test('pre-push hook: no verdict file, a verdict for another commit, BLOCK or REVIEW all stop the push', () => {
-  const dir = candidate([CLEAN]);
-  for (const v of [undefined, `COMMIT: ${'a'.repeat(40)}\nVERDICT: CLEAR\n`, 'COMMIT: {HEAD}\nVERDICT: BLOCK\n', 'COMMIT: {HEAD}\nVERDICT: REVIEW\n', 'VERDICT: CLEAR\n']) {
-    const r = runHook(dir, { verdict: v });
-    assert.equal(r.status, 1, String(v) + r.stdout + r.stderr);
-  }
-});
-test('pre-push hook: a gate finding stops the push even with a CLEAR verdict', () => {
-  const dir = candidate([CLEAN]);
-  write(dir, 'src/leak.mjs', `export const p = '${USERPATH}';\n`); sh(dir, ['add', '-A']); sh(dir, ['commit', '-q', '-m', 'leak']);
-  const r = runHook(dir, { verdict: 'COMMIT: {HEAD}\nVERDICT: CLEAR\n' });
+  return { dir, remote };
+}
+function runHook({ dir, remote }, { extraEnv = {}, input } = {}) {
+  const head = sh(dir, ['rev-parse', 'HEAD']).trim();
+  const env = { ...GIT_ENV, SPILLPROOF_CLI: BIN, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: TEST_LIST, ...extraEnv };
+  return spawnSync('sh', [HOOK, 'origin', remote], { cwd: dir, env, encoding: 'utf8', input: input ?? `refs/heads/main ${head} refs/heads/main ${sh(dir, ['rev-parse', 'HEAD~1']).trim()}\n` });
+}
+test('pre-push hook: a clean push passes; a finding stops it and prints the rule with a count, never the file', () => {
+  const w = pushRepo();
+  const ok = runHook(w);
+  assert.equal(ok.status, 0, ok.stderr);
+  write(w.dir, 'src/leak.mjs', `export const p = '${USERPATH}';\n`); sh(w.dir, ['add', '-A']); sh(w.dir, ['commit', '-q', '-m', 'leak']);
+  const r = runHook(w);
   assert.equal(r.status, 1);
-  assert.ok(!(r.stdout + r.stderr).includes('jane'));
+  assert.match(r.stderr, /refused: private-path x1/);
+  assert.ok(!(r.stdout + r.stderr).includes('jane') && !r.stderr.includes('leak.mjs'));
 });
 test('pre-push hook: a missing gitleaks stops the push and the refusal prints the tool fault line', () => {
-  const dir = candidate([CLEAN]);
-  const r = runHook(dir, { verdict: 'COMMIT: {HEAD}\nVERDICT: CLEAR\n', extraEnv: { SPILLPROOF_GITLEAKS: '/nonexistent/gitleaks' } });
+  const r = runHook(pushRepo(), { extraEnv: { SPILLPROOF_GITLEAKS: '/nonexistent/gitleaks' } });
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /tool fault: gitleaks not found at \/nonexistent\/gitleaks/);
+  assert.match(r.stderr, /refused: gitleaks not found at \/nonexistent\/gitleaks/);
 });
 test('pre-push hook: pushing nothing (no refs) is allowed; a missing gate CLI stops the push', () => {
-  const dir = candidate([CLEAN]);
-  const r = spawnSync('sh', [HOOK, 'origin', 'x'], { cwd: dir, env: { ...GIT_ENV }, encoding: 'utf8', input: '' });
-  assert.equal(r.status, 0);
-  const miss = runHook(dir, { verdict: 'COMMIT: {HEAD}\nVERDICT: CLEAR\n', extraEnv: { SPILLPROOF_CLI: '/nonexistent/spillproof.mjs' } });
+  const w = pushRepo();
+  assert.equal(runHook(w, { input: '' }).status, 0);
+  const miss = runHook(w, { extraEnv: { SPILLPROOF_CLI: '/nonexistent/spillproof.mjs' } });
   assert.equal(miss.status, 1);
 });
 
 test('pre-push hook: the settings file (in SPILLPROOF_HOME, or named by SPILLPROOF_CONFIG) brings the private patterns', () => {
-  const dir = candidate([CLEAN]);
-  write(dir, 'docs/b.md', 'see acme-internal-repo\n'); sh(dir, ['add', '-A']); sh(dir, ['commit', '-q', '-m', 'docs']);
-  const verdict = 'COMMIT: {HEAD}\nVERDICT: CLEAR\n';
+  const w = pushRepo();
+  write(w.dir, 'docs/b.md', 'see acme-internal-repo\n'); sh(w.dir, ['add', '-A']); sh(w.dir, ['commit', '-q', '-m', 'docs']);
   const home = mk('lghome-');
   const pf = path.join(home, 'patterns.txt'); fs.writeFileSync(pf, 'acme-internal-repo\n');
-  const plain = runHook(dir, { verdict });
+  const plain = runHook(w, { extraEnv: { SPILLPROOF_HOME: home } });
   assert.equal(plain.status, 0, plain.stderr);
   assert.match(plain.stderr, /private patterns not checked/);
   fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ patternFile: pf }));
-  const viaHome = runHook(dir, { verdict, extraEnv: { SPILLPROOF_HOME: home } });
+  const viaHome = runHook(w, { extraEnv: { SPILLPROOF_HOME: home } });
   assert.equal(viaHome.status, 1, viaHome.stderr);
-  assert.match(viaHome.stderr, /leak gate did not pass/);
+  assert.match(viaHome.stderr, /refused: private-pattern x1/);
   const other = path.join(mk('cfg-'), 'settings.json'); fs.writeFileSync(other, JSON.stringify({ patternFile: pf }));
-  const viaVar = runHook(dir, { verdict, extraEnv: { SPILLPROOF_CONFIG: other } });
+  const viaVar = runHook(w, { extraEnv: { SPILLPROOF_CONFIG: other, SPILLPROOF_HOME: mk('lghome-') } });
   assert.equal(viaVar.status, 1, viaVar.stderr);
-  assert.match(viaVar.stderr, /leak gate did not pass/);
-  const missing = runHook(dir, { verdict, extraEnv: { SPILLPROOF_CONFIG: path.join(mk('cfg-'), 'none.json') } });
+  assert.match(viaVar.stderr, /private-pattern/);
+  const missing = runHook(w, { extraEnv: { SPILLPROOF_CONFIG: path.join(mk('cfg-'), 'none.json') } });
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /SPILLPROOF_CONFIG/);
 });

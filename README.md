@@ -29,6 +29,7 @@ Point it at a candidate tree (a git repo, or a directory holding the contents of
 ```
 node bin/spillproof.mjs <path> [--config cfg.json] [--json | --report] [--allow-no-wordlist] [--package]
 node bin/spillproof.mjs --diff <file|-> [--config cfg.json] [--json]
+node bin/spillproof.mjs --push [repo] [--remote name] [--url url] [--config cfg.json]   (reads a pre-push hook's lines on standard input)
 node bin/spillproof.mjs --install-hook [repo]
 node bin/spillproof.mjs --selfcheck
 node bin/build-wordlist.mjs [FOLDER]... [--config settings.json] [--clones-file FILE] [--clone DIR]... [--repos-root DIR] [--exclude a,b]
@@ -117,7 +118,9 @@ The private list (plain or hashed) and the settings files that name it stay on t
 
 ## Pre-push hook
 
-Run `spillproof --install-hook` inside a repository (or `spillproof --install-hook <repo>`): it writes `hooks/pre-push` into the repository's hooks folder with the paths of the command and of node filled in. It never replaces a pre-push hook that is not spillproof's. To install it by hand, copy `hooks/pre-push` to `.git/hooks/pre-push` and set `SPILLPROOF_CLI` (path of `bin/spillproof.mjs`). The hook reads the word list as the gate does. It passes your settings file to the gate as `--config`: the file `SPILLPROOF_CONFIG` names (a named file that cannot be read stops the push), else `<SPILLPROOF_HOME>/config.json` (without `SPILLPROOF_HOME`, `~/.spillproof/config.json`) when it exists; with neither it says on standard error that private patterns were not checked. It refuses the push unless the gate passes for the checked-out HEAD (the commit being pushed), and prints each finding on standard error as `spillproof pre-push: <rule> <file>:<line>`. With `SPILLPROOF_VERDICT` set it also needs that verdict file to hold a `COMMIT: <sha>` line for the same commit and exactly one `VERDICT: CLEAR` line, i.e. the reviewer's output after the operator adds the commit line.
+Run `spillproof --install-hook` inside a repository (or `spillproof --install-hook <repo>`): it writes `hooks/pre-push` into the repository's hooks folder with the paths of the command and of node filled in. It never replaces a pre-push hook that is not spillproof's. To install it by hand, copy `hooks/pre-push` to `.git/hooks/pre-push` and set `SPILLPROOF_CLI` (path of `bin/spillproof.mjs`). The hook runs `spillproof --push`, which reads the refs git gives a pre-push hook and screens only the commits the remote lacks, for any branch or tag pushed. It reads the word list as the gate does, and your settings file: the file `SPILLPROOF_CONFIG` names (a named file that cannot be read stops the push), else `<SPILLPROOF_HOME>/config.json` (without `SPILLPROOF_HOME`, `~/.spillproof/config.json`) when it exists; with neither it says on standard error that private patterns were not checked.
+
+It stops a push only for private content (words, patterns, secrets, paths, addresses, identities, in file text, file names, commit messages and tags), for private notes (a Claude memory folder, `MEMORY.md`, a note with its front matter, `projects/<name>/inbox`), and for old history: a branch whose first commit is not a first commit of the remote's main, unless its name is in the settings list `ownRootBranches` (default `badges`, `footfall`). Folder layout, file size and packaging rules never stop a push; the full scan before a release keeps them. It fails closed: no readable word list, no gitleaks, or no answer about the remote's main stops the push with one line that says what to fix. Commits that passed are remembered for the same version and word list. It prints `spillproof pre-push: refused: <rule> x<count>` and never a file name or text.
 
 ## Raising the gitleaks pin
 

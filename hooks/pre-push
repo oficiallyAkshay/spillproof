@@ -1,82 +1,20 @@
 #!/bin/sh
-# spillproof pre-push hook. Refuses a push unless the leak gate passes on the commit being pushed, and prints each
-# finding as "rule file:line" (never the matched text). With SPILLPROOF_VERDICT set, it also needs a reviewer
-# verdict file that says VERDICT: CLEAR for that same commit.
+# spillproof pre-push hook. Git gives this hook the refs being pushed; it screens only the commits the remote lacks, for
+# any branch or tag pushed (not only the checked-out one), and refuses on private content, private notes, or a branch whose
+# history does not start where the remote's main starts. It prints each rule with a count, never a file name or text.
 #
-# Install: run `spillproof --install-hook` inside the repository (it writes this file with the paths of the command
-# and of node filled in), or copy it to .git/hooks/pre-push, chmod +x, and set SPILLPROOF_CLI. Settings:
+# Install: run `spillproof --install-hook` inside the repository (it writes this file with the paths of the command and of
+# node filled in), or copy it to .git/hooks/pre-push, chmod +x, and set SPILLPROOF_CLI. Settings:
 #   SPILLPROOF_CLI       path to spillproof's bin/spillproof.mjs (written in by --install-hook)
-#   SPILLPROOF_WORDLIST  (or SPILLPROOF_HOME) for the private word list, as for the gate itself; with neither set, the
-#                        gate reads ~/.spillproof/wordlist.hashes
-#   SPILLPROOF_CONFIG    settings file passed as --config (default: <SPILLPROOF_HOME>/config.json, else
-#                        ~/.spillproof/config.json, when it exists); a named file that cannot be read stops the push,
-#                        and with no settings file the hook says on standard error that private patterns were not checked
-#   SPILLPROOF_VERDICT   reviewer verdict file; when set, the push also needs a CLEAR verdict for the pushed commit
+#   SPILLPROOF_WORDLIST  (or SPILLPROOF_HOME) for the private word list; with neither, ~/.spillproof/wordlist.hashes
+#   SPILLPROOF_CONFIG    settings file (default: <SPILLPROOF_HOME>/config.json, else ~/.spillproof/config.json, when it exists)
 #   SPILLPROOF_NODE      node binary (default: node, or the one written in by --install-hook)
-#
-# Verdict file = the reviewer's output (reviewer/REVIEWER-PROMPT.md) with one line added by the
-# operator after reading it: COMMIT: <40-character sha of the commit to push>. Exactly one
-# VERDICT line is allowed and it must be CLEAR. BLOCK, REVIEW, a missing file or a different
-# commit stops the push. The gate runs on the working tree and full history, so the pushed
-# commit must be the checked-out HEAD (an annotated tag counts when it points at that commit).
 set -u
 node_bin="${SPILLPROOF_NODE:-node}"
-zero=0000000000000000000000000000000000000000
-shas=""
-while read -r _lref lsha _rref _rsha; do
-  [ -z "${lsha:-}" ] && continue
-  [ "$lsha" = "$zero" ] && continue
-  shas="$shas $lsha"
-done
-[ -z "$shas" ] && exit 0
-
-refuse() { echo "spillproof pre-push: refused: $1" >&2; exit 1; }
-
 cli="${SPILLPROOF_CLI:-}"
-[ -n "$cli" ] && [ -f "$cli" ] || refuse "SPILLPROOF_CLI must point at spillproof's bin/spillproof.mjs"
-top=$(git rev-parse --show-toplevel 2>/dev/null) || refuse "not inside a git work tree"
-head=$(git rev-parse HEAD 2>/dev/null) || refuse "no HEAD commit"
-for s in $shas; do
-  c=$(git rev-parse --verify "$s^{commit}" 2>/dev/null) || refuse "pushed id $s is not a commit and does not point at one"
-  [ "$c" = "$head" ] || refuse "pushing a commit other than the checked-out HEAD; check it out so the gate scans it"
-done
-
-# Settings file (patternFile and the other --config keys): SPILLPROOF_CONFIG, else <SPILLPROOF_HOME>/config.json.
-cfg="${SPILLPROOF_CONFIG:-}"
-if [ -n "$cfg" ]; then
-  [ -f "$cfg" ] && [ -r "$cfg" ] || refuse "SPILLPROOF_CONFIG names a settings file that cannot be read"
-elif [ -n "${SPILLPROOF_HOME:-}" ] && [ -f "$SPILLPROOF_HOME/config.json" ]; then
-  cfg="$SPILLPROOF_HOME/config.json"
-elif [ -z "${SPILLPROOF_HOME:-}" ] && [ -n "${HOME:-}" ] && [ -f "$HOME/.spillproof/config.json" ]; then
-  cfg="$HOME/.spillproof/config.json"
+if [ -z "$cli" ] || [ ! -f "$cli" ]; then
+  echo "spillproof pre-push: refused: SPILLPROOF_CLI must point at spillproof's bin/spillproof.mjs" >&2
+  exit 1
 fi
-set -- --json
-if [ -n "$cfg" ]; then set -- "$@" --config "$cfg"
-else echo "spillproof pre-push: no settings file (set SPILLPROOF_CONFIG or put config.json in SPILLPROOF_HOME): private patterns not checked" >&2
-fi
-errf=$(mktemp 2>/dev/null) || errf=/dev/null
-report=$("$node_bin" "$cli" "$top" "$@" 2>"$errf")
-gate_status=$?
-# The scan's own standard error holds a tool fault (gitleaks missing) or a usage fault: say it, so a refusal tells why.
-if [ -s "$errf" ]; then sed 's/^spillproof: //; s/^/spillproof pre-push: /' "$errf" >&2; fi
-[ "$errf" = /dev/null ] || rm -f "$errf"
-# Each finding goes to standard error as "rule file:line"; the push passes only on a pass for the checked-out HEAD.
-printf '%s' "$report" | "$node_bin" -e '
-  let t = ""; process.stdin.on("data", (d) => { t += d; }).on("end", () => {
-    let r; try { r = JSON.parse(t); } catch { process.exit(1); }
-    for (const f of r.findings || []) console.error(`spillproof pre-push: ${f.rule} ${f.file}:${f.line}`);
-    process.exit(r.pass === true && r.commit === process.argv[1] ? 0 : 1);
-  });' "$head" || refuse "leak gate did not pass for this commit (exit $gate_status); run: node \"$cli\" \"$top\""
-
-if [ -z "${SPILLPROOF_VERDICT:-}" ]; then
-  echo "spillproof pre-push: gate passed for $head" >&2
-  exit 0
-fi
-verdict_file="$SPILLPROOF_VERDICT"
-[ -f "$verdict_file" ] || refuse "reviewer verdict file missing ($verdict_file)"
-vcommit=$(sed -n 's/^COMMIT: \([0-9a-f]\{40\}\)[[:space:]]*$/\1/p' "$verdict_file" | head -n 1)
-[ "$vcommit" = "$head" ] || refuse "reviewer verdict is for another commit"
-[ "$(grep -c '^VERDICT:' "$verdict_file")" = "1" ] || refuse "reviewer verdict file must hold exactly one VERDICT line"
-grep -q '^VERDICT: CLEAR[[:space:]]*$' "$verdict_file" || refuse "reviewer verdict is not CLEAR"
-echo "spillproof pre-push: gate passed and reviewer verdict CLEAR for $head" >&2
-exit 0
+top=$(git rev-parse --show-toplevel 2>/dev/null) || top=$(pwd)
+exec "$node_bin" "$cli" --push "$top" --remote "${1:-}" --url "${2:-}"

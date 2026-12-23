@@ -1,0 +1,248 @@
+// Push mode: screens what a push would publish, from the lines git gives a pre-push hook.
+// `<local ref> <local sha> <remote ref> <remote sha>` for each ref. Only the commits the remote lacks are read:
+// file text, file names, commit messages, authors, annotated tags, and files a later commit of the same push removes.
+// A push stops only for private content and for old history. Folder layout, file size and packaging stay in the full scan.
+// Fail closed: no readable word list, no gitleaks, or no answer about the remote's main stops the push, with one plain line.
+// A result carries rule ids, file labels and line numbers; the hook prints only each rule with a count.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { findingsDir as defFindingsDir, baseDir } from './env.mjs';
+import { git } from './files.mjs';
+import { readCommits, checkIdentities, readTagChain } from './identity.mjs';
+import { openPrivateList, privateListSource } from './wordlist.mjs';
+import { makeTextScanner, loadPatterns } from './content.mjs';
+import { diffAdded } from './diffscan.mjs';
+import { historyDiff } from './gate.mjs';
+import { runGitleaksRange, gitleaksFault } from './gitleaks.mjs';
+import { loadPolicy, lineAllowed, fileRuleAllowed } from './policy.mjs';
+import { settingsFault } from './settings.mjs';
+import { ROOT } from './selfcheck.mjs';
+
+const ZERO = /^0+$/;
+const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+export const DEFAULT_OWN_ROOT_BRANCHES = ['badges', 'footfall'];
+const CACHE_TIPS = 300;
+
+// Private notes: a Claude memory folder, MEMORY.md, a projects/<name>/inbox, and a note file with its front matter.
+const NOTE_PATHS = [/(^|\/)\.claude\/(.+\/)?memory(\/|$)/i, /(^|\/)MEMORY\.md$/, /(^|\/)projects\/[^/]+\/inbox(\/|\.|$)/i];
+const NOTE_FRONT = /^---\n[\s\S]*?\bmetadata:\s*\n\s+type:\s*(?:user|feedback|project|reference)\b/;
+export const isNotePath = (p) => NOTE_PATHS.some((re) => re.test(p));
+
+const version = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return '0'; } };
+const digest = (file) => { try { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); } catch { return null; } };
+
+// The settings file for a push: --config, else SPILLPROOF_CONFIG, else <SPILLPROOF_HOME>/config.json, else ~/.spillproof/config.json when it exists.
+// { opts, note } or { fault }. A named file that cannot be read is a fault.
+export function loadPushConfig(flag, env = process.env) {
+  let file = flag || env.SPILLPROOF_CONFIG || null; const named = Boolean(file);
+  if (!file) {
+    const home = baseDir(env) || (env.HOME ? path.join(env.HOME, '.spillproof') : null);
+    const cand = home && path.join(home, 'config.json');
+    if (cand && fs.existsSync(cand)) file = cand;
+  }
+  if (!file) return { opts: {}, note: 'no settings file: private patterns not checked' };
+  let opts;
+  try { opts = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { fault: named ? 'the settings file you named cannot be read: fix SPILLPROOF_CONFIG' : 'the settings file in the spillproof folder cannot be read: fix or remove it' }; }
+  const bad = settingsFault(opts, 'settings'); if (bad) return { fault: bad };
+  if (typeof opts.wordlistSettings === 'string') opts.wordlistSettings = path.resolve(path.dirname(file), opts.wordlistSettings);
+  return { opts };
+}
+
+function parseLines(text) {
+  const out = [];
+  for (const l of String(text || '').split('\n')) {
+    const f = l.trim().split(/\s+/);
+    if (f.length < 4) continue;
+    out.push({ lref: f[0], lsha: f[1], rref: f[2], rsha: f[3] });
+  }
+  return out;
+}
+
+// What the remote has: { empty } or { main } (the sha of its HEAD) or { fault }. Runs with the user's own git settings, so a remote that
+// needs a sign-in answers; it never asks for a password on the terminal.
+function askRemote(dir, url, env) {
+  const r = spawnSync('git', ['-C', dir, 'ls-remote', '--symref', url], { env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: env.GIT_ASKPASS || 'true' }, encoding: 'utf8', timeout: 30000, maxBuffer: 1 << 28 });
+  if (r.error || r.status !== 0) return { fault: 'the remote did not answer, so its main is unknown: check the network and your sign-in, then push again' };
+  const rows = r.stdout.split('\n').filter(Boolean);
+  if (!rows.length) return { empty: true };
+  const sha = rows.map((l) => l.split('\t')).find(([a, ref]) => ref === 'HEAD' && SHA.test(a));
+  if (!sha) return { fault: 'the remote does not name a main branch, so its first commit is unknown: set the remote default branch, then push again' };
+  return { main: sha[0] };
+}
+
+const hasCommit = (dir, sha) => git(dir, ['cat-file', '-e', `${sha}^{commit}`]).status === 0;
+// Of some ids, the ones this clone holds as commits.
+function localCommits(dir, shas) {
+  const ids = [...new Set(shas.filter((s) => SHA.test(s) && !ZERO.test(s)))];
+  if (!ids.length) return [];
+  const r = git(dir, ['cat-file', '--batch-check=%(objectname) %(objecttype)'], { input: `${ids.join('\n')}\n` });
+  if (r.error || r.status !== 0) return [];
+  return r.stdout.split('\n').filter((l) => / commit$/.test(l)).map((l) => l.split(' ')[0]);
+}
+
+function cachePath(env) {
+  const home = baseDir(env) || (env.HOME ? path.join(env.HOME, '.spillproof') : null);
+  return home && path.join(home, 'push-cache.json');
+}
+function readCache(env, key) {
+  const f = cachePath(env); if (!f) return [];
+  try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); return j.key === key && Array.isArray(j.tips) ? j.tips.filter((s) => SHA.test(s)) : []; } catch { return []; }
+}
+function writeCache(env, key, old, add) {
+  const f = cachePath(env); if (!f) return;
+  try {
+    fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 });
+    const tips = [...new Set([...old, ...add])].slice(-CACHE_TIPS);
+    const tmp = `${f}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ key, tips }), { mode: 0o600 });
+    fs.renameSync(tmp, f);
+  } catch { /* a cache that cannot be written only costs a second scan */ }
+}
+
+// runPush({ dir, lines, remote, url, opts, env }) -> { pass, faults: [line], findings: [{rule,file,line}], scanned, notes }
+export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = process.env } = {}) {
+  const notes = []; const findings = []; const faults = [];
+  const refs = parseLines(lines).filter((e) => !ZERO.test(e.lsha));
+  const result = (extra = {}) => ({ pass: !faults.length && !findings.length, faults, findings, scanned: 0, notes, ...extra });
+  if (!refs.length) return result();
+  const fail = (m) => { faults.push(m); return result(); };
+
+  // 1. What must work before anything is read.
+  const list = openPrivateList(opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings, env));
+  if (!list.list) return fail(`${list.why}: set SPILLPROOF_WORDLIST to the list file (or build one with spillproof-wordlist)`);
+  const pat = loadPatterns(opts.patternFile);
+  if (pat.problems.length) return fail('the pattern file in your settings cannot be used: fix it, then push again');
+  const tool = gitleaksFault();
+  if (tool) return fail(tool);
+  const policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
+  const scan = makeTextScanner({ lists: [list.list], patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy });
+  const add = (rule, file, line = 0) => findings.push({ rule, file, line });
+  const scanLine = (file, line, text) => { for (const r of scan(text)) if (!lineAllowed(policy, file, text, r) && !fileRuleAllowed(policy, file, r)) add(r, file, line); };
+
+  // 2. The remote's main, and its first commits.
+  const remoteInfo = askRemote(dir, url || remote, env);
+  if (remoteInfo.fault) return fail(remoteInfo.fault);
+  let mainRoots = null;
+  if (remoteInfo.main) {
+    if (!hasCommit(dir, remoteInfo.main)) return fail(`the remote's main is not in this clone, so its first commit cannot be read: run git fetch ${/^[\w.-]+$/.test(remote) ? remote : ''} and push again`);
+    const roots = git(dir, ['rev-list', '--max-parents=0', remoteInfo.main]);
+    if (roots.status !== 0) return fail('the first commit of the remote main cannot be read: fetch again, then push again');
+    mainRoots = new Set(roots.stdout.split('\n').filter(Boolean));
+  } else notes.push('the remote is empty: no first commit to compare');
+
+  // 3. The commits the remote lacks: reachable from a pushed tip, not from anything the remote is known to hold.
+  const heldBy = [...(remoteInfo.main ? [remoteInfo.main] : []), ...refs.map((e) => e.rsha)];
+  const held = localCommits(dir, heldBy);
+  const remoteExcl = ['--not', ...(/^[\w.-]+$/.test(remote) ? [`--remotes=${remote}`] : []), ...held];
+  const wordFile = opts.wordlist || privateListSource(opts.wordlistSettings, env).file;
+  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digest(wordFile || ''), digest(opts.patternFile || ''), digest(opts.policyFile || path.join(ROOT, 'policy.json')), opts.allowedNames || [], opts.allowedEmails || []])).digest('hex');
+  const cachedAll = readCache(env, cacheKey);
+  const cached = localCommits(dir, cachedAll);
+  const tips = [];
+  for (const e of refs) {
+    const peel = git(dir, ['rev-parse', '--verify', '-q', `${e.lsha}^{commit}`]);
+    if (peel.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); continue; }
+    tips.push({ ...e, tip: peel.stdout.trim() });
+  }
+  const own = new Set(opts.ownRootBranches || DEFAULT_OWN_ROOT_BRANCHES);
+  for (const t of tips) {
+    const fresh = git(dir, ['rev-list', '-n', '1', t.tip, ...remoteExcl]);
+    if (fresh.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); continue; }
+    if (!fresh.stdout.trim() || !mainRoots) continue;
+    const short = t.lref.startsWith('refs/heads/') ? t.lref.slice(11) : null;
+    if (short && own.has(short)) continue;
+    const r = git(dir, ['rev-list', '--max-parents=0', t.tip]);
+    if (r.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); continue; }
+    for (const root of r.stdout.split('\n').filter(Boolean)) if (!mainRoots.has(root)) { add('old-history', `ref:${t.lref}`, 0); break; }
+  }
+  const revs = [...new Set(tips.map((t) => t.tip))];
+  const range = [...revs, ...remoteExcl, ...cached];
+  const scanned = revs.length ? git(dir, ['rev-list', ...range]) : { status: 0, stdout: '' };
+  if (scanned.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); return finish(); }
+  const shas = scanned.stdout.split('\n').filter(Boolean);
+  const out = { scanned: shas.length };
+
+  // Annotated tags that are pushed.
+  const tagObjs = [];
+  for (const e of refs) {
+    if (git(dir, ['cat-file', '-t', e.lsha]).stdout.trim() === 'tag') readTagChain(dir, e.lsha, new Set(), tagObjs);
+  }
+  for (const t of tagObjs) {
+    if (t.unreadable) add('history-unreadable', `tag:${String(t.oid).slice(0, 8)}`);
+    else t.message.split('\n').forEach((l, i) => scanLine(`tag:${t.oid.slice(0, 8)}`, i + 1, l));
+  }
+
+  if (shas.length || tagObjs.length) {
+    const commits = shas.length ? readCommits(dir, range) : [];
+    const id = checkIdentities(dir, { names: opts.allowedNames, emails: opts.allowedEmails, commits: commits || [], tags: tagObjs });
+    findings.push(...id.findings);
+    if (!commits) add('history-unreadable', 'history-log');
+    for (const { sha, body } of commits || []) body.split('\n').forEach((l, i) => scanLine(`commit:${sha.slice(0, 8)}`, i + 1, l));
+    if (shas.length) {
+      const diffs = historyDiff(dir, shas);
+      if (!diffs) add('history-unreadable', 'history-diff');
+      else for (const sha of shas) {
+        const label = sha.slice(0, 8);
+        for (const sec of diffs.get(sha) || []) {
+          const seen = new Set();
+          for (const [meta, file] of sec.raw) {
+            if (meta.split(' ')[4][0] === 'D' || seen.has(file)) continue;
+            seen.add(file);
+            scanLine(`history:${label}:${file}`, 0, file);
+            if (isNotePath(file)) add('private-notes', `history:${label}:${file}`);
+          }
+          const head = new Map();
+          for (const e of diffAdded(sec.blocks.flatMap((b) => b.lines))) {
+            if (e.text === undefined) continue;
+            const f = `history:${label}:${e.file}`;
+            scanLine(f, e.line, e.text);
+            if (e.line <= 12 && /\.md$/i.test(e.file)) head.set(e.file, `${head.get(e.file) || ''}${e.text}\n`);
+          }
+          for (const [file, text] of head) if (NOTE_FRONT.test(text)) add('private-notes', `history:${label}:${file}`);
+        }
+      }
+      // Secrets: gitleaks over the same commits.
+      const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
+      const outDir = opts.findingsDir || defFindingsDir(env);
+      fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
+      try { fs.chmodSync(outDir, 0o700); } catch { /* not ours */ }
+      const gl = runGitleaksRange({ dir, logOpts: range.join(' '), findingsDir: outDir, runId });
+      if (gl.fault) return fail(gl.fault);
+      findings.push(...gl.findings);
+      out.runId = runId; out.outDir = outDir; out.gitleaksReports = gl.raw;
+    }
+  }
+  return finish(out);
+
+  function finish(extra = {}) {
+    const seen = new Set(); const dedup = [];
+    for (const f of findings) { const k = `${f.rule}\0${f.file}\0${f.line}`; if (!seen.has(k)) { seen.add(k); dedup.push(f); } }
+    dedup.sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line);
+    findings.length = 0; findings.push(...dedup);
+    const res = { ...result(), ...extra };
+    if (findings.length) {
+      // The full record (files and lines) stays in a private file; output carries rule and count only.
+      try {
+        const dirOut = opts.findingsDir || defFindingsDir(env);
+        fs.mkdirSync(dirOut, { recursive: true, mode: 0o700 });
+        const rec = path.join(dirOut, `${extra.runId || `push-${Date.now()}`}-push.json`);
+        fs.writeFileSync(rec, JSON.stringify({ findings }, null, 2), { mode: 0o600 });
+        res.record = rec;
+      } catch { /* the counts still print */ }
+    } else if (!faults.length) writeCache(env, cacheKey, cachedAll, tips.map((t) => t.tip));
+    return res;
+  }
+}
+
+// Human lines for a result: one for each fault, one for each rule with its count. No file name, no text.
+export function pushReport(res) {
+  const lines = res.faults.map((f) => `refused: ${f}`);
+  const count = new Map();
+  for (const f of res.findings) count.set(f.rule, (count.get(f.rule) || 0) + 1);
+  for (const [rule, n] of [...count].sort()) lines.push(`refused: ${rule} x${n}`);
+  if (res.record) lines.push('the file and line of each finding are in the private findings record on this machine');
+  if (!lines.length) lines.push(res.scanned ? `${res.scanned} new commit${res.scanned === 1 ? '' : 's'} scanned, clean` : 'nothing new to scan');
+  return lines;
+}

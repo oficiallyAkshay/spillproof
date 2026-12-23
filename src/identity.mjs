@@ -17,8 +17,8 @@ export const unreadable = (file) => ({ rule: 'history-unreadable', file, line: 0
 
 // Every commit in history, read NUL-separated (a message cannot hold NUL). The four identity fields are
 // commit header lines, so none holds a newline. null when the log cannot be read; [] for a repository with no commits.
-export function readCommits(dir) {
-  const r = git(dir, ['log', '--all', '-z', '--format=%H%n%an%n%ae%n%cn%n%ce%n%B']);
+export function readCommits(dir, revs = ['--all']) {
+  const r = git(dir, ['log', ...revs, '-z', '--format=%H%n%an%n%ae%n%cn%n%ce%n%B']);
   if (r.error || r.status !== 0) return null;
   const out = [];
   for (const rec of r.stdout.split('\0')) {
@@ -36,19 +36,22 @@ export function tagObjects(dir) {
   if (refs.error || refs.status !== 0) return [{ oid: null, unreadable: true, tagger: null, message: '' }];
   const out = [];
   const seen = new Set();
-  for (const row of refs.stdout.split('\n')) {
-    let oid = /^tag ([0-9a-f]+)$/.exec(row)?.[1];
-    // A tag of a tag is pushed with the outer tag: follow the chain to the inner tag objects.
-    while (oid && !seen.has(oid)) {
-      seen.add(oid);
-      const r = git(dir, ['cat-file', 'tag', oid]);
-      if (r.error || r.status !== 0) { out.push({ oid, unreadable: true, tagger: null, message: '' }); break; }
-      const cut = r.stdout.indexOf('\n\n');
-      const head = cut < 0 ? r.stdout : r.stdout.slice(0, cut);
-      const tagger = /^tagger (.*) <([^>]*)>/m.exec(head);
-      out.push({ oid, tagger: tagger ? { name: tagger[1], email: tagger[2] } : null, message: cut < 0 ? '' : r.stdout.slice(cut + 2) });
-      oid = /^type tag$/m.test(head) ? /^object ([0-9a-f]+)$/m.exec(head)?.[1] : null;
-    }
+  for (const row of refs.stdout.split('\n')) readTagChain(dir, /^tag ([0-9a-f]+)$/.exec(row)?.[1], seen, out);
+  return out;
+}
+
+// One annotated tag and the tag objects it points through (a tag of a tag is pushed with the outer tag), added to `out`.
+export function readTagChain(dir, first, seen = new Set(), out = []) {
+  let oid = first;
+  while (oid && !seen.has(oid)) {
+    seen.add(oid);
+    const r = git(dir, ['cat-file', 'tag', oid]);
+    if (r.error || r.status !== 0) { out.push({ oid, unreadable: true, tagger: null, message: '' }); break; }
+    const cut = r.stdout.indexOf('\n\n');
+    const head = cut < 0 ? r.stdout : r.stdout.slice(0, cut);
+    const tagger = /^tagger (.*) <([^>]*)>/m.exec(head);
+    out.push({ oid, tagger: tagger ? { name: tagger[1], email: tagger[2] } : null, message: cut < 0 ? '' : r.stdout.slice(cut + 2) });
+    oid = /^type tag$/m.test(head) ? /^object ([0-9a-f]+)$/m.exec(head)?.[1] : null;
   }
   return out;
 }
