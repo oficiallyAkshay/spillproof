@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Screen command `bin/screen.mjs`: `places` lists the 7 places, `screen <place>` reads a payload and exits 1 to refuse (private word, key, unapproved picture, disallowed file) or 0 to allow; it exits 2 when the word list is missing. Node only.
+
 ## 0.2.0
 
 - GitHub Action (`action.yml`): `uses: oficiallyAkshay/spillproof@<full commit id>` screens only the new commits of a pull request or a push, by the general rules only (keys, contact details, message exports, notes files, databases, old history). It needs no secret, installs only a pinned gitleaks, and runs in a few seconds. It takes no private list, hashes or settings file, and refuses to start when it is given one. Its log holds the rule and a count, never a file name or text. This repository uses it in its own ci. `spillproof --ci [--base sha] [--head sha]` is the command behind it.
