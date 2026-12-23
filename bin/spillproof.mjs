@@ -74,7 +74,7 @@ if (flags.config) {
   try { opts = JSON.parse(fs.readFileSync(flags.config, 'utf8')); } catch (e) { usageFail(NAME, `could not read the --config file: ${e.code === 'ENOENT' ? 'no such file' : e.message.split('\n')[0]}`, USAGE); }
   const fault = settingsFault(opts, '--config'); if (fault) usageFail(NAME, fault, USAGE);
   // wordlistSettings (the list builder's settings file) names the private list and its sources; read from the config file's folder.
-  if (typeof opts.wordlistSettings === 'string') opts.wordlistSettings = path.resolve(path.dirname(flags.config), opts.wordlistSettings);
+  for (const k of ['wordlistSettings', 'patternFile']) if (typeof opts[k] === 'string') opts[k] = path.resolve(path.dirname(flags.config), opts[k]);
 }
 if (flags['allow-no-wordlist']) opts.allowNoWordlist = true;
 if (flags.package) opts.packageMode = true;

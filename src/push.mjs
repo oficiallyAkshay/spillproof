@@ -46,7 +46,8 @@ export function loadPushConfig(flag, env = process.env) {
   let opts;
   try { opts = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { fault: named ? 'the settings file you named cannot be read: fix SPILLPROOF_CONFIG' : 'the settings file in the spillproof folder cannot be read: fix or remove it' }; }
   const bad = settingsFault(opts, 'settings'); if (bad) return { fault: bad };
-  if (typeof opts.wordlistSettings === 'string') opts.wordlistSettings = path.resolve(path.dirname(file), opts.wordlistSettings);
+  // Both files are named from the settings file's own folder: a push can start anywhere.
+  for (const k of ['wordlistSettings', 'patternFile']) if (typeof opts[k] === 'string') opts[k] = path.resolve(path.dirname(file), opts[k]);
   return { opts };
 }
 
@@ -69,7 +70,12 @@ function askRemote(dir, url, env) {
   if (!rows.length) return { empty: true };
   const sha = rows.map((l) => l.split('\t')).find(([a, ref]) => ref === 'HEAD' && SHA.test(a));
   if (!sha) return { fault: 'the remote does not name a main branch, so its first commit is unknown: set the remote default branch, then push again' };
-  return { main: sha[0] };
+  // Its branches and tags now. This clone's own record of the remote can be old, even from before the repository was made again.
+  return { main: sha[0], holds: rows.map((l) => l.split('\t')).filter(([, ref]) => /^refs\/(heads|tags)\//.test(ref)).map(([a]) => a) };
+}
+
+function fetchMain(dir, url, env) {
+  spawnSync('git', ['-C', dir, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--no-auto-maintenance', url, 'HEAD'], { env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: env.GIT_ASKPASS || 'true' }, stdio: 'ignore', timeout: 120000 });
 }
 
 const hasCommit = (dir, sha) => git(dir, ['cat-file', '-e', `${sha}^{commit}`]).status === 0;
@@ -128,16 +134,17 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
   if (remoteInfo.fault) return fail(remoteInfo.fault);
   let mainRoots = null;
   if (remoteInfo.main) {
-    if (!hasCommit(dir, remoteInfo.main)) return fail(`the remote's main is not in this clone, so its first commit cannot be read: run git fetch ${/^[\w.-]+$/.test(remote) ? remote : ''} and push again`);
+    // Main moved on the remote since the last fetch: read its commits now, into no branch, so the push need not stop for it.
+    if (!hasCommit(dir, remoteInfo.main)) fetchMain(dir, url || remote, env);
+    if (!hasCommit(dir, remoteInfo.main)) return fail(`the remote's main cannot be fetched, so its first commit cannot be read: run git fetch ${/^[\w.-]+$/.test(remote) ? remote : ''} and push again`);
     const roots = git(dir, ['rev-list', '--max-parents=0', remoteInfo.main]);
     if (roots.status !== 0) return fail('the first commit of the remote main cannot be read: fetch again, then push again');
     mainRoots = new Set(roots.stdout.split('\n').filter(Boolean));
   } else notes.push('the remote is empty: no first commit to compare');
 
   // 3. The commits the remote lacks: reachable from a pushed tip, not from anything the remote is known to hold.
-  const heldBy = [...(remoteInfo.main ? [remoteInfo.main] : []), ...refs.map((e) => e.rsha)];
-  const held = localCommits(dir, heldBy);
-  const remoteExcl = ['--not', ...(/^[\w.-]+$/.test(remote) ? [`--remotes=${remote}`] : []), ...held];
+  const held = localCommits(dir, [...(remoteInfo.main ? [remoteInfo.main] : []), ...(remoteInfo.holds || []), ...refs.map((e) => e.rsha)]);
+  const remoteExcl = ['--not', ...held];
   const wordFile = ci ? '' : opts.wordlist || privateListSource(opts.wordlistSettings, env).file;
   const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digest(wordFile || ''), digest(opts.patternFile || ''), digest(opts.policyFile || path.join(ROOT, 'policy.json')), opts.allowedNames || [], opts.allowedEmails || []])).digest('hex');
   const cachedAll = ci ? [] : readCache(env, cacheKey);
@@ -153,7 +160,8 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
     const fresh = git(dir, ['rev-list', '-n', '1', t.tip, ...remoteExcl]);
     if (fresh.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); continue; }
     if (!fresh.stdout.trim() || !mainRoots) continue;
-    const short = t.lref.startsWith('refs/heads/') ? t.lref.slice(11) : null;
+    // The branch it becomes on the remote decides, not its local name: `git push origin badges:main` is a push to main.
+    const short = t.rref.startsWith('refs/heads/') ? t.rref.slice(11) : null;
     if (short && own.has(short)) continue;
     const r = git(dir, ['rev-list', '--max-parents=0', t.tip]);
     if (r.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); continue; }

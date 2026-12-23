@@ -13,7 +13,7 @@ Needs Node 20+ and [gitleaks](https://github.com/gitleaks/gitleaks) on your PATH
 Settings (all optional) go in one JSON file passed with `--config`, or in `~/.spillproof/config.json` for the pre-push hook. The README lists every key. Two that a new user often needs:
 
 - `allowedEmails` and `allowedNames`: the commit identities your history may hold. With neither set, every commit email must hide the person (a GitHub no-reply address, a no-reply mailbox or an example domain); a personal email in your history is an `identity` finding.
-- `patternFile`: a file of your own regular expressions, one for each line.
+- `patternFile`: a file of your own regular expressions, one for each line. A relative path starts at the settings file's folder.
 
 ## Before each push: the pre-push hook
 
