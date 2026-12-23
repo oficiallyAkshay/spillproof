@@ -9,6 +9,8 @@ import { runGate } from '../src/gate.mjs';
 
 export const FX = path.join(ROOT, 'fixtures');
 export const TEST_LIST = path.join(FX, 'test-wordlist.hashes');
+// The frozen test list, copied now: a push refuses a list more than two days old, and the frozen file keeps its checkout time.
+export const freshList = () => { const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lg-list-')), 'wordlist.hashes'); fs.copyFileSync(TEST_LIST, f); return f; };
 export const mk = (p = 'lg-') => fs.mkdtempSync(path.join(os.tmpdir(), p));
 export const GIT_ENV = { PATH: process.env.PATH, HOME: os.tmpdir(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
 export const OK_ID = { name: 'test-bot', email: 'test-bot@users.noreply.github.com' };

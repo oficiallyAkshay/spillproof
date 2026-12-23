@@ -13,7 +13,7 @@ import { verifyFrozen, ROOT, FROZEN_DIRS } from '../src/selfcheck.mjs';
 import { baseDir, findingsDir, wordlistPath, findTool } from '../src/env.mjs';
 import { lineHits } from '../src/wordlist.mjs';
 import { GITLEAKS } from '../src/gitleaks.mjs';
-import { mk, sh, candidate, gateOpts, fixturePack, REAL_PACK, CLEAN, GIT_ENV, TEST_LIST } from './helpers.mjs';
+import { mk, sh, candidate, gateOpts, fixturePack, REAL_PACK, CLEAN, GIT_ENV, TEST_LIST, freshList } from './helpers.mjs';
 
 const BIN = path.join(ROOT, 'bin', 'spillproof.mjs');
 const j = (...p) => p.join('');
@@ -149,7 +149,7 @@ test('editing a fixtures-a2 or fixtures-j2b file fails the self-check', () => {
 
 // ---- (6) --report
 test('CLI --report prints {result, commit, findings} that a release template can check', () => {
-  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: TEST_LIST };
+  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: freshList() };
   const dir = candidate([CLEAN]);
   const head = sh(dir, ['rev-parse', 'HEAD']).trim();
   const ok = spawnSync(process.execPath, [BIN, dir, '--report'], { env, encoding: 'utf8' });
@@ -163,7 +163,7 @@ test('CLI --report prints {result, commit, findings} that a release template can
   assert.ok(!bad.stdout.includes('jane'));
 });
 test('CLI --report on a directory that is not a git repo has commit null and never passes a commit check', () => {
-  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: TEST_LIST };
+  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: freshList() };
   const r = spawnSync(process.execPath, [BIN, candidate([CLEAN], { git: false }), '--report'], { env, encoding: 'utf8' });
   assert.equal(JSON.parse(r.stdout).commit, null);
 });
@@ -180,7 +180,7 @@ function pushRepo() {
 }
 function runHook({ dir, remote }, { extraEnv = {}, input } = {}) {
   const head = sh(dir, ['rev-parse', 'HEAD']).trim();
-  const env = { ...GIT_ENV, SPILLPROOF_CLI: BIN, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: TEST_LIST, ...extraEnv };
+  const env = { ...GIT_ENV, SPILLPROOF_CLI: BIN, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: freshList(), ...extraEnv };
   return spawnSync('sh', [HOOK, 'origin', remote], { cwd: dir, env, encoding: 'utf8', input: input ?? `refs/heads/main ${head} refs/heads/main ${sh(dir, ['rev-parse', 'HEAD~1']).trim()}\n` });
 }
 test('pre-push hook: a clean push passes; a finding stops it and prints the rule with a count, never the file', () => {

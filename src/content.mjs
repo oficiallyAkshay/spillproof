@@ -2,6 +2,7 @@
 // Returns rule ids only. Never returns the matched text.
 import fs from 'node:fs';
 import { lineHits } from './wordlist.mjs';
+import { makeContactScanner } from './contacts.mjs';
 
 const PLACEHOLDER_USERS = new Set(['you', 'user', 'users', 'username', 'name', 'yourname', 'your-name', 'example', 'me', 'foo', 'bar', 'test', 'runner', 'shared', 'guest', 'someone', 'alice', 'bob', 'ubuntu', 'node', 'vscode', 'app', 'build', 'circleci', 'runneradmin', 'jenkins', 'ec2-user', 'root', 'home', 'xxx', 'x']);
 
@@ -28,7 +29,9 @@ export function loadPatterns(file) {
   return { patterns, problems };
 }
 
-export function makeTextScanner({ lists = [], patterns = [], allowedUsers = [], policy = null } = {}) {
+// `contacts` ({ publicContacts, fakeAllow }, from the settings file) turns on the contact rules: unknown phone, email and address.
+export function makeTextScanner({ lists = [], patterns = [], allowedUsers = [], policy = null, contacts = null } = {}) {
+  const contactScan = contacts ? makeContactScanner({ lists, ...contacts, placeholders: { personal: PERSONAL_DOMAINS, locals: PLACEHOLDER_MAIL_LOCAL } }) : null;
   const okUsers = new Set([...PLACEHOLDER_USERS, ...allowedUsers.map((u) => u.toLowerCase()), ...(policy ? policy.placeholderUsers : [])]);
   const hostIgnore = policy && policy.hostnameIgnore.length ? new RegExp(`(?<![a-z0-9-])(?:${policy.hostnameIgnore.map((h) => h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![a-z0-9-])`, 'gi') : null;
   const userRes = [/\/Users\/([A-Za-z0-9._-]+)/g, /\/home\/([A-Za-z0-9._-]+)/g, /[A-Za-z]:\\+Users\\+([A-Za-z0-9._-]+)/g];
@@ -39,7 +42,7 @@ export function makeTextScanner({ lists = [], patterns = [], allowedUsers = [], 
   // The four standard range names (network/prefix) are public constants, not an address of anyone's network.
   const rangeNames = /(?<![\d.])(?:10\.0\.0\.0\/8|169\.254\.0\.0\/16|172\.16\.0\.0\/12|192\.168\.0\.0\/16)(?!\d)/g;
   const ipRe2 = new RegExp(`(?<![\\d.])(?:10\\.${octet}|169\\.254)\\.${octet}\\.${octet}(?![\\d]|\\.\\d)`);
-  return function scan(text) {
+  return function scan(text, file) {
     const rules = [];
     for (const re of userRes) {
       re.lastIndex = 0; let m;
@@ -54,6 +57,7 @@ export function makeTextScanner({ lists = [], patterns = [], allowedUsers = [], 
     if (TAILSCALE_HOST_RE.test(text)) rules.push('tailscale-host');
     for (const p of patterns) if (p.test(text)) { rules.push('private-pattern'); break; }
     for (const l of lists) if (lineHits(l, text)) { rules.push('private-word'); break; }
+    if (contactScan) rules.push(...contactScan(text, file));
     return rules;
   };
 }

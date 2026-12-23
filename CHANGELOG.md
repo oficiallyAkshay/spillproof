@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Contact details and exports. The gate and push mode refuse a phone number, an email address or a street address that is not a standard fake (`example.com`, `example.org`, `example.net` and their subdomains, `.invalid`, `.test`, `.example` and `.localhost` addresses, the reserved 555 numbers 555-0100 to 555-0199, a no-reply mailbox of a host), a public address named in the new settings key `publicContacts`, or an exact exception in the new settings key `fakeAllow` (`value`, `file`, `reason`: one exact value in one exact file; a pattern or a folder is a settings fault). Rules: `unknown-phone`, `unknown-email`, `unknown-address`. An exception never excuses a value on the private list: the entry is ignored. These lists live in the settings file, never in the repository.
+- A message export (`message-export`), a notes file (`private-notes`) and a database (`database-file`) are refused by content as well as by file name, in the gate (tree and history) and in push mode: chat lines, mail headers, a mail box, a Slack or Telegram export, a contact card, a note's front matter, a SQLite file by its first bytes (also under an image's name), a SQL dump or a file of INSERT lines.
+- Push mode stops when the private word list is more than 2 days old (its file time; the list builder writes a new file each run) and says to rebuild it with `spillproof-wordlist`.
 - Screen command `bin/screen.mjs`: `places` lists the 7 places, `screen <place>` reads a payload and exits 1 to refuse (private word, key, unapproved picture, disallowed file) or 0 to allow; it exits 2 when the word list is missing. Node only.
 
 ## 0.2.0
