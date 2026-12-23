@@ -7,6 +7,8 @@ import { ROOT } from './selfcheck.mjs';
 
 export const TEMPLATE = path.join(ROOT, 'hooks', 'pre-push');
 const MARK = '# spillproof pre-push hook';
+const POST = path.join(ROOT, 'hooks', 'post-commit');
+const POST_MARK = '# spillproof post-commit hook';
 
 // { ok, message, file? }
 export function installHook(repo, { cli = path.join(ROOT, 'bin', 'spillproof.mjs'), node = process.execPath } = {}) {
@@ -24,5 +26,16 @@ export function installHook(repo, { cli = path.join(ROOT, 'bin', 'spillproof.mjs
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, text, { mode: 0o755 });
   fs.chmodSync(file, 0o755);
-  return { ok: true, file, message: 'pre-push hook installed: a push with a finding is refused' };
+  // The post-commit hook starts the optional reading at commit time. A post-commit hook that is not spillproof's stays; the push then reads.
+  const postFile = path.join(dir, 'post-commit');
+  let post = 'post-commit hook installed: new text is read at commit time when the settings name a reader';
+  if (fs.existsSync(postFile) && !fs.readFileSync(postFile, 'utf8').includes(POST_MARK)) post = 'a post-commit hook that is not spillproof\'s was kept: the reading then starts at the push';
+  else {
+    const pt = fs.readFileSync(POST, 'utf8')
+      .replace('cli="${SPILLPROOF_CLI:-}"', `cli="\${SPILLPROOF_CLI:-${cli}}"`)
+      .replace('node_bin="${SPILLPROOF_NODE:-node}"', `node_bin="\${SPILLPROOF_NODE:-${node}}"`);
+    fs.writeFileSync(postFile, pt, { mode: 0o755 });
+    fs.chmodSync(postFile, 0o755);
+  }
+  return { ok: true, file, message: `pre-push hook installed: a push with a finding is refused; ${post}` };
 }

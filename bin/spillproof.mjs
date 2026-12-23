@@ -9,14 +9,15 @@ import { plantedLeakCheck } from '../src/plantcheck.mjs';
 import { runDiff } from '../src/diffscan.mjs';
 import { installHook } from '../src/hookinstall.mjs';
 import { settingsFault } from '../src/settings.mjs';
-import { runPush, pushReport, loadPushConfig } from '../src/push.mjs';
+import { runPush, pushReport, loadPushConfig, readHead } from '../src/push.mjs';
+import { approveRead, showRead } from '../src/reading.mjs';
 
 const NAME = 'spillproof';
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [repo] | --install-hook [repo] | --selfcheck`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [repo] | --read-commit [repo] [--config file.json] | --show-read <id> | --approve-read <id> | --install-hook [repo] | --selfcheck`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, 'read-commit': { type: 'boolean' }, 'show-read': { type: 'string' }, 'approve-read': { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
 if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not both', USAGE);
@@ -49,6 +50,18 @@ if (flags.push) {
   const res = runPush({ dir: repo, lines, remote: flags.remote || '', url: flags.url || '', opts: cfg.opts });
   for (const l of pushReport(res)) say(l);
   process.exit(res.pass ? 0 : 1);
+}
+// The reading step: --read-commit is the post-commit hook (silent, never stops a commit); the two others work on a held text.
+if (flags['read-commit']) {
+  const cfg = loadPushConfig(flags.config);
+  try { if (!cfg.fault) readHead({ dir: path.resolve(positionals[0] || '.'), opts: cfg.opts }); } catch { /* the push reads it again */ }
+  process.exit(0);
+}
+if (flags['show-read'] !== undefined || flags['approve-read'] !== undefined) {
+  const r = flags['show-read'] !== undefined ? showRead(flags['show-read']) : approveRead(flags['approve-read']);
+  if (!r.ok) usageFail(NAME, r.message, USAGE);
+  console.log(r.message);
+  process.exit(0);
 }
 if (flags['install-hook']) {
   const r = installHook(positionals[0] || '.');
