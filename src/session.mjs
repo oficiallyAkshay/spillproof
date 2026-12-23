@@ -11,7 +11,7 @@ import { settingsFault } from './settings.mjs';
 
 const SEPARATORS = new Set([';', '|', '&', '\n', '(', ')', '`']);
 // Wrapper commands, each with the options that take a value; the wrapped command follows the options.
-const PREFIXES = { env: ['-u', '-C', '-S'], command: [], exec: ['-a'], nohup: [], time: ['-f', '-o'], sudo: ['-u', '-g', '-h', '-p', '-C', '-D', '-R', '-T', '-U', '-r', '-t'], doas: ['-u', '-C'], xargs: ['-I', '-n', '-P', '-d', '-L', '-s', '-E', '-a'], nice: ['-n'] };
+const PREFIXES = { env: ['-u', '-C'], command: [], exec: ['-a'], nohup: [], time: ['-f', '-o'], sudo: ['-u', '-g', '-h', '-p', '-C', '-D', '-R', '-T', '-U', '-r', '-t'], doas: ['-u', '-C'], xargs: ['-I', '-n', '-P', '-d', '-L', '-s', '-E', '-a'], nice: ['-n'], timeout: ['-k', '-s', '--kill-after', '--signal'], setsid: [], stdbuf: ['-i', '-o', '-e'], ionice: ['-c', '-n', '-p', '-P', '-u'] };
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
 // Shell keywords that come before the command they run: `if true; then git push; fi`.
 const KEYWORDS = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '!', '{']);
@@ -31,7 +31,20 @@ export function splitCommands(text) {
     if (c === "'") { const e = s.indexOf("'", i + 1); word = (word ?? '') + s.slice(i + 1, e < 0 ? s.length : e); i = e < 0 ? s.length : e; }
     else if (c === '"') {
       let body = '';
-      for (i++; i < s.length && s[i] !== '"'; i++) body += s[i] === '\\' && '$`"\\'.includes(s[i + 1] ?? '') ? s[++i] : s[i];
+      for (i++; i < s.length && s[i] !== '"'; i++) {
+        if (s[i] === '\\' && '$`"\\'.includes(s[i + 1] ?? '')) { body += s[++i]; continue; }
+        // A `$(...)` or backtick substitution inside double quotes runs a command line of its own.
+        if (s[i] === '$' && s[i + 1] === '(') {
+          let depth = 0; let j = i + 1;
+          for (; j < s.length; j++) { if (s[j] === '(') depth++; else if (s[j] === ')' && --depth === 0) break; }
+          out.push(...splitCommands(s.slice(i + 2, j)));
+        } else if (s[i] === '`') {
+          let j = i + 1;
+          while (j < s.length && s[j] !== '`') j += s[j] === '\\' ? 2 : 1;
+          out.push(...splitCommands(s.slice(i + 1, j).replace(/\\([`$\\])/g, '$1')));
+        }
+        body += s[i];
+      }
       word = (word ?? '') + body;
     } else if (c === '\\' && i + 1 < s.length) { if (s[i + 1] !== '\n') word = (word ?? '') + s[i + 1]; i++; }
     else if (SEPARATORS.has(c)) endCommand();
@@ -64,9 +77,19 @@ export function publishingCalls(command, cwd) {
       const wrap = path.basename(words[0] ?? '');
       if (m) { env[m[1]] = m[2]; words = words.slice(1); continue; }
       if (KEYWORDS.has(words[0])) { words = words.slice(1); continue; }
+      if (wrap === 'busybox' && SHELLS.has(path.basename(words[1] ?? ''))) { words = words.slice(1); continue; }
       if (!Object.hasOwn(PREFIXES, wrap)) break;
       words = words.slice(1);
-      while (words[0]?.startsWith('-')) { const w = words[0]; words = words.slice(PREFIXES[wrap].includes(w) ? 2 : 1); if (w === '--') break; }
+      let split = null;
+      while (words[0]?.startsWith('-')) {
+        const w = words[0];
+        // `env -S 'git push'`: the argument is a command line.
+        if (wrap === 'env' && (w === '-S' || w === '--split-string')) { split = words[1] ?? ''; words = words.slice(2); break; }
+        if (wrap === 'env' && /^(-S|--split-string=)./.test(w)) { split = w.replace(/^(-S|--split-string=)/, ''); words = words.slice(1); break; }
+        words = words.slice(PREFIXES[wrap].includes(w) ? 2 : 1); if (w === '--') break;
+      }
+      if (split !== null) { calls.push(...publishingCalls([split, ...words].join(' '), cwd)); words = []; break; }
+      if (wrap === 'timeout') words = words.slice(1);   // the duration
     }
     const tool = path.basename(words[0] ?? '');
     if (SHELLS.has(tool) || tool === 'eval') {

@@ -109,7 +109,7 @@ The reviewer prompt (`reviewer/REVIEWER-PROMPT.md` in the source repository; the
 - Fail closed: a screened call is refused when the private word list is missing, unreadable, empty or older than its sources (the reason names which), the settings file named by `SPILLPROOF_CONFIG` cannot be read, the commits to push cannot be read, the text comes from standard input (`--body-file -`), or the hook itself fails.
 - The settings file (`SPILLPROOF_CONFIG`, else `<SPILLPROOF_HOME>/config.json`) may name the list with `wordlistSettings`, as for the gate.
 - Private repositories: the settings file may list `privateRepos` (`owner/name`, any case). A call whose target is one of them is not screened. The target is the push remote's URL, `--repo` or `GH_REPO`, else the `origin` remote, or the MCP call's `owner` and `repo`. A target that cannot be told is screened.
-- Not covered: a push or `gh` call run from inside a script, an alias or an `eval`; a folder change before the command (`cd other && git push` reads the session's folder; `git -C other push` is read); text sent by other programs (`curl`); merge commits' own changes.
+- Not covered: a script run from a file or from standard input (`bash script.sh`, `echo ... | sh`), other interpreters (`python3 -c`, `fish -c`), and a push or `gh` call run from inside an alias; the pre-push hook covers real pushes. Command substitutions (including inside double quotes), `bash -c`, `eval`, `env -S` and the `timeout`, `setsid`, `stdbuf`, `ionice` and `busybox <shell>` wrappers are read; a folder change before the command (`cd other && git push` reads the session's folder; `git -C other push` is read); text sent by other programs (`curl`); merge commits' own changes.
 
 ## Where the private list is used
 

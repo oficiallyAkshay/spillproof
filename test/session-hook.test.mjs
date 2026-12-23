@@ -247,3 +247,18 @@ test('diff scan: an added line that starts with "++ " is screened at its own lin
   const diff = ['diff --git a/x.txt b/x.txt', '--- a/x.txt', '+++ b/x.txt', '@@ -1,0 +1,3 @@', '+one', `+++ ${WORD}`, `+${WORD}`, ''].join('\n');
   assert.deepEqual(scanDiff(screen, diff).map((f) => [f.file, f.line]), [['x.txt', 2], ['x.txt', 3]]);
 });
+
+test('session hook: pushes hidden in quoted substitutions, env -S, timeout and busybox wrappers are found', () => {
+  for (const cmd of ['echo "$(git push)"', 'echo "`git push`"', 'env -S "git push"', 'timeout 5 git push', 'busybox sh -c "git push"', 'timeout -s KILL 5 git push', 'setsid stdbuf -oL git push', 'echo "a $(echo "$(git push)")"']) {
+    assert.ok(publishingCalls(cmd, '/tmp').some((c) => c.kind === 'push'), cmd);
+  }
+  assert.equal(publishingCalls('echo "$(git status)" "`date`"', '/tmp').length, 0);
+  assert.equal(publishingCalls('timeout 5 git status', '/tmp').length, 0);
+});
+
+test('session hook: a push hidden in a quoted substitution is refused through the hook script', () => {
+  const dir = repo({ file: 'src/a.mjs', text: `// ${WORD}\n` });
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'session-hook.mjs')], { input: JSON.stringify(bash('echo "$(git push origin main)"', dir)), env: { PATH: process.env.PATH, HOME: mk('home-'), SPILLPROOF_WORDLIST: list() }, encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  assert.match(reasonOf(JSON.parse(r.stdout)), /private-word in src\/a\.mjs:1/);
+});
