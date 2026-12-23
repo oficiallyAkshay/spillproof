@@ -146,3 +146,23 @@ test('generator leaves a personal mailbox domain such as live.com off the list, 
   assert.ok(lineHits(l, 'zork blorptan'));
   assert.ok(!lineHits(l, 'mail me at live.com today'));
 });
+
+const lockedRun = (args) => {
+  const d = mk('locked-'); const out = path.join(mk('sec-'), 'wordlist.hashes');
+  fs.chmodSync(d, 0);
+  try { return { r: spawnSync(process.execPath, [path.join(ROOT, 'bin', 'build-wordlist.mjs'), '--out', out, ...args(d)], { env: { ...GIT_ENV, HOME: mk('home-') }, encoding: 'utf8' }), out }; }
+  finally { fs.chmodSync(d, 0o700); }
+};
+test('build-wordlist: a named folder that cannot be read exits 2 and writes no list', { skip: process.getuid?.() === 0 }, () => {
+  const { r, out } = lockedRun((d) => [d]);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /the folder .* cannot be read/);
+  assert.ok(!fs.existsSync(out));
+});
+test('build-wordlist: --clone on a folder that cannot be read says so, not "not a git repository"', { skip: process.getuid?.() === 0 }, () => {
+  const { r, out } = lockedRun((d) => ['--clone', d]);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /the folder .* cannot be read/);
+  assert.doesNotMatch(r.stderr, /not a git repository/);
+  assert.ok(!fs.existsSync(out));
+});
