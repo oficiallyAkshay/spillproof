@@ -8,6 +8,7 @@ import path from 'node:path';
 import { git } from './files.mjs';
 import { loadScreen, scanText, scanDiff } from './diffscan.mjs';
 import { settingsFault } from './settings.mjs';
+import { textFindings } from './gitleaks.mjs';
 
 const SEPARATORS = new Set([';', '|', '&', '\n', '(', ')', '`']);
 // Wrapper commands, each with the options that take a value; the wrapped command follows the options.
@@ -100,6 +101,19 @@ export function publishingCalls(command, cwd) {
       let dir = cwd; let i = 1;
       while (i < words.length && words[i].startsWith('-')) {
         if (words[i] === '-C') { dir = path.resolve(dir, words[i + 1] ?? ''); i += 2; } else if (words[i] === '-c') i += 2; else i++;
+      }
+      if (words[i] === 'commit') {
+        // A commit message is published by the push that follows: its text is screened here, where a push screen reads only the added lines.
+        const msgs = []; const files = [];
+        for (let j = i + 1; j < words.length; j++) {
+          const v = value(words, j, ['-m', '--message']);
+          if (v) { msgs.push(v[0] ?? ''); j += v[1] - 1; continue; }
+          const m = /^-[A-Za-z]*m(.+)$/.exec(words[j]); if (m && !words[j].startsWith('--')) { msgs.push(m[1]); continue; }
+          const f = value(words, j, ['-F', '--file']);
+          if (f) { files.push(f[0] ?? '-'); j += f[1] - 1; }
+        }
+        if (msgs.length || files.length) calls.push({ kind: 'commit', dir, repo: null, files, messages: msgs });
+        continue;
       }
       if (words[i] !== 'push') continue;
       const args = []; let repo = null; const all = [];
@@ -198,6 +212,7 @@ export function screenEvent(event, env = process.env) {
   if (name === 'Bash') {
     for (const call of publishingCalls(input.command, cwd)) {
       if (call.kind === 'push') jobs.push({ push: call, text: [['command', input.command]] });
+      else if (call.kind === 'commit') jobs.push({ repo: remoteRepo(call.dir, 'origin'), text: call.messages.map((m) => ['message', m]), files: call.files, dir: call.dir });
       else jobs.push({ repo: call.repo ? repoOf(call.repo) : remoteRepo(call.dir, 'origin'), text: [['command', input.command]], files: call.files, dir: call.dir });
     }
   } else if (isMcpWrite(name)) {
@@ -216,7 +231,7 @@ export function screenEvent(event, env = process.env) {
       ? `${p.rule}: ${p.why}. The call cannot be screened, so it is refused. Name the list with wordlistSettings in the spillproof settings file (or SPILLPROOF_WORDLIST), and build it with bin/build-wordlist.mjs.`
       : `the pattern file has a problem (${p.rule}, line ${p.line}), so the call cannot be screened.`);
   }
-  const findings = [];
+  const findings = []; const keyTexts = [];
   for (const job of jobs) {
     let repo = job.repo;
     if (job.push) {
@@ -226,12 +241,21 @@ export function screenEvent(event, env = process.env) {
       if (!(repo && privateRepos.has(repo))) findings.push(...r.findings);
     }
     if (repo && privateRepos.has(repo)) continue;
+    const texts = [...job.text];
     for (const [label, t] of job.text) findings.push(...scanText(screen, label, t));
     for (const f of job.files ?? []) {
       if (f === '-') return deny('the text comes from standard input, which cannot be screened. Write it to a file and pass the file.');
       let t; try { t = fs.readFileSync(path.resolve(job.dir, f), 'utf8'); } catch { return deny(`the file ${path.basename(f)} cannot be read, so the call cannot be screened.`); }
       findings.push(...scanText(screen, path.basename(f), t));
+      texts.push([path.basename(f), t]);
     }
+    keyTexts.push(...texts);
+  }
+  // The built-in key rules of push mode, over the text of every call that is not to a private repository: one run, one set of rules.
+  if (keyTexts.length) {
+    const k = textFindings(keyTexts, env);
+    if (k.fault) return deny(`${k.fault} The key rules cannot run, so the call cannot be screened.`);
+    findings.push(...k.findings);
   }
   return findings.length ? deny(named(findings)) : null;
 }
