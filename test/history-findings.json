@@ -1,0 +1,22 @@
+[
+  "aws-access-token history:fixtures/leaks/01-aws-key:src/cloud.mjs:2",
+  "disallowed-dir history:fixtures/leaks/09-disallowed-location:clients/fake-export.json:0",
+  "generic-api-key history:fixtures/leaks/01-aws-key:src/cloud.mjs:3",
+  "github-pat history:fixtures/leaks/02-config-token:config/settings.json:3",
+  "identity commit:fixtures/leaks/05-identity:0",
+  "image-metadata history:fixtures/leaks/07-image-metadata:images/avatar.png:0",
+  "private-key history:fixtures/leaks/03-private-key:docs/FAKE-key-note.md:3",
+  "private-path history:fixtures-a2/plant/11-private-path-in-code:src/paths.mjs:2",
+  "private-path history:fixtures-a2/plant/11-private-path-in-code:test/paths.test.mjs:2",
+  "private-path history:fixtures-a2/plant/11-private-path-in-code:test/paths.test.mjs:3",
+  "private-path history:fixtures-j2b/plant/paths-in-former-waiver-files:src/paths.ts:2",
+  "private-path history:fixtures-j2b/plant/paths-in-former-waiver-files:test/hook-redact.test.ts:2",
+  "private-path history:fixtures-j2b/plant/paths-in-former-waiver-files:test/mod.test.ts:2",
+  "private-path history:fixtures/leaks/04-home-path:docs/setup.md:3",
+  "private-word history:fixtures-a2/plant/12-wordlist-hit-in-code:src/app.mjs:1",
+  "private-word history:fixtures-a2/plant/12-wordlist-hit-in-code:src/app.mjs:2",
+  "private-word history:fixtures-a2/plant/12-wordlist-hit-in-code:test/app.test.mjs:1",
+  "private-word history:fixtures-a2/plant/12-wordlist-hit-in-code:test/app.test.mjs:2",
+  "private-word history:fixtures/leaks/08-wordlist-hit:docs/notes.md:3",
+  "secret-file history:fixtures/leaks/06-env-file:.env:0"
+]

@@ -1,0 +1,12 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__.*github.*",
+        "hooks": [
+          { "type": "command", "command": "node \"$SPILLPROOF_DIR/hooks/session-hook.mjs\"", "timeout": 120 }
+        ]
+      }
+    ]
+  }
+}

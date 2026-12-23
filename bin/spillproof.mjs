@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseCli, usageFail } from '../src/cli.mjs';
+import { runGate } from '../src/gate.mjs';
+import { verifyFrozen, hasFixtures } from '../src/selfcheck.mjs';
+import { plantedLeakCheck } from '../src/plantcheck.mjs';
+import { runDiff } from '../src/diffscan.mjs';
+import { installHook } from '../src/hookinstall.mjs';
+import { settingsFault } from '../src/settings.mjs';
+
+const NAME = 'spillproof';
+const VAR = NAME.toUpperCase();
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --install-hook [repo] | --selfcheck`;
+const fail = (msg) => usageFail(NAME, msg, USAGE);
+const { values: flags, positionals } = parseCli(NAME, USAGE, {
+    allowPositionals: true,
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' } },
+});
+if (flags.help) { console.log(USAGE); process.exit(0); }
+if (flags.json && flags.report) fail('use --json or --report, not both');
+if (flags['install-hook']) {
+  const r = installHook(positionals[0] || '.');
+  if (!r.ok) fail(r.message);
+  console.log(`${NAME}: ${r.message}`);
+  process.exit(0);
+}
+if (flags.selfcheck) {
+  if (!hasFixtures()) { console.log('selfcheck: this package ships no fixtures, so there is nothing to check; run it in a source checkout'); process.exit(0); }
+  const bad = verifyFrozen();
+  for (const b of bad) console.log(`fixture-hash ${b}:0`);
+  const planted = plantedLeakCheck();
+  for (const p of planted.problems) console.log(`planted-leak ${p}`);
+  for (const f of planted.faults) console.log(`selfcheck: tool fault: ${f}`);
+  const missed = bad.length > 0 || planted.problems.length > 0;
+  const ok = !missed && planted.faults.length === 0;
+  if (ok) console.log(`${planted.fixtures} planted leaks, ${planted.distinctRules} distinct rules, all caught; fixtures intact`);
+  console.log(ok ? 'PASS' : 'FAIL');
+  process.exit(ok ? 0 : missed ? 1 : 2);
+}
+let opts = {};
+if (flags.config) {
+  try { opts = JSON.parse(fs.readFileSync(flags.config, 'utf8')); } catch (e) { fail(`could not read the --config file: ${e.code === 'ENOENT' ? 'no such file' : e.message.split('\n')[0]}`); }
+  const fault = settingsFault(opts, '--config'); if (fault) fail(fault);
+  // wordlistSettings (the list builder's settings file) names the private list and its sources; read from the config file's folder.
+  if (typeof opts.wordlistSettings === 'string') opts.wordlistSettings = path.resolve(path.dirname(flags.config), opts.wordlistSettings);
+}
+if (flags['allow-no-wordlist']) opts.allowNoWordlist = true;
+if (flags.package) opts.packageMode = true;
+const json = flags.json;
+const report = flags.report;
+const target = positionals[0];
+if (!target && flags.diff === undefined) fail('no folder given');
+// --diff screens added lines against the private list and takes only --config and --json: any other option or a path is a usage fault.
+if (flags.diff !== undefined) {
+  const extra = ['report', 'allow-no-wordlist', 'package'].filter((o) => flags[o]).map((o) => `--${o}`);
+  if (extra.length) fail(`--diff does not take ${extra.join(' or ')}`);
+  if (target) fail('--diff does not take a path to scan');
+}
+// A target that is not a folder is a usage fault, not a leak: exit 2, so a caller never reads it as a finding.
+if (flags.diff === undefined && !(fs.existsSync(target) && fs.statSync(target).isDirectory())) fail(`no folder at ${target}`);
+// --diff screens only the added lines of a unified diff (a file, or - for standard input), always against the private word list.
+let diffText;
+if (flags.diff !== undefined) {
+  try { diffText = fs.readFileSync(flags.diff === '-' ? 0 : flags.diff, 'utf8'); } catch (e) {
+    const why = { ENOENT: `no diff file at ${flags.diff}`, EISDIR: `${flags.diff} is a folder, not a diff file`, EACCES: `cannot read the diff file ${flags.diff}`, EPERM: `cannot read the diff file ${flags.diff}` }[e.code] || `cannot read the diff at ${flags.diff} (${e.code || 'error'})`;
+    fail(why);
+  }
+}
+const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, wordlistSettings: opts.wordlistSettings }) : runGate(target, opts);
+// A tool fault (gitleaks missing) is not a finding: its line goes to standard error, and the findings found anyway are still
+// reported. Exit 1 when there are findings, 2 when the fault is the only problem.
+if (res.fault) console.error(`${NAME}: tool fault: ${res.fault}`);
+// Notes say which checks were skipped or limited. A release workflow and the pre-push hook read --report's
+// standard output as one JSON object, so there the notes go to standard error.
+// A missing word list names the fix: the variables that point to a list, and the flag that skips the word check.
+// The note names no path and no word.
+if (res.findings.some((f) => f.rule === 'wordlist-missing')) res.notes.push(`no private word list: set ${VAR}_WORDLIST to the list file or ${VAR}_HOME to its folder, build one with spillproof-wordlist${flags.diff === undefined ? ', or pass --allow-no-wordlist to skip the word check' : ''}`);
+const notes = res.notes.map((n) => `note: ${n}`);
+if (report) { for (const n of notes) console.error(n); console.log(JSON.stringify({ result: res.pass ? 'pass' : 'fail', commit: res.commit || null, findings: res.findings.length, ...(res.fault ? { fault: res.fault } : {}) })); }
+else if (json) console.log(JSON.stringify({ pass: res.pass, findings: res.findings, notes: res.notes, commit: res.commit || null, ...(res.fault ? { fault: res.fault } : {}) }));
+else { for (const f of res.findings) console.log(`${f.rule} ${f.file}:${f.line}`); for (const n of notes) console.log(n); console.log(res.pass ? 'PASS' : `FAIL (${res.findings.length} finding${res.findings.length === 1 ? '' : 's'})`); }
+process.exit(res.pass ? 0 : res.findings.length > 0 ? 1 : 2);

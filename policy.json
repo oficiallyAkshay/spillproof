@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "note": "Reviewed allowances. Each entry is a deliberate, narrow exception. Removing one makes a named test fail (test/policy.test.mjs, test/package-mode.test.mjs). Content checks (secrets, paths, word list) still run on every allowed path.",
+  "pathAllow": [
+    {
+      "id": "gitignore",
+      "glob": "**/.gitignore",
+      "rules": [
+        "disallowed-file"
+      ],
+      "reason": "ignore list"
+    },
+    {
+      "id": "npmignore",
+      "glob": "**/.npmignore",
+      "rules": [
+        "disallowed-file"
+      ],
+      "reason": "ignore list"
+    }
+  ],
+  "packageAllow": [
+    {
+      "id": "package-changeset",
+      "glob": ".changeset/**",
+      "rules": [
+        "disallowed-dir"
+      ],
+      "reason": "changeset folder a package ships; package mode only, content still scanned"
+    },
+    {
+      "id": "package-font-woff",
+      "glob": "**/*.woff",
+      "rules": [
+        "disallowed-file",
+        "binary-file"
+      ],
+      "reason": "font file a package ships; package mode only, by exact extension"
+    },
+    {
+      "id": "package-font-woff2",
+      "glob": "**/*.woff2",
+      "rules": [
+        "disallowed-file",
+        "binary-file"
+      ],
+      "reason": "font file a package ships; package mode only, by exact extension"
+    },
+    {
+      "id": "package-font-ttf",
+      "glob": "**/*.ttf",
+      "rules": [
+        "disallowed-file",
+        "binary-file"
+      ],
+      "reason": "font file a package ships; package mode only, by exact extension"
+    },
+    {
+      "id": "package-font-otf",
+      "glob": "**/*.otf",
+      "rules": [
+        "disallowed-file",
+        "binary-file"
+      ],
+      "reason": "font file a package ships; package mode only, by exact extension"
+    }
+  ],
+  "lineAllow": {
+    "format": "entries: {glob, sha256 of the exact line, rules, reason of at least 8 characters}. Only this file can allow a line; a spillproof-allow comment in the scanned tree is ignored.",
+    "onlyUnder": [
+      "test/",
+      "tests/",
+      "docs/"
+    ],
+    "rules": [
+      "private-path",
+      "hostname",
+      "private-ip"
+    ],
+    "reason": "none listed: this repository carries no synthetic line that needs a waiver; each entry would be listed here by hash, never honored for private-word, private-pattern or secrets",
+    "entries": []
+  },
+  "placeholderUsers": [],
+  "hostnameIgnore": [
+    {
+      "name": "env.local",
+      "reason": "dotenv file name .env.local, not a host"
+    },
+    {
+      "name": "settings.local",
+      "reason": "Claude Code's settings file name settings.local.json, not a host"
+    }
+  ],
+  "githubDir": {
+    "note": ".github/ is already allowed by the baseline allowlist (ALLOWED_DOTDIRS); the policy does not widen it."
+  }
+}

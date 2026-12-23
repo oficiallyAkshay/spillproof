@@ -1,0 +1,20 @@
+// The settings file's keys, checked in one place for the gate (bin/spillproof.mjs) and the session hook (src/session.mjs).
+// Only the keys the README documents are allowed. Any other key (an internal option such as noRealWordlist, or a
+// misspelling such as patternfile) is an error instead of a silent change to a check. privateRepos is read by the session hook only.
+export const CONFIG_KEYS = new Set(['allowNoWordlist', 'patternFile', 'packageMode', 'privateRepos', 'wordlistSettings', 'allowedNames', 'allowedEmails', 'packageAllowDirs']);
+// Lists of strings; a packageAllowDirs entry is one folder name at the root (no slash, no wildcard).
+const LIST_KEYS = ['allowedNames', 'allowedEmails', 'packageAllowDirs', 'privateRepos'];
+
+// The fault of a parsed settings object as one line, or null when it is sound. `label` names the file in the line.
+export function settingsFault(opts, label) {
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts)) return `the ${label} file must hold one JSON object`;
+  const unknown = Object.keys(opts).filter((k) => !CONFIG_KEYS.has(k));
+  if (unknown.length) return `unknown ${label} key(s): ${unknown.join(', ')} (allowed: ${[...CONFIG_KEYS].join(', ')})`;
+  for (const k of LIST_KEYS) {
+    const v = opts[k];
+    if (v !== undefined && (!Array.isArray(v) || v.some((x) => typeof x !== 'string' || !x || (k === 'packageAllowDirs' && /[/*\\]/.test(x))))) {
+      return `${label} key ${k} must be a list of ${k === 'packageAllowDirs' ? 'folder names' : 'strings'}`;
+    }
+  }
+  return null;
+}

@@ -1,0 +1,7 @@
+# The update bot the README names: it raises the action pins in .github/workflows once a week.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
