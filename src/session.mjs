@@ -145,7 +145,7 @@ export function loadSettings(env = process.env) {
     const s = JSON.parse(fs.readFileSync(file, 'utf8'));
     const fault = settingsFault(s, 'settings'); if (fault) return { error: fault };
     // wordlistSettings (the list builder's settings file) is read from this file's own folder.
-    if (typeof s.wordlistSettings === 'string') s.wordlistSettings = path.resolve(path.dirname(file), s.wordlistSettings);
+    for (const k of ['wordlistSettings', 'patternFile']) if (typeof s[k] === 'string') s[k] = path.resolve(path.dirname(file), s[k]);
     return { settings: s };
   } catch { return { error: 'the settings file cannot be read' }; }
 }

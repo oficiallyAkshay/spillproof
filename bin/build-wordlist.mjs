@@ -121,7 +121,8 @@ function main(flags) {
   for (const c of clones) readFolder(c, true);
   for (const extra of [opt('--extra-file'), ...(set.extraFiles || [])].filter(Boolean)) {
     const t = readInput('extra file', extra, read);
-    for (const l of t.split('\n')) add(l);
+    // One term for each line. A comment is no private word, and a search pattern would put its plain parts on the list: name it in patternFile.
+    for (const l of t.split('\n')) if (!/^\s*#|[\\()[\]{}|^$*?]/.test(l)) add(l);
   }
 
   const STOP = new Set(('users user home desktop documents downloads github repos repo code work main test tests data tool tools docs site app apps com org net io dev gmail googlemail outlook hotmail yahoo icloud proton protonmail me noreply localhost local example admin root file files src lib bin node npm git the and for with this that project projects mac macbook air pro private public claude anthropic bot').split(' '));

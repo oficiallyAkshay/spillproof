@@ -150,3 +150,14 @@ test('the hashed list matches the exact marker token, in any case and inside a c
   assert.equal(none.status, 0);
   assert.ok(!fs.readFileSync(path.join(dir, 'n.txt'), 'utf8').split('\n').some((t) => /MARK/.test(t)), 'no marker is built in');
 });
+
+test('the builder takes words, not comments or search patterns, from an extra file', () => {
+  const dir = mk('extra-'); const plain = path.join(dir, 'terms.txt'); const out = path.join(dir, 'list.hashes');
+  fs.writeFileSync(plain, '# the zqxquokka owner holds these\nzqxzebra\n(?<!public)zqxwombat\n');
+  const b = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'build-wordlist.mjs'), '--out', out, '--extra-file', plain], { env: { ...GIT_ENV, HOME: dir }, encoding: 'utf8' });
+  assert.equal(b.status, 0, b.stderr);
+  const l = loadWordlist(out);
+  assert.equal(lineHits(l, 'a zqxzebra table'), true);
+  assert.equal(lineHits(l, 'the zqxquokka owner holds these'), false);
+  assert.equal(lineHits(l, 'publiczqxwombat'), false);
+});

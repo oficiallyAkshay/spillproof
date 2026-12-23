@@ -94,6 +94,57 @@ test('badges and footfall may start on their own; another orphan branch is refus
   assert.ok(!w.remoteHas('refs/heads/stray'));
 });
 
+test('a branch that may start on its own cannot be pushed to another name', () => {
+  const w = world();
+  sh(w.work, ['switch', '-q', '--orphan', 'badges']);
+  write(w.work, 'count.json', '{"n":1}\n'); commit(w.work, 'badges data');
+  const r = w.push(['--force', 'origin', 'badges:main']);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /refused: old-history x1/);
+  // The name on the remote decides, so any local name may go to badges.
+  assert.equal(w.push(['origin', 'badges:footfall']).status, 0);
+});
+
+test('main moved on the remote since the last fetch: a normal push still goes out, and no branch of the clone moves', () => {
+  const w = world();
+  const other = path.join(w.base, 'other'); sh(w.base, ['clone', '-q', w.remote, other]);
+  write(other, 'src/later.mjs', 'export const later = 1;\n'); commit(other, 'later'); sh(other, ['push', '-q', 'origin', 'main']);
+  const before = rev(w.work, 'origin/main');
+  sh(w.work, ['switch', '-q', '-c', 'feature']);
+  write(w.work, 'src/b.mjs', 'export const b = 2;\n'); commit(w.work, 'feature work');
+  const r = w.push(['origin', 'feature']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /1 new commit scanned, clean/);
+  assert.equal(rev(w.work, 'origin/main'), before);
+});
+
+test('a clone from before the repository was made again: its old record of the remote hides nothing', () => {
+  const w = world();
+  sh(w.work, ['switch', '-q', '-c', 'work-branch']);
+  write(w.work, 'src/b.mjs', 'export const b = 2;\n'); commit(w.work, 'old work');
+  sh(w.work, ['update-ref', 'refs/remotes/origin/work-branch', 'work-branch']);
+  // The repository is made again at the same address from one clean commit; the clone still records the old branches as pushed.
+  fs.rmSync(w.remote, { recursive: true }); sh(w.base, ['init', '-q', '--bare', '-b', 'main', w.remote]);
+  const seed = path.join(w.base, 'again'); fs.mkdirSync(seed); sh(seed, ['init', '-q', '-b', 'main']); write(seed, 'README.md', '# project\n'); commit(seed, 'clean copy'); sh(seed, ['push', '-q', w.remote, 'main']);
+  const r = w.push(['origin', 'work-branch']);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /refused: old-history x1/);
+  assert.ok(!w.remoteHas('refs/heads/work-branch'));
+});
+
+test('a pattern file is read from the settings file\'s own folder', () => {
+  const w = world();
+  fs.mkdirSync(path.join(w.home, '.spillproof'), { recursive: true });
+  fs.writeFileSync(path.join(w.home, '.spillproof', 'patterns.txt'), 'made-up-codename\n');
+  fs.writeFileSync(path.join(w.home, '.spillproof', 'config.json'), JSON.stringify({ patternFile: 'patterns.txt' }));
+  write(w.work, 'src/b.mjs', 'export const b = 2;\n'); commit(w.work, 'work');
+  assert.equal(w.push(['origin', 'main']).status, 0);
+  write(w.work, 'src/c.mjs', '// Made-Up-Codename\n'); commit(w.work, 'more');
+  const r = w.push(['origin', 'main']);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /refused: private-pattern x1/);
+});
+
 test('settings list: ownRootBranches replaces the two default names', () => {
   const w = world();
   fs.mkdirSync(path.join(w.home, '.spillproof'), { recursive: true });
@@ -229,12 +280,12 @@ test('a missing word list, a missing gitleaks and an unreadable remote each stop
   assert.match(noRemote.stderr, /refused: the remote did not answer/);
   // The same push passes when all three are in place.
   assert.equal(w.hook(lines).status, 0);
-  // A remote whose main is not in this clone cannot be compared.
+  // A remote whose main this clone does not hold is read first: another repository's work is old history there.
   const other = path.join(w.base, 'other.git'); sh(w.base, ['init', '-q', '--bare', '-b', 'main', other]);
   const seed = path.join(w.base, 's2'); fs.mkdirSync(seed); sh(seed, ['init', '-q', '-b', 'main']); write(seed, 'a.md', 'x\n'); commit(seed, 'x'); sh(seed, ['push', '-q', other, 'main']);
   const unknown = w.hook(lines, {}, other);
   assert.equal(unknown.status, 1);
-  assert.match(unknown.stderr, /remote's main is not in this clone/);
+  assert.match(unknown.stderr, /refused: old-history x1/);
   // A settings file that names a missing pattern file stops it too.
   fs.mkdirSync(path.join(w.home, '.spillproof'), { recursive: true });
   fs.writeFileSync(path.join(w.home, '.spillproof', 'config.json'), JSON.stringify({ patternFile: path.join(w.home, 'none.txt') }));
