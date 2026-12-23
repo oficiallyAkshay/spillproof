@@ -48,6 +48,16 @@ function main(flags) {
   if (!out) usageFail('write-privatelist', 'no output path: pass --out FILE or set SPILLPROOF_PRIVATE_LIST', USAGE);
   if (insideRepo(out)) usageFail('write-privatelist', 'refused: the output path is inside a repository', USAGE);
 
+  // A source the caller named must be readable: a usage fault (exit 2), not a bare failure.
+  const mem = opt('--memory-dir'); const contacts = opt('--contacts-file'); const gitconfig = opt('--gitconfig');
+  const need = (flag, p, dir) => {
+    try { if (fs.statSync(p).isDirectory() !== dir) throw Object.assign(new Error(), { code: dir ? 'ENOTDIR' : 'EISDIR' }); if (dir) fs.readdirSync(p); else fs.closeSync(fs.openSync(p, 'r')); }
+    catch { usageFail('write-privatelist', `${flag} ${p} cannot be read`, USAGE); }
+  };
+  if (mem) need('--memory-dir', mem, true);
+  if (contacts) need('--contacts-file', contacts, false);
+  if (gitconfig) need('--gitconfig', gitconfig, false);
+
   const terms = new Set();
   const add = (s) => { s = (s || '').trim(); if (s.length >= 3) terms.add(s); };
   const addValue = (cat, v) => {
@@ -58,12 +68,11 @@ function main(flags) {
   if (opt('--marker')) add(opt('--marker'));
 
   try {
-    for (const l of fs.readFileSync(opt('--gitconfig') || path.join(os.homedir(), '.gitconfig'), 'utf8').split('\n')) {
+    for (const l of fs.readFileSync(gitconfig || path.join(os.homedir(), '.gitconfig'), 'utf8').split('\n')) {
       const m = /^\s*(name|email)\s*=\s*(.+?)\s*$/.exec(l); if (m) add(m[2].replace(/^"|"$/g, ''));
     }
   } catch { /* none */ }
 
-  const mem = opt('--memory-dir');
   if (mem) for (const e of fs.readdirSync(mem, { recursive: true })) {
     if (!String(e).endsWith('.md')) continue;
     for (const l of fs.readFileSync(path.join(mem, String(e)), 'utf8').split('\n')) {
@@ -71,7 +80,6 @@ function main(flags) {
     }
   }
 
-  const contacts = opt('--contacts-file');
   // A line that starts with a space or a tab continues the line before it (vCard folding); an
   // optional group prefix ("item1.") may come before the property name, as Apple Contacts writes it.
   if (contacts) for (const l of fs.readFileSync(contacts, 'utf8').replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {

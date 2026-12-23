@@ -24,7 +24,8 @@ for (const script of ['spillproof.mjs', 'write-privatelist.mjs', 'build-wordlist
 }
 test('the --flag=value form is read, not ignored', () => {
   const out = path.join(mk('out-'), 'list.txt');
-  const r = run('write-privatelist.mjs', [`--out=${out}`, '--gitconfig=/nonexistent', '--marker=MADE-UP-MARK']);
+  const gc = path.join(mk('gc-'), 'config'); fs.writeFileSync(gc, '');
+  const r = run('write-privatelist.mjs', [`--out=${out}`, `--gitconfig=${gc}`, '--marker=MADE-UP-MARK']);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /count=1/);
 });
@@ -319,4 +320,21 @@ test('build-wordlist sends every unreadable input path through the usage error',
     assert.match(r.stderr, new RegExp(`${what}[^\\n]*\\nusage: spillproof-wordlist `));
     assert.equal(fs.existsSync(out[1]), false);
   }
+});
+
+test('write-privatelist: an unreadable named source is a usage fault with exit 2', () => {
+  const out = path.join(mk('out-'), 'list.txt');
+  for (const flag of ['--memory-dir', '--contacts-file', '--gitconfig']) {
+    const r = run('write-privatelist.mjs', [`--out=${out}`, flag, '/nonexistent/made-up']);
+    assert.equal(r.status, 2, `${flag}: ${r.stderr}`);
+    assert.match(r.stderr, new RegExp(`^write-privatelist: ${flag} /nonexistent/made-up cannot be read\\nusage:`));
+    assert.doesNotMatch(r.stderr, /failed: E/);
+  }
+});
+
+test('spillproof.mjs: a run with only a tool fault prints the fault and no FAIL line', () => {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'spillproof.mjs'), mk('dir-'), '--allow-no-wordlist'], { env: { PATH: path.dirname(process.execPath), HOME: mk('home-'), SPILLPROOF_NO_TOOL_FALLBACK: '1' }, encoding: 'utf8' });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /tool fault: gitleaks/);
+  assert.doesNotMatch(r.stdout, /FAIL|PASS/);
 });
