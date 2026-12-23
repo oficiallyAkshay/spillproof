@@ -116,6 +116,25 @@ The reviewer prompt (`reviewer/REVIEWER-PROMPT.md` in the source repository; the
 
 The private list (plain or hashed) and the settings files that name it stay on the operator's own machine. A pull request to a public repository is screened there: by the session hook before the push or the `gh` call, and by the pre-push hook. Public CI never fetches the list, never prints it and never caches it: the ci workflow runs `npm test`, which reads only the synthetic TEST list. Do not add the list, its path or its settings file to a workflow, a secret, an artifact or a cache of a public repository.
 
+## Screen command (`bin/screen.mjs`)
+
+A command for a caller that wants a yes or no on one payload before it publishes: `node bin/screen.mjs places` prints the 7 places it covers (`contents`, `filename`, `commit-message`, `branch-name`, `author-email`, `pr-text`, `pr-comment`), one per line. `node bin/screen.mjs screen <place>` reads the payload on standard input and exits 1 to refuse, 0 to allow. The payload of a git place is `ref <branch>`, then the commit log (`git log -p --binary --format=fuller --raw`), then each changed file whole; the payload of `pr-text` and `pr-comment` is plain text.
+
+It refuses: a private word (the hashed list, found as the gate finds it with `SPILLPROOF_WORDLIST` or `SPILLPROOF_HOME`), a key-shaped string, a file name or content the file allowlist refuses, and any picture whose SHA-256 is not on the approved list (a picture file, a `data:image` address, or an image file name in a branch name or an author email). The approved list is a file of SHA-256 lines named by `SPILLPROOF_APPROVED_PICTURES` (or `--pictures`); with none, every picture is unapproved. It prints only a rule id, the place and a line number.
+
+It fails closed. A missing, empty, old or unreadable word list, an unknown place or any fault exits 2, never 0. It needs only node, so it runs the same on each Mac and on Railway.
+
+To use it from the app-public check on the engine Mac, set the three variables where the engine starts its checks, with paths to files outside every repository:
+
+```
+export OF_PUSH_SCREEN="$HOME/path/to/spillproof/bin/screen.mjs"
+export SPILLPROOF_WORDLIST="$HOME/.spillproof/wordlist.hashes"
+export SPILLPROOF_APPROVED_PICTURES="$HOME/.spillproof/approved-pictures.txt"
+node <checks>/scripts/app-public/check.mjs gets-in
+```
+
+`--screen <path>` does the same as `OF_PUSH_SCREEN`. Build the word list with `spillproof-wordlist` and `--extra-file` so it holds every word of the check's own list.
+
 ## Reading step (optional)
 
 Rules find known words and shapes; they do not see a real story or a real message. When the settings file names a reader, new prose and test data are read before a push. Spillproof names no provider: `readCommand` is a list (a program and its arguments) that gets one JSON object on standard input, `{"kind","text"}`, and prints one line, `{"verdict":"pass"|"hold","reason":"..."}`. A reader that fails, times out or prints anything else gave no answer. Set `askCommand` (same shape) to get one question for each held push, `{"repository","kind","count"}` on its standard input, and nothing else.
