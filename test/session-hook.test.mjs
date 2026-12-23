@@ -249,7 +249,7 @@ test('diff scan: an added line that starts with "++ " is screened at its own lin
 });
 
 test('session hook: pushes hidden in quoted substitutions, env -S, timeout and busybox wrappers are found', () => {
-  for (const cmd of ['echo "$(git push)"', 'echo "`git push`"', 'env -S "git push"', 'timeout 5 git push', 'busybox sh -c "git push"', 'timeout -s KILL 5 git push', 'setsid stdbuf -oL git push', 'echo "a $(echo "$(git push)")"']) {
+  for (const cmd of ['echo "$(git push)"', 'echo "`git push`"', 'env -S "git push"', 'timeout 5 git push', 'busybox sh -c "git push"', 'busybox timeout 5 git push', 'busybox env git push', 'busybox nohup git push', 'busybox busybox env git push', 'timeout -s KILL 5 git push', 'setsid stdbuf -oL git push', 'echo "a $(echo "$(git push)")"']) {
     assert.ok(publishingCalls(cmd, '/tmp').some((c) => c.kind === 'push'), cmd);
   }
   assert.equal(publishingCalls('echo "$(git status)" "`date`"', '/tmp').length, 0);
