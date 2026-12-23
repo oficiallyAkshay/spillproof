@@ -84,7 +84,7 @@ jobs:
       - uses: oficiallyAkshay/spillproof@<full commit id of a release>
 ```
 
-It refuses to start when it is given a private list, hashes or a settings file. The log holds the repository's rule ids and counts only. The full scan (`spillproof .`) stays in the release step.
+It refuses to start when it is given a private list, hashes or a settings file. The log holds the repository's rule ids and counts only. The full checks stay in the release step.
 
 ## Limits
 
