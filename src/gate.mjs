@@ -15,6 +15,7 @@ import { imageMetadata, exiftoolPath, exiftoolHasMeta } from './images.mjs';
 import { packList } from './tarball.mjs';
 import { runGitleaks } from './gitleaks.mjs';
 import { verifyFrozen, hasFixtures, ROOT } from './selfcheck.mjs';
+import { loadRepoSettings, REPO_SETTINGS_FILE } from './reposettings.mjs';
 import { loadPolicy, lineAllowed, fileRuleAllowed, pathAllowed, withPackageAllow } from './policy.mjs';
 
 const MAX_TEXT = 5 * 1024 * 1024;
@@ -64,7 +65,12 @@ export function runGate(target, opts = {}) {
   }
   notes.push(`wordlists loaded: ${lists.length}`);
   const basePolicy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
-  const policy = opts.packageMode ? withPackageAllow(basePolicy, opts.packageAllowDirs || []) : basePolicy;
+  const packPolicy = opts.packageMode ? withPackageAllow(basePolicy, opts.packageAllowDirs || []) : basePolicy;
+  // The repository's own settings file (path and commit allowances only; every content check still runs).
+  const repo = loadRepoSettings(dir, isGit);
+  if (repo.fault) { add('repo-settings-invalid', REPO_SETTINGS_FILE); notes.push(`repository settings file ${repo.fault}: no repository allowance applied`); }
+  else if (repo.present) notes.push(`repository settings: ${repo.pathAllow.length} path allowances, ${repo.commitAllow.size} commit allowances (path and identity rules only)`);
+  const policy = packPolicy && repo.pathAllow.length ? { ...packPolicy, pathAllow: [...packPolicy.pathAllow, ...repo.pathAllow] } : packPolicy;
   if (opts.packageMode) notes.push('package mode: package allow list applied (path rules only)');
   // A configured pattern file that cannot be read, or a line of it that does not compile, is a finding named by role, never by path.
   const pat = loadPatterns(opts.patternFile);
@@ -128,7 +134,7 @@ export function runGate(target, opts = {}) {
   if (isGit) {
     // The commit log and the tags are read once, for the identity check and the text scan.
     const commits = readCommits(dir); const tags = tagObjects(dir);
-    const id = checkIdentities(dir, { names: opts.allowedNames, emails: opts.allowedEmails, commits, tags });
+    const id = checkIdentities(dir, { names: opts.allowedNames, emails: opts.allowedEmails, skipCommits: repo.commitAllow, commits, tags });
     findings.push(...id.findings);
     // A history read that fails is a history-unreadable finding, never a skip.
     // Nothing here is read from diff text by prefix: commits and messages come NUL-separated (a message cannot hold NUL),

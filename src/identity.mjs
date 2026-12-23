@@ -54,13 +54,14 @@ export function tagObjects(dir) {
 }
 
 // `commits` and `tags` take what a caller already read (readCommits, tagObjects), so the log and the tags are read once.
-export function checkIdentities(dir, { names = [], emails = [], commits = readCommits(dir), tags = tagObjects(dir) } = {}) {
+export function checkIdentities(dir, { names = [], emails = [], skipCommits = new Set(), commits = readCommits(dir), tags = tagObjects(dir) } = {}) {
   const okN = new Set((names || []).map((s) => s.toLowerCase()));
   const okE = new Set((emails || []).map((s) => s.toLowerCase()));
   const ok = (name, email) => (okN.size ? okN.has(name.toLowerCase()) : true) && (okE.size ? okE.has(email.toLowerCase()) : hiddenEmail(email));
   const findings = [];
   if (!commits) findings.push(unreadable('identity-log'));
   for (const { sha, an, ae, cn, ce, body } of commits || []) {
+    if (skipCommits.has(sha)) continue;
     const bad = !ok(an, ae) || !ok(cn, ce);
     let badTrailer = false;
     for (const m of body.matchAll(/^co-authored-by:\s*(.*?)\s*<([^>]*)>/gim)) if (!ok(m[1], m[2])) badTrailer = true;
