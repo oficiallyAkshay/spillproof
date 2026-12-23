@@ -39,28 +39,27 @@ const PUBLIC_HOSTS = new Set('github.com gitlab.com bitbucket.org codeberg.org s
 
 // The settings file (--config) names the sources; a flag given on the command line wins over the same key.
 function loadSettings(file) {
-  if (!fs.existsSync(file)) usage(`no settings file at ${file}`);
+  if (!fs.existsSync(file)) usageFail(NAME, `no settings file at ${file}`, USAGE);
   const r = readBuildSettings(file);
-  if (r.error) usage(`${r.error} (${file})`);
+  if (r.error) usageFail(NAME, `${r.error} (${file})`, USAGE);
   return r.settings;
 }
 const NAME = 'spillproof-wordlist';
 // One way to read an input path the user typed: a path that cannot be read is a usage fault, never a build error.
 function readInput(what, p, fn) {
   try { return fn(p); } catch (e) {
-    if (['ENOENT', 'ENOTDIR', 'EISDIR', 'EACCES'].includes(e.code)) usage(`the ${what} ${p} cannot be read`);
+    if (['ENOENT', 'ENOTDIR', 'EISDIR', 'EACCES'].includes(e.code)) usageFail(NAME, `the ${what} ${p} cannot be read`, USAGE);
     fail(`the ${what} ${p} cannot be read`);
   }
 }
 function fail(msg) { console.error(`${NAME}: ${msg}; no list written`); process.exit(1); }
 // A fault in what the caller typed (no output path, a folder that is not there): the shared usage error, exit 2.
-const usage = (msg) => usageFail(NAME, msg, USAGE);
 
 function main(flags) {
   const set = flags.config ? loadSettings(flags.config) : {};
   const opt = (n) => flags[n.slice(2)];
   const out = opt('--out') || set.out || wordlistPath();
-  if (!out) usage('no output path: pass --out FILE or set SPILLPROOF_WORDLIST (or SPILLPROOF_HOME)');
+  if (!out) usageFail(NAME, 'no output path: pass --out FILE or set SPILLPROOF_WORDLIST (or SPILLPROOF_HOME)', USAGE);
   const root = opt('--repos-root') || set.reposRoot || '';
   const exclude = new Set([...(opt('--exclude') || '').split(','), ...(set.exclude || [])].map((s) => s.trim().toLowerCase()).filter(Boolean));
   let files = 0;                   // files read, for the count line
@@ -95,15 +94,15 @@ function main(flags) {
   // A named folder: its name, its package name, and (a git clone) its history identities and remote names.
   // A --clone entry must be a git clone; a folder named on the command line may be any folder.
   const readFolder = (c, mustBeClone) => {
-    let st; try { st = fs.statSync(c); } catch { usage(`no folder at ${c}`); }
-    if (!st.isDirectory()) usage(`${c} is not a folder`);
-    try { fs.readdirSync(c); } catch { usage(`the folder ${c} cannot be read`); }
+    let st; try { st = fs.statSync(c); } catch { usageFail(NAME, `no folder at ${c}`, USAGE); }
+    if (!st.isDirectory()) usageFail(NAME, `${c} is not a folder`, USAGE);
+    try { fs.readdirSync(c); } catch { usageFail(NAME, `the folder ${c} cannot be read`, USAGE); }
     add(path.basename(path.resolve(c)));
     if (fs.existsSync(path.join(c, 'package.json'))) {
       // A scoped name (@scope/name) gives the scope, the name and both together; without the @, it is not read as an email.
       try { const n = JSON.parse(read(path.join(c, 'package.json'))).name; if (typeof n === 'string') for (const part of [n.replace(/^@/, ''), ...n.replace(/^@/, '').split('/')]) add(part); } catch { fail(`the package.json in ${c} cannot be read`); }
     }
-    if (!fs.existsSync(path.join(c, '.git'))) { if (mustBeClone) usage(`the listed clone ${c} is not a git repository`); return; }
+    if (!fs.existsSync(path.join(c, '.git'))) { if (mustBeClone) usageFail(NAME, `the listed clone ${c} is not a git repository`, USAGE); return; }
     const r = git(c, ['log', '--all', '--format=%an%n%ae%n%cn%n%ce']);
     if (r.status !== 0) fail(`the history of the listed clone ${c} cannot be read`);
     // A bot name (dependabot[bot]) and an email that hides the person (no-reply, example domains) are public by design.

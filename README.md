@@ -47,7 +47,7 @@ The `--config` settings file is one JSON object that may set only `allowNoWordli
 
 `--json` prints `{ pass, findings, notes, commit }`. `--install-hook` writes the pre-push hook into the repository (below).
 
-Needs Node 20+, `npm` (for the tarball list) and `gitleaks` (the first `gitleaks` on PATH, else `/usr/local/bin`, `/opt/homebrew/bin` or `/usr/bin`; override with `SPILLPROOF_GITLEAKS`). No network is used.
+Needs Node 20+, `npm` (for the tarball list) and `gitleaks` (the first `gitleaks` on PATH, else `/usr/local/bin`, `/opt/homebrew/bin` or `/usr/bin`; override with `SPILLPROOF_GITLEAKS`). `SPILLPROOF_NO_TOOL_FALLBACK` is for the tests only: it limits the search to PATH. No network is used.
 
 ## What it checks
 

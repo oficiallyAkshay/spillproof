@@ -13,13 +13,12 @@ import { runPush, pushReport, loadPushConfig } from '../src/push.mjs';
 const NAME = 'spillproof';
 const VAR = NAME.toUpperCase();
 const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --install-hook [repo] | --selfcheck`;
-const fail = (msg) => usageFail(NAME, msg, USAGE);
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
     options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, remote: { type: 'string' }, url: { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
-if (flags.json && flags.report) fail('use --json or --report, not both');
+if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not both', USAGE);
 // --push reads the lines git gives a pre-push hook on standard input and screens only the commits the remote lacks.
 if (flags.push) {
   const repo = path.resolve(positionals[0] || '.');
@@ -35,7 +34,7 @@ if (flags.push) {
 }
 if (flags['install-hook']) {
   const r = installHook(positionals[0] || '.');
-  if (!r.ok) fail(r.message);
+  if (!r.ok) usageFail(NAME, r.message, USAGE);
   console.log(`${NAME}: ${r.message}`);
   process.exit(0);
 }
@@ -54,8 +53,8 @@ if (flags.selfcheck) {
 }
 let opts = {};
 if (flags.config) {
-  try { opts = JSON.parse(fs.readFileSync(flags.config, 'utf8')); } catch (e) { fail(`could not read the --config file: ${e.code === 'ENOENT' ? 'no such file' : e.message.split('\n')[0]}`); }
-  const fault = settingsFault(opts, '--config'); if (fault) fail(fault);
+  try { opts = JSON.parse(fs.readFileSync(flags.config, 'utf8')); } catch (e) { usageFail(NAME, `could not read the --config file: ${e.code === 'ENOENT' ? 'no such file' : e.message.split('\n')[0]}`, USAGE); }
+  const fault = settingsFault(opts, '--config'); if (fault) usageFail(NAME, fault, USAGE);
   // wordlistSettings (the list builder's settings file) names the private list and its sources; read from the config file's folder.
   if (typeof opts.wordlistSettings === 'string') opts.wordlistSettings = path.resolve(path.dirname(flags.config), opts.wordlistSettings);
 }
@@ -64,21 +63,21 @@ if (flags.package) opts.packageMode = true;
 const json = flags.json;
 const report = flags.report;
 const target = positionals[0];
-if (!target && flags.diff === undefined) fail('no folder given');
+if (!target && flags.diff === undefined) usageFail(NAME, 'no folder given', USAGE);
 // --diff screens added lines against the private list and takes only --config and --json: any other option or a path is a usage fault.
 if (flags.diff !== undefined) {
   const extra = ['report', 'allow-no-wordlist', 'package'].filter((o) => flags[o]).map((o) => `--${o}`);
-  if (extra.length) fail(`--diff does not take ${extra.join(' or ')}`);
-  if (target) fail('--diff does not take a path to scan');
+  if (extra.length) usageFail(NAME, `--diff does not take ${extra.join(' or ')}`, USAGE);
+  if (target) usageFail(NAME, '--diff does not take a path to scan', USAGE);
 }
 // A target that is not a folder is a usage fault, not a leak: exit 2, so a caller never reads it as a finding.
-if (flags.diff === undefined && !(fs.existsSync(target) && fs.statSync(target).isDirectory())) fail(`no folder at ${target}`);
+if (flags.diff === undefined && !(fs.existsSync(target) && fs.statSync(target).isDirectory())) usageFail(NAME, `no folder at ${target}`, USAGE);
 // --diff screens only the added lines of a unified diff (a file, or - for standard input), always against the private word list.
 let diffText;
 if (flags.diff !== undefined) {
   try { diffText = fs.readFileSync(flags.diff === '-' ? 0 : flags.diff, 'utf8'); } catch (e) {
     const why = { ENOENT: `no diff file at ${flags.diff}`, EISDIR: `${flags.diff} is a folder, not a diff file`, EACCES: `cannot read the diff file ${flags.diff}`, EPERM: `cannot read the diff file ${flags.diff}` }[e.code] || `cannot read the diff at ${flags.diff} (${e.code || 'error'})`;
-    fail(why);
+    usageFail(NAME, why, USAGE);
   }
 }
 const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, wordlistSettings: opts.wordlistSettings }) : runGate(target, opts);
@@ -93,5 +92,5 @@ if (res.findings.some((f) => f.rule === 'wordlist-missing')) res.notes.push(`no 
 const notes = res.notes.map((n) => `note: ${n}`);
 if (report) { for (const n of notes) console.error(n); console.log(JSON.stringify({ result: res.pass ? 'pass' : 'fail', commit: res.commit || null, findings: res.findings.length, ...(res.fault ? { fault: res.fault } : {}) })); }
 else if (json) console.log(JSON.stringify({ pass: res.pass, findings: res.findings, notes: res.notes, commit: res.commit || null, ...(res.fault ? { fault: res.fault } : {}) }));
-else { for (const f of res.findings) console.log(`${f.rule} ${f.file}:${f.line}`); for (const n of notes) console.log(n); console.log(res.pass ? 'PASS' : `FAIL (${res.findings.length} finding${res.findings.length === 1 ? '' : 's'})`); }
+else { for (const f of res.findings) console.log(`${f.rule} ${f.file}:${f.line}`); for (const n of notes) console.log(n); if (res.pass) console.log('PASS'); else if (res.findings.length > 0) console.log(`FAIL (${res.findings.length} finding${res.findings.length === 1 ? '' : 's'})`); }
 process.exit(res.pass ? 0 : res.findings.length > 0 ? 1 : 2);

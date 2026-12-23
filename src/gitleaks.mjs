@@ -23,7 +23,6 @@ function pass({ dir, noGit, reportFile, cfg, ign, logOpts }) {
   const why = String(r.stderr || '').split('\n').map((l) => l.trim()).find(Boolean);
   const said = why ? `: ${why.slice(0, 200)}` : '';
   try { fs.chmodSync(reportFile, 0o600); } catch { /* absent */ }
-  if (r.error) return { error: `${r.error.code || r.error.message}`, entries: [] };
   if (r.status !== 0) return { error: r.signal ? `killed by ${r.signal}${said}` : `exit status ${r.status}${said}`, entries: [] };
   let entries = [];
   try { const t = fs.readFileSync(reportFile, 'utf8').trim(); entries = t ? JSON.parse(t) : []; } catch { return { error: 'its report could not be read', entries: [] }; }
@@ -43,7 +42,7 @@ const folderFault = 'SPILLPROOF_GITLEAKS names a folder, not gitleaks: point it 
 function toolFault() {
   const bin = fs.existsSync(GITLEAKS) ? GITLEAKS : (process.env.SPILLPROOF_GITLEAKS ? null : findNonExecutable('gitleaks'));
   if (!bin) return missingFault();
-  if (fs.statSync(bin).isDirectory()) return process.env.SPILLPROOF_GITLEAKS ? folderFault : failedFault('a folder');
+  if (fs.statSync(bin).isDirectory()) return folderFault;
   try { fs.accessSync(bin, fs.constants.X_OK); } catch (e) { if (e.code === 'EACCES') return notExecutableFault(bin); }
   return null;
 }
