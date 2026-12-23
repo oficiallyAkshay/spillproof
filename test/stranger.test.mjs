@@ -106,7 +106,7 @@ test('the word list file holds salted hashes only: no word of the clones appears
   assert.equal(fs.statSync(path.join(S.home, '.spillproof', 'wordlist.hashes')).mode & 0o777, 0o600);
 });
 
-test('pre-push hook: one command installs it; a push with a finding is refused with the rule, file and line, a clean push goes through', () => {
+test('pre-push hook: one command installs it; a push with a finding is refused with the rule and a count, a clean push goes through', () => {
   assert.equal(run(buildLine(), S.scratch).status, 0);
   const dir = path.join(S.scratch, 'pushed'); fs.cpSync(path.join(FIX, 'repo'), dir, { recursive: true });
   const remote = path.join(S.scratch, 'remote.git');
@@ -120,14 +120,15 @@ test('pre-push hook: one command installs it; a push with a finding is refused w
   fs.cpSync(path.join(FIX, 'leaks'), dir, { recursive: true }); git(dir, ['add', '-A']); git(dir, ['commit', '-q', '-m', 'leaks']);
   const refused = push();
   assert.notEqual(refused.status, 0, 'a push with a finding is refused');
-  for (const p of PLANTED) assert.ok(refused.stderr.includes(`spillproof pre-push: ${p}`), `${p}\n${refused.stderr}`);
+  for (const p of PLANTED) assert.ok(refused.stderr.includes(`spillproof pre-push: refused: ${p.split(' ')[0]} x1`), `${p}\n${refused.stderr}`);
+  for (const p of PLANTED) assert.ok(!refused.stderr.includes(p.split(' ')[1].split(':')[0]), 'a refusal names no file');
   assert.ok(!refused.stderr.includes('tessaly') && !refused.stderr.includes('10.42.'), 'the matched text is never printed');
   assert.equal(spawnSync('git', ['rev-parse', '--verify', '-q', 'refs/heads/main'], { cwd: remote, encoding: 'utf8' }).status, 1, 'nothing reached the remote');
   // Drop the commit with the leaks, then the push goes through.
   git(dir, ['reset', '-q', '--hard', 'HEAD~1']);
   const ok = push();
   assert.equal(ok.status, 0, ok.stderr);
-  assert.match(ok.stderr, /spillproof pre-push: gate passed/);
+  assert.match(ok.stderr, /spillproof pre-push: \d+ new commits? scanned, clean/);
   // A pre-push hook that is not spillproof's is never replaced.
   const other = path.join(S.scratch, 'other'); fs.mkdirSync(other); git(other, ['init', '-q']);
   fs.writeFileSync(path.join(other, '.git', 'hooks', 'pre-push'), '#!/bin/sh\nexit 0\n');

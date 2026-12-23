@@ -221,7 +221,7 @@ function commitDiff(dir, sha, patch) {
 
 // The diffs of many commits from one `diff-tree --stdin`, which opens each parent's section with the commit id (`<id>\0`).
 // A commit with no change prints nothing. Returns a Map commit id -> sections as commitDiff gives them, or null when the read fails or does not pair.
-function historyDiff(dir, shas) {
+export function historyDiff(dir, shas) {
   if (!shas.length) return new Map();
   const r = git(dir, ['diff-tree', '--stdin', ...DIFF, ...PATCH], { input: `${shas.join('\n')}\n` });
   const sections = r.error || r.status !== 0 ? null : parseDiff(r.stdout, true, true);
