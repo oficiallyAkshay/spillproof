@@ -97,6 +97,7 @@ function main(flags) {
   const readFolder = (c, mustBeClone) => {
     let st; try { st = fs.statSync(c); } catch { usage(`no folder at ${c}`); }
     if (!st.isDirectory()) usage(`${c} is not a folder`);
+    try { fs.readdirSync(c); } catch { usage(`the folder ${c} cannot be read`); }
     add(path.basename(path.resolve(c)));
     if (fs.existsSync(path.join(c, 'package.json'))) {
       // A scoped name (@scope/name) gives the scope, the name and both together; without the @, it is not read as an email.
