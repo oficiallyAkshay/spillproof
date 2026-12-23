@@ -1,5 +1,7 @@
 # spillproof
 
+<a href="https://github.com/oficiallyAkshay/clonometer"><img alt="clones of this repository, last seven days and all time" src="https://img.shields.io/badge/dynamic/json?url=https://raw.githubusercontent.com/oficiallyAkshay/spillproof/badges/clones.json&query=$.badge&label=clones&logo=github&logoColor=white"></a>
+
 > **Renamed.** This scanner had an earlier name. The old command and the old environment variable prefix still work in this release: each prints one line on standard error that gives the new name. They stop working in the next release.
 
 A leak scanner for your own repositories. Run it before each push and in ci.
