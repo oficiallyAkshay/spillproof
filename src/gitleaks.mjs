@@ -7,7 +7,10 @@ import { spawnSync } from 'node:child_process';
 import { cleanEnv, findTool, findNonExecutable } from './env.mjs';
 
 // SPILLPROOF_GITLEAKS, else the first `gitleaks` on PATH, else the usual install folders.
-export const GITLEAKS = process.env.SPILLPROOF_GITLEAKS || findTool('gitleaks', ['/usr/local/bin/gitleaks', '/opt/homebrew/bin/gitleaks', '/usr/bin/gitleaks']) || 'gitleaks (not found on PATH)';
+const FOUND = findTool('gitleaks', ['/usr/local/bin/gitleaks', '/opt/homebrew/bin/gitleaks', '/usr/bin/gitleaks']) || 'gitleaks (not found on PATH)';
+// The session hook passes its own environment to textFindings, which names the program for that call only.
+let NAMED = process.env.SPILLPROOF_GITLEAKS;
+const bin = () => NAMED || FOUND;
 
 // The default rules, plus one reviewed allowance: a PostHog project key (phc_) is public by design (an app or a page ships it to every user;
 // it can only send events). A PostHog personal key (phx_) and every other secret still fire.
@@ -19,7 +22,7 @@ function pass({ dir, noGit, reportFile, cfg, ign, logOpts }) {
     '--config', cfg, '--gitleaks-ignore-path', ign, '--report-format', 'json', '--report-path', reportFile];
   if (noGit) args.push('--no-git');
   if (logOpts) args.push('--log-opts', logOpts);
-  const r = spawnSync('/bin/sh', ['-c', 'umask 077; exec "$0" "$@"', GITLEAKS, ...args], { env: cleanEnv(), encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
+  const r = spawnSync('/bin/sh', ['-c', 'umask 077; exec "$0" "$@"', bin(), ...args], { env: cleanEnv(), encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
   const why = String(r.stderr || '').split('\n').map((l) => l.trim()).find(Boolean);
   const said = why ? `: ${why.slice(0, 200)}` : '';
   try { fs.chmodSync(reportFile, 0o600); } catch { /* absent */ }
@@ -31,8 +34,8 @@ function pass({ dir, noGit, reportFile, cfg, ign, logOpts }) {
 
 // A missing gitleaks is a tool fault (named fix, no finding), never a finding at a file.
 // With SPILLPROOF_GITLEAKS set, the fault names that path (and says unset it or fix it), not "or set SPILLPROOF_GITLEAKS".
-const missingFault = () => process.env.SPILLPROOF_GITLEAKS
-  ? `gitleaks not found at ${process.env.SPILLPROOF_GITLEAKS} (the path SPILLPROOF_GITLEAKS names). Correct that path, or unset SPILLPROOF_GITLEAKS to use the gitleaks on PATH, then run again.`
+const missingFault = () => NAMED
+  ? `gitleaks not found at ${NAMED} (the path SPILLPROOF_GITLEAKS names). Correct that path, or unset SPILLPROOF_GITLEAKS to use the gitleaks on PATH, then run again.`
   : 'gitleaks is not installed or not on PATH. Install it (for example `brew install gitleaks`, or download a release from https://github.com/gitleaks/gitleaks/releases), or set SPILLPROOF_GITLEAKS to its path, then run again.';
 
 const notExecutableFault = (p) => `gitleaks found at ${p} but not executable: chmod +x it, then run again.`;
@@ -40,15 +43,15 @@ const folderFault = 'SPILLPROOF_GITLEAKS names a folder, not gitleaks: point it 
 
 // Resolve the gitleaks path once (a non-executable one on PATH counts as found), then check it: a folder, then the execute bit.
 function toolFault() {
-  const bin = fs.existsSync(GITLEAKS) ? GITLEAKS : (process.env.SPILLPROOF_GITLEAKS ? null : findNonExecutable('gitleaks'));
-  if (!bin) return missingFault();
-  if (fs.statSync(bin).isDirectory()) return folderFault;
-  try { fs.accessSync(bin, fs.constants.X_OK); } catch (e) { if (e.code === 'EACCES') return notExecutableFault(bin); }
+  const exe = fs.existsSync(bin()) ? bin() : (NAMED ? null : findNonExecutable('gitleaks'));
+  if (!exe) return missingFault();
+  if (fs.statSync(exe).isDirectory()) return folderFault;
+  try { fs.accessSync(exe, fs.constants.X_OK); } catch (e) { if (e.code === 'EACCES') return notExecutableFault(exe); }
   return null;
 }
 
 // A gitleaks that is present but fails (crash, wrong architecture, not executable, a folder) is a tool fault too.
-const failedFault = (why) => `gitleaks at ${GITLEAKS} failed to run (${why}); reinstall it or point SPILLPROOF_GITLEAKS at a working gitleaks, then run again.`;
+const failedFault = (why) => `gitleaks at ${bin()} failed to run (${why}); reinstall it or point SPILLPROOF_GITLEAKS at a working gitleaks, then run again.`;
 
 // The fault of a gitleaks that is missing or cannot run, or null.
 export const gitleaksFault = () => toolFault();
@@ -89,4 +92,23 @@ export function runGitleaks({ dir, isGit, findingsDir, runId }) {
   }
   fs.rmSync(tmp, { recursive: true, force: true });
   return { findings, raw };
+}
+
+// The key rules over plain text about to be published (a pull request text, a comment, a commit message): the same
+// gitleaks run and config as a push, one file for each text. `texts` is [[label, text]]; `env` may name SPILLPROOF_GITLEAKS.
+// Returns { findings: [{ rule, file, line }] } or { fault }. Only the rule, the label and the line leave: the report is redacted and removed.
+export function textFindings(texts, env = process.env) {
+  const saved = NAMED; NAMED = env.SPILLPROOF_GITLEAKS;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-'));
+  try {
+    const early = toolFault();
+    if (early) return { fault: early };
+    const cfg = path.join(tmp, 'gitleaks.toml'); fs.writeFileSync(cfg, GITLEAKS_CONFIG);
+    const ign = path.join(tmp, 'ignore'); fs.mkdirSync(ign);
+    const src = path.join(tmp, 'src'); fs.mkdirSync(src);
+    texts.forEach(([, t], i) => fs.writeFileSync(path.join(src, `t${i}`), String(t ?? '')));
+    const res = pass({ dir: src, noGit: true, reportFile: path.join(tmp, 'report.json'), cfg, ign });
+    if (res.error) return { fault: failedFault(res.error) };
+    return { findings: res.entries.map((e) => ({ rule: String(e.RuleID), file: texts[Number(/t(\d+)$/.exec(String(e.File))?.[1])]?.[0] ?? 'text', line: Number(e.StartLine) || 0 })) };
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); NAMED = saved; }
 }
