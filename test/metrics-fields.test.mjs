@@ -19,7 +19,8 @@ test('every event gets a new id, so two cannot be joined', () => {
   assert.equal(ids.size, 50);
 });
 test('totals come from the local record, days before today only', () => {
-  const rec = ['{"at":"2026-12-22T09:00:00Z","findings":2,"fixed":1,"open":3}', 'junk', '{"at":"2026-12-23T09:00:00Z","findings":1,"fixed":2,"open":2}', '{"at":"2026-12-24T01:00:00Z","findings":9,"fixed":9,"open":9}'].join('\n');
+  const L = (at, ...st) => JSON.stringify({ v: 1, at, step: 'commit', result: 'passed', finds: st.map((state) => ({ id: 'h', rule: 'r', state })) });
+  const rec = [L('2026-12-22T09:00:00Z', 'new', 'new', 'open', 'fixed'), 'junk', L('2026-12-23T09:00:00Z', 'new', 'fixed', 'fixed', 'open'), L('2026-12-24T01:00:00Z', 'new', 'new', 'new')].join('\n');
   assert.deepEqual(totalsFrom(rec, { after: '', before: '2026-12-24' }).totals, { runs: 2, finds: 3, fixed: 3, open_leaks: 2 });
   assert.equal(totalsFrom(rec, { after: '2026-12-22', before: '2026-12-24' }).totals.runs, 1);
 });

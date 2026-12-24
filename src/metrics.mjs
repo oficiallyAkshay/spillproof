@@ -71,8 +71,9 @@ export function blockedBy(env = process.env, { platform = process.platform, key 
 }
 
 // ---- the totals, from the local record ----
-// activity.jsonl, one JSON line per run: {"at":"<ISO time>","findings":n,"fixed":n,"open":n}
-// (the sample format; only this function reads it). Days before today and after the last day sent are totalled; open is the last line's.
+// activity.jsonl, one JSON line per check: {"v","at","machine","repository","public","step","agent","result","ms","finds":[{"id","rule","state","fixedBy"}]}
+// Only `at` and the `state` of each find are read here. Days before today and after the last day sent are totalled.
+// runs = lines; finds = finds in state new; fixed = finds in state fixed; open leaks = a level: finds still new or open in the last line of the last day.
 export function totalsFrom(text, { after = '', before }) {
   let runs = 0, finds = 0, fixed = 0, open = 0, last = '';
   for (const line of String(text).split('\n')) {
@@ -81,9 +82,10 @@ export function totalsFrom(text, { after = '', before }) {
     const day = r.at.slice(0, 10);
     if (!(day > after && day < before)) continue;
     runs += 1;
-    if (isCount(r.findings)) finds += r.findings;
-    if (isCount(r.fixed)) fixed += r.fixed;
-    if (day >= last && isCount(r.open)) { open = r.open; last = day; }
+    const list = Array.isArray(r.finds) ? r.finds.filter((f) => f && typeof f === 'object') : [];
+    const n = (...states) => list.filter((f) => states.includes(f.state)).length;
+    finds += n('new'); fixed += n('fixed');
+    if (day >= last) { open = n('new', 'open'); last = day; }
   }
   return { totals: { runs, finds, fixed, open_leaks: open }, lastDay: last };
 }

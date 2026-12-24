@@ -7,7 +7,7 @@ import { mk } from './metrics-helpers.mjs';
 import { maybeSendDaily, maybeSendInstalled, setChoice, eventFault } from '../src/metrics.mjs';
 
 const NOW = new Date('2026-12-24T12:00:00Z');
-const REC = '{"at":"2026-12-23T09:00:00Z","findings":2,"fixed":1,"open":3}\n';
+const REC = '{"v":1,"at":"2026-12-23T09:00:00Z","step":"commit","result":"passed","finds":[{"id":"h","rule":"r","state":"new"}]}\n';
 function home(choice) {
   const h = mk(); const env = { HOME: h };
   fs.mkdirSync(path.join(h, '.spillproof'));
