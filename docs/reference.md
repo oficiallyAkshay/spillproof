@@ -18,7 +18,7 @@ node bin/spillproof.mjs --diff <file|-> [--config cfg.json] [--json]
 node bin/spillproof.mjs --push [repo] [--remote name] [--url url] [--config cfg.json]   (reads a pre-push hook's lines on standard input)
 node bin/spillproof.mjs --push [repo] [--remote name] [--url url] [--config cfg.json]   (reads a pre-push hook's lines on standard input)
 node bin/spillproof.mjs --install-hook [repo]
-node bin/spillproof.mjs --setup [--private-list-command CMD]
+node bin/spillproof.mjs --setup [--private-list-command CMD] [--private-source SPEC]...
 node bin/spillproof.mjs --pre-commit [repo]      (the pre-commit hook: the staged changes)
 node bin/spillproof.mjs --commit-msg FILE        (the commit-msg hook: the message)
 node bin/spillproof.mjs --audit [path]           (a whole repository and its history, at any time)

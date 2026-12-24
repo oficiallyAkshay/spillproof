@@ -9,7 +9,7 @@ import { git } from './files.mjs';
 import { loadScreen, scanText, scanDiff, addedTexts } from './diffscan.mjs';
 import { settingsFault } from './settings.mjs';
 import { textFindings } from './gitleaks.mjs';
-import { readPrivateList, privateToml } from './privaterules.mjs';
+import { readConfigured, privateToml } from './privaterules.mjs';
 
 const SEPARATORS = new Set([';', '|', '&', '\n', '(', ')', '`']);
 // Wrapper commands, each with the options that take a value; the wrapped command follows the options.
@@ -232,7 +232,7 @@ export function screenEvent(event, env = process.env) {
     return deny(`the pattern file has a problem (${p.rule}, line ${p.line}), so the call cannot be screened.`);
   }
   // The private list comes from the owner's command and is held in memory; gitleaks matches it. No answer refuses the call.
-  const plain = readPrivateList(set.settings.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND, env);
+  const plain = readConfigured({ command: set.settings.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND, sources: set.settings.privateSources }, env) || { fault: 'no command is set that gives the private list: set SPILLPROOF_PRIVATE_LIST_COMMAND or privateSources' };
   if (plain.fault) return deny(`${plain.fault}. The call cannot be screened, so it is refused.`);
   const findings = []; const keyTexts = [];
   for (const job of jobs) {

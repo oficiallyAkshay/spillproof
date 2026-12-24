@@ -8,7 +8,7 @@ import { findingsDir as defFindingsDir } from './env.mjs';
 import { git, readBlobs, isGitRepo, walk, gitFiles, isBinary } from './files.mjs';
 import { checkPath, DEFAULT_DENY_DIRS, IMAGE_EXT } from './allowlist.mjs';
 import { checkIdentities, tagObjects, readCommits, unreadable } from './identity.mjs';
-import { readPrivate, privateToml } from './privaterules.mjs';
+import { readConfigured, privateToml } from './privaterules.mjs';
 import { makeTextScanner, loadPatterns } from './content.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { imageMetadata, exiftoolPath, exiftoolHasMeta } from './images.mjs';
@@ -47,8 +47,8 @@ export function runGate(target, opts = {}) {
   // The owner's command gives the private list as plain lines; gitleaks matches it in memory (no hashed list then).
   const command = opts.privateListCommand || process.env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
   let extraToml;
-  if (command) {
-    const l = readPrivate({ command }, process.env);
+  if (command || opts.privateSources?.length) {
+    const l = readConfigured({ command, sources: opts.privateSources }, process.env);
     if (l.fault) { add('private-list-unreadable', 'private-list', 0); notes.push(l.fault); } else extraToml = privateToml(l.lines);
   } else if (opts.requirePrivateList) { add('private-list-missing', 'private-list', 0); notes.push('no private list command is set: set privateListCommand in the settings file or SPILLPROOF_PRIVATE_LIST_COMMAND'); }
   else notes.push('no private list command is set: private word check skipped (the public rules ran)');

@@ -14,6 +14,7 @@ import { settingsFault } from '../src/settings.mjs';
 import { packsMarkdown, messageOf } from '../src/packs.mjs';
 import { runPush, pushReport, loadPushConfig } from '../src/push.mjs';
 import { setup } from '../src/setup.mjs';
+import { parseSourceSpec } from '../src/privatesources.mjs';
 import { setupConfigRepo, readConfigRepo, withDefaultList, ghRunner, tailnetName } from '../src/configrepo.mjs';
 import { fileURLToPath } from 'node:url';
 import { runPreCommit, runCommitMsg } from '../src/precommit.mjs';
@@ -22,10 +23,10 @@ import { recordActivity } from '../src/activity.mjs';
 const NAME = 'spillproof';
 const CLI = fileURLToPath(import.meta.url);
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --install-hook [repo] | --setup [owner] [--private-list-command cmd] | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path] | --before-public [path] | --packs | --selfcheck`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path] | --before-public [path] | --packs | --selfcheck`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
 if (flags.packs) { console.log(packsMarkdown()); process.exit(0); }
@@ -35,11 +36,13 @@ if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not bot
 // --setup: one command installs the pre-commit, commit-msg and pre-push hooks for every repository of this machine.
 if (flags.setup) {
   const home = process.env.SPILLPROOF_HOME || (process.env.HOME ? path.join(process.env.HOME, '.spillproof') : '');
-  const r = setup({ home, privateListCommand: flags['private-list-command'] });
+  const sources = [];
+  for (const spec of flags['private-source'] || []) { const p = parseSourceSpec(spec); if (p.fault) usageFail(NAME, p.fault, USAGE); sources.push(p.source); }
+  const r = setup({ home, privateListCommand: flags['private-list-command'], privateSources: sources });
   if (!r.ok) usageFail(NAME, r.message, USAGE);
   console.log(`${NAME}: ${r.message}`);
   // Without a command of its own, setup also makes the owner's private config repository, which the default list command reads.
-  if (flags['private-list-command']) process.exit(0);
+  if (flags['private-list-command'] || sources.length) process.exit(0);
   const gh = ghRunner();
   let owner = positionals[0];
   if (!owner) { const u = gh(['api', 'user', '--jq', '.login']); owner = u.status === 0 ? u.stdout.trim() : ''; }
@@ -163,7 +166,7 @@ if (flags.diff === undefined) {
   opts = dl.opts;
 }
 const t0 = Date.now();
-const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, privateListCommand: opts.privateListCommand, privateLines: opts.privateLines, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } }) : runGate(target, opts);
+const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, privateListCommand: opts.privateListCommand, privateSources: opts.privateSources, privateLines: opts.privateLines, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } }) : runGate(target, opts);
 if (flags.audit || flags['before-public']) recordActivity({ dir: target, step: 'audit', result: res.pass ? 'passed' : res.findings.length ? 'refused' : 'failed', ms: Date.now() - t0, finds: res.findings.map((f) => ({ rule: f.rule, place: f.file })), readAll: true });
 // A tool fault (gitleaks missing) is not a finding: its line goes to standard error, and the findings found anyway are still
 // reported. Exit 1 when there are findings, 2 when the fault is the only problem.

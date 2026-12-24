@@ -16,7 +16,8 @@ import { makeTextScanner, loadPatterns } from './content.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { historyDiff } from './gate.mjs';
 import { runGitleaksRange, gitleaksFault, textFindings } from './gitleaks.mjs';
-import { readPrivateList, privateToml } from './privaterules.mjs';
+import { readConfigured, privateToml } from './privaterules.mjs';
+import { sourceInRepo } from './privatesources.mjs';
 import { loadPolicy } from './policy.mjs';
 import { settingsFault } from './settings.mjs';
 import { ROOT } from './selfcheck.mjs';
@@ -153,10 +154,13 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   const ci = opts.ci || null;
   // The plain private list from the owner's command (SPILLPROOF_PRIVATE_LIST_COMMAND): gitleaks matches it, in memory. No answer stops the push.
   const command = ci ? '' : opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
-  const plain = command ? readPrivateList(command, env) : null;
+  const sources = ci ? [] : opts.privateSources || [];
+  const plain = readConfigured({ command, sources }, env);
   if (plain?.fault) return fail(plain.fault);
+  const inside = sourceInRepo(sources, dir);
+  if (inside) return fail(inside);
   const extraToml = plain ? privateToml(plain.lines) : undefined;
-  if (!ci && !plain) return fail('no private list command is set, so the push cannot be screened for your private words: set privateListCommand in the settings file or SPILLPROOF_PRIVATE_LIST_COMMAND');
+  if (!ci && !plain) return fail('no private list is set, so the push cannot be screened for your private words: set privateListCommand or privateSources in the settings file, or SPILLPROOF_PRIVATE_LIST_COMMAND');
   const pat = loadPatterns(opts.patternFile, opts.patternText);
   if (pat.problems.length) return fail('the pattern file in your settings cannot be used: fix it, then push again');
   const tool = gitleaksFault();
