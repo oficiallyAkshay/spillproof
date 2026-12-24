@@ -18,10 +18,9 @@ import { diffAdded } from './diffscan.mjs';
 import { historyDiff } from './gate.mjs';
 import { runGitleaksRange, gitleaksFault, textFindings } from './gitleaks.mjs';
 import { readPrivateList, privateToml } from './privaterules.mjs';
-import { loadPolicy, lineAllowed, fileRuleAllowed } from './policy.mjs';
+import { loadPolicy } from './policy.mjs';
 import { settingsFault } from './settings.mjs';
 import { ROOT } from './selfcheck.mjs';
-import { commitItems, readItems, askOwner, repoName, READ_WAIT_MS } from './reading.mjs';
 
 const ZERO = /^0+$/;
 const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
@@ -178,10 +177,10 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   const tool = gitleaksFault();
   if (tool) return fail(tool);
   const policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
-  const scan = makeTextScanner({ lists: list.list ? [list.list] : [], patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, titleList: opts.titleList, privateRepoNames: opts.privateRepoNames } });
+  const scan = makeTextScanner({ lists: list.list ? [list.list] : [], patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, titleList: opts.titleList, privateRepoNames: opts.privateRepoNames } });
   if (scan.problems.length) return fail('the title list in your settings cannot be used: fix it, then push again');
   const add = (rule, file, line = 0) => findings.push({ rule, file, line });
-  const scanLine = (file, line, text) => { for (const r of scan(text, file)) if (!lineAllowed(policy, file, text, r) && !fileRuleAllowed(policy, file, r)) add(r, file, line); };
+  const scanLine = (file, line, text) => { for (const r of scan(text, file)) add(r, file, line); };
 
   // 2. The remote's main, and its first commits.
   // A repository with no remote at all (about to go public) has no main to compare: its whole history is read as a first push.
@@ -202,7 +201,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   const held = localCommits(dir, [...(remoteInfo.main ? [remoteInfo.main] : []), ...(remoteInfo.holds || []), ...refs.map((e) => e.rsha)]);
   const remoteExcl = ['--not', ...held];
   const wordFile = listFile;
-  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digest(wordFile || ''), digestText(opts.wordlistText), digestText(extraToml), digest(opts.patternFile || ''), digestText(opts.patternText), digest(opts.policyFile || path.join(ROOT, 'policy.json')), opts.allowedNames || [], opts.allowedEmails || [], opts.readCommand || null])).digest('hex');
+  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digest(wordFile || ''), digestText(opts.wordlistText), digestText(extraToml), digest(opts.patternFile || ''), digestText(opts.patternText), digest(opts.policyFile || path.join(ROOT, 'policy.json')), opts.allowedNames || [], opts.allowedEmails || []])).digest('hex');
   const cachedAll = ci ? [] : readCache(env, cacheKey);
   const cached = localCommits(dir, cachedAll);
   const tips = [];
@@ -229,7 +228,6 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   if (scanned.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); return finish(); }
   const shas = scanned.stdout.split('\n').filter(Boolean);
   const out = { scanned: shas.length };
-  const toRead = [];
 
   // Annotated tags that are pushed.
   const tagObjs = [];
@@ -247,8 +245,8 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
     findings.push(...id.findings);
     if (!commits) add('history-unreadable', 'history-log');
     for (const { sha, body } of commits || []) body.split('\n').forEach((l, i) => scanLine(`commit:${sha.slice(0, 8)}`, i + 1, l));
-    // gitleaks does not read commit messages: the private list and the key rules meet them, and the branch names, as plain text.
-    if (extraToml) {
+    // gitleaks does not read commit messages: the public rules and the private list meet them, and the branch names, as plain text.
+    {
       const texts = [...(commits || []).map(({ sha, body }) => [`commit:${sha.slice(0, 8)}`, body]), ...tips.map((t) => [`branch:${t.rref}`, t.rref]), ...tagObjs.filter((t) => !t.unreadable).map((t) => [`tag:${t.oid.slice(0, 8)}`, t.message])];
       const tf = textFindings(texts, env, extraToml);
       if (tf.fault) return fail(tf.fault);
@@ -281,7 +279,6 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
             texts.set(e.file, `${texts.get(e.file) || ''}${e.text}\n`);
           }
           for (const [file, text] of texts) { const r = textRule(text); if (r) add(r, `history:${label}:${file}`); }
-          if (opts.readCommand?.length) toRead.push(...commitItems({ message: msgOf.get(sha), added: [...addedBy].map(([file, lines]) => ({ file, lines })), clean: readable }));
         }
       }
       // A binary file a push adds is read for the first bytes of a database.
@@ -292,19 +289,11 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       const outDir = opts.findingsDir || defFindingsDir(env);
       fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
       try { fs.chmodSync(outDir, 0o700); } catch { /* not ours */ }
-      const gl = runGitleaksRange({ dir, logOpts: range.join(' '), findingsDir: outDir, runId, extraToml });
+      const gl = runGitleaksRange({ dir, logOpts: range.join(' '), findingsDir: outDir, runId, extraToml, rules: ci ? ci.rules || undefined : undefined });
       if (gl.fault) return fail(gl.fault);
       findings.push(...gl.findings);
       out.runId = runId; out.outDir = outDir; out.gitleaksReports = gl.raw;
     }
-  }
-  // 4. The reading step, last: only text that every rule passed, and only when nothing else stops the push.
-  if (opts.readCommand?.length && toRead.length && !findings.length) {
-    const rd = readItems(toRead, { command: opts.readCommand, env });
-    if (rd.faults.length) return fail(rd.faults[0]);
-    out.holds = rd.held;
-    for (const h of rd.held) add('read-hold', `read:${h.id}`);
-    if (rd.held.length) askOwner(opts.askCommand, { repository: repoName(url || remote, dir), held: rd.held });
   }
   return finish(out);
 
@@ -341,33 +330,4 @@ export function pushReport(res) {
   if (res.record) lines.push('the file and line of each finding are in the private findings record on this machine');
   if (!lines.length) lines.push(res.scanned ? `${res.scanned} new commit${res.scanned === 1 ? '' : 's'} scanned, clean` : 'nothing new to scan');
   return lines;
-}
-
-// The reading step at commit time (the post-commit hook): reads the new text of HEAD, so the answer is ready at the push.
-// Same text rules and same items as a push; a line a rule refuses is never sent. Returns { read, held, faults }.
-export function readHead({ dir, opts = {}, env: envIn = process.env } = {}) {
-  const env = without(envIn, opts.listsEnv);
-  const none = { read: 0, held: [], faults: [] };
-  if (!opts.readCommand?.length) return none;
-  const list = openPrivateList(opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings, env));
-  const pat = loadPatterns(opts.patternFile, opts.patternText);
-  if (!list.list || pat.problems.length) return none;
-  const policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
-  const scan = makeTextScanner({ lists: [list.list], patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy });
-  const head = git(dir, ['rev-parse', '--verify', '-q', 'HEAD^{commit}']);
-  if (head.status !== 0) return none;
-  const sha = head.stdout.trim();
-  const commits = readCommits(dir, ['-1', sha]); const diffs = historyDiff(dir, [sha]);
-  if (!commits || !diffs) return none;
-  const items = [];
-  for (const sec of diffs.get(sha) || []) {
-    const addedBy = new Map();
-    for (const e of diffAdded(sec.blocks.flatMap((b) => b.lines))) {
-      if (e.text === undefined) continue;
-      if (!addedBy.has(e.file)) addedBy.set(e.file, []);
-      addedBy.get(e.file).push(e.text);
-    }
-    items.push(...commitItems({ message: commits[0]?.body, added: [...addedBy].map(([file, lines]) => ({ file, lines })), clean: (t) => scan(t).length === 0 }));
-  }
-  return readItems(items, { command: opts.readCommand, env, deadline: Date.now() + 5 * READ_WAIT_MS });
 }

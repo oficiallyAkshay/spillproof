@@ -60,19 +60,6 @@ test('the finding names the rule and the place, never the value', () => {
   assert.ok(!r.stdout.includes('4821'));
 });
 
-// the false alarms of the hand sweep
-test('made-up home folders pass, a real-looking one is still refused', () => {
-  const plain = makeTextScanner({});
-  for (const u of ['dev', 'tester', 'sample', 'codespace', 'admin', 'demo']) assert.deepEqual(plain(`${j('/ho', 'me/')}${u}/x`), [], u);
-  assert.ok(plain(j('/Us', 'ers/zqwtrue/x')).includes('private-path'));
-  assert.ok(plain(j('/ho', 'me/zqwtrue/x')).includes('private-path'));
-});
-test('a real private host name is still refused in a code file', () => {
-  const plain = makeTextScanner({});
-  assert.ok(plain(`const h = "${j('build-box.', 'local')}";`, 'a.mjs').includes('hostname'));
-  assert.deepEqual(plain(`const n = ${j('cells.', 'local')}.length;`, 'a.mjs'), []);
-});
-
 // no remote
 test('a repository with no remote gets a full scan of its history', () => {
   const t = mk('nor-'); sh(t, ['init', '-q', '-b', 'main']);

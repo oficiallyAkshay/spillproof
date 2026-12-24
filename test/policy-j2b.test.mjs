@@ -13,8 +13,7 @@ const policyJson = JSON.parse(fs.readFileSync(POLICY_FILE, 'utf8'));
 test('policy.json holds no waiver for a named file or lockfile of another repository', () => {
   assert.equal(policyJson.fileRuleAllow, undefined);
   assert.equal(policyJson.lockfileAllow, undefined);
-  assert.deepEqual(loadPolicy().fileRuleAllow, []);
-  assert.deepEqual(policyJson.lineAllow.entries, []);
+  assert.equal(policyJson.lineAllow, undefined);
   assert.deepEqual(policyJson.pathAllow.map((a) => a.glob), ['**/.gitignore', '**/.npmignore']);
 });
 test('a root uv.lock is an other-lockfile finding again', () => assert.equal(checkPath('uv.lock', { policy: loadPolicy() }), 'other-lockfile'));

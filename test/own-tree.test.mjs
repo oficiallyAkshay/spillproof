@@ -22,11 +22,10 @@ test('no planted sample is stored: the old sample folders and the hash list are 
   }
 });
 
-test('a full scan of the repository\'s own tree gives no finding, and policy.json holds no line waiver', () => {
+test('a full scan of the repository\'s own tree gives no finding', () => {
   const dir = mk('own-');
   for (const f of ownFiles()) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(dir, f)); }
   const res = runGate(dir, gateOpts({ packList: fixturePack }));
   assert.deepEqual(res.findings, []);
   assert.equal(res.pass, true);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ROOT, 'policy.json'), 'utf8')).lineAllow.entries, []);
 });

@@ -15,15 +15,15 @@ Settings (all optional) go in one JSON file passed with `--config`, or in `~/.sp
 - `allowedEmails` and `allowedNames`: the commit identities your history may hold. With neither set, every commit email must hide the person (a GitHub no-reply address, a no-reply mailbox or an example domain); a personal email in your history is an `identity` finding.
 - `patternFile`: a file of your own regular expressions, one for each line. A relative path starts at the settings file's folder.
 
-## Before each push: the pre-push hook
+## Before each commit and each push
 
-Run this once inside each repository:
+Run this once on the machine; it covers every repository (`--install-hook` still installs the pre-push hook in one):
 
 ```sh
-spillproof --install-hook
+spillproof --setup --private-list-command '<a command that prints your private list>'
 ```
 
-It writes `.git/hooks/pre-push`. From then on `git push` screens what the push would publish, and only that: the commits the remote lacks, for any branch or tag you push, not only the one you have checked out. It reads file text, file names, commit messages, authors, annotated tags, and files that a later commit of the same push removes. It stops the push for three things:
+It installs pre-commit (the staged changes), commit-msg (the message) and pre-push, and keeps hooks that were already there. Pre-commit and commit-msg warn and let a commit through when the list cannot be read; pre-push stops the push. From then on `git push` screens what the push would publish, and only that: the commits the remote lacks, for any branch or tag you push, not only the one you have checked out. It reads file text, file names, commit messages, authors, annotated tags, and files that a later commit of the same push removes. It stops the push for three things:
 
 - Private content: a word from your private list, a private pattern, a secret, a home path or a private address, a personal email.
 - Private notes: a Claude memory folder, a `MEMORY.md`, a note file with its front matter, or `projects/<name>/inbox`.

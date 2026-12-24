@@ -5,7 +5,6 @@ import { spawnSync } from 'node:child_process';
 import { ROOT } from '../src/selfcheck.mjs';
 import { plantRoot } from './plants.mjs';
 import { makeTextScanner } from '../src/content.mjs';
-import { lineAllowed, fileRuleAllowed } from '../src/policy.mjs';
 import { runGate } from '../src/gate.mjs';
 
 export const FX = path.join(ROOT, 'fixtures');
@@ -51,13 +50,13 @@ export const leakDir = (n) => path.join(PLANTS, 'leaks', n);
 export const sampleOf = (glob) => glob.replace(/\*\*\//g, '').replace(/\/\*\*$/, '/x.md').replace(/\*/g, 'x');
 // The gate's line check on every file of a folder: "rule@file:line" for each text rule that fires and no line or file allowance waives.
 export function lineRules(dir, policy) {
-  const scan = makeTextScanner({ policy }); const out = [];
+  const scan = makeTextScanner({}); const out = [];
   (function rec(rel) {
     for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
       const f = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) { rec(f); continue; }
       fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => {
-        for (const r of scan(l)) if (!lineAllowed(policy, f, l, r) && !fileRuleAllowed(policy, f, r)) out.push(`${r}@${f}:${i + 1}`);
+        for (const r of scan(l)) out.push(`${r}@${f}:${i + 1}`);
       });
     }
   })('');

@@ -115,20 +115,6 @@ test('a spillproof-allow marker in the scanned tree does not hide a finding', ()
   assert.ok(res.findings.some((f) => f.rule === 'private-path' && f.file === 'test/planted.test.mjs'), rulesOf(res).join(','));
   assert.ok(res.findings.some((f) => f.rule === 'private-path' && f.file === 'docs/planted.md'));
 });
-test('the operator policy file can allow one exact line (by hash), and only that line', () => {
-  const dir = candidate([CLEAN], { git: false });
-  const line = MARKED(USERPATH).replace(/\n$/, '');
-  write(dir, 'test/planted.test.mjs', `${line}\n`);
-  write(dir, 'test/other.test.mjs', `${line.replace('jane', 'jim')}\n`);
-  const policy = loadPolicy();
-  policy.lineAllow.entries = [{ glob: 'test/planted.test.mjs', sha256: policyMod.lineHash(line), rules: ['private-path'], reason: 'operator reviewed this synthetic line' }];
-  const res = runGate(dir, gateOpts({ policy }));
-  assert.ok(!res.findings.some((f) => f.file === 'test/planted.test.mjs'), rulesOf(res).join(','));
-  assert.ok(res.findings.some((f) => f.file === 'test/other.test.mjs' && f.rule === 'private-path'));
-  const moved = candidate([CLEAN], { git: false }); write(moved, 'src/planted.mjs', `${line}\n`);
-  assert.ok(runGate(moved, gateOpts({ policy })).findings.some((f) => f.file === 'src/planted.mjs'), 'glob and onlyUnder still bind');
-});
-
 // ---- (6) --report
 test('CLI --report prints {result, commit, findings} that a release template can check', () => {
   const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: freshList() };

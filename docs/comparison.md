@@ -17,26 +17,30 @@ Measured on 2026-12-24 with gitleaks 8.30.1. Every address, host, path, email an
 | Private word in a commit message, a branch name, a tag | own scan | missed (gitleaks git mode does not read messages) | caught: the hook passes them as text | plain-list test |
 | Private word in a pull request title and description | `spillproof-screen` | missed | caught: `spillproof-screen screen pr-text` | plain-list test |
 
-## What is lost with gitleaks and the public rules, if the own code goes
+## What is lost with gitleaks and the public rules
 
-1. A line waived by its hash (the policy line allowance).
-2. The allowed-users setting and the policy placeholder users.
-3. The policy's ignored host names (the rules file holds two: the dotenv and the settings file name).
-4. A code property named local, lan or internal in a code file: the public rules read it as a host.
-5. Contacts, owner remarks, ticket ids, board titles, private repository names, picture hashes and the identity check have no gitleaks
-   equivalent: they stay as they are.
+1. A line waived by its hash and a file waived for one rule (the policy `lineAllow` and `fileRuleAllow`).
+2. The allowed-users setting and the policy placeholder users and ignored host names (the rules file holds the placeholder users and two host names: the dotenv and the settings file name).
+3. A code property named local, lan or internal in a code file: the public rules read it as a host.
+4. The ten key shapes of the screen, among them a bare `sk-` key: gitleaks has no rule for a generic `sk-` shape; the keys it has are caught.
+5. The reading step (an optional reader command, its post-commit hook, `tools/eval-reader.mjs` and the reviewer prompts): the ticket's list of checks to keep does not hold it.
+6. The per-repository `--install-hook` is still there; `--setup` installs the same hook for every repository.
 
-## Not measured
+Kept as separate small rules, because gitleaks cannot do them: old history, commit identities, notes files, databases, image metadata,
+package contents, contacts, owner remarks, ticket ids, board titles and private repository names.
 
-LeftBlock and TruffleHog were not on the machine that ran this and it had no network, so they have no column. Neither reads a private
-list from memory or a commit message in git mode, per their own documentation as far as the ticket knew; this is not a measurement.
+## Other tools
+
+Neither was on the machine that ran this and it had no network, so they have no column and nothing here is measured. LeftBlock and
+TruffleHog were not used: gitleaks takes a rules file and a config from memory (`GITLEAKS_CONFIG_TOML`), which is what the private list
+needs, and a second scanner would be a second thing to keep. No code, rule file, test or text of LeftBlock is in this repository.
 
 ## Lines of own code
 
-| | Before | After |
-|---|---|---|
-| `src/` and `bin/` | 2860 | 2911 |
+| | `src/` and `bin/` |
+|---|---|
+| The old scanner (before the plain list) | 2860 |
+| After this change | 2684 |
 
-The scanner does not yet have less code. This change adds the rules file and the plain-list path (about 60 lines); the own scan of the six
-public kinds is kept, and the gitleaks findings of those kinds are dropped in the gate and the push, because the own scan carries the
-allowances above. Deleting it, with those allowances moved into the rules file, is the next step.
+The new hooks, setup, audit and private source add about 140 lines; the own scan of the six public kinds, the allowances, the key shapes
+and the reading step go. Count: `cat src/*.mjs bin/*.mjs | wc -l`.

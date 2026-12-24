@@ -31,8 +31,8 @@ if (res.problems.length) {
   process.exit(2);
 }
 const found = res.run(place, buf);
-if (plain) {
-  const t = textFindings([[place, buf.toString('utf8')]], process.env, privateToml(plain.lines));
+{
+  const t = textFindings([[place, buf.toString('utf8')]], process.env, plain ? privateToml(plain.lines) : undefined);
   if (t.fault) { console.error(`${NAME}: refused, ${t.fault}`); process.exit(2); }
   for (const f of t.findings) found.push({ rule: f.rule, place, line: f.line });
 }
