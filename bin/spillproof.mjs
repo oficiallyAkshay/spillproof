@@ -87,7 +87,7 @@ if (flags.config) {
   try { opts = JSON.parse(fs.readFileSync(flags.config, 'utf8')); } catch (e) { usageFail(NAME, `could not read the --config file: ${e.code === 'ENOENT' ? 'no such file' : e.message.split('\n')[0]}`, USAGE); }
   const fault = settingsFault(opts, '--config'); if (fault) usageFail(NAME, fault, USAGE);
   // wordlistSettings (the list builder's settings file) names the private list and its sources; read from the config file's folder.
-  for (const k of ['wordlistSettings', 'patternFile']) if (typeof opts[k] === 'string') opts[k] = path.resolve(path.dirname(flags.config), opts[k]);
+  for (const k of ['wordlistSettings', 'patternFile', 'titleList']) if (typeof opts[k] === 'string') opts[k] = path.resolve(path.dirname(flags.config), opts[k]);
 }
 if (flags['allow-no-wordlist']) opts.allowNoWordlist = true;
 if (flags.package) opts.packageMode = true;
@@ -111,7 +111,7 @@ if (flags.diff !== undefined) {
     usageFail(NAME, why, USAGE);
   }
 }
-const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, wordlistSettings: opts.wordlistSettings }) : runGate(target, opts);
+const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, wordlistSettings: opts.wordlistSettings, classes: { titleList: opts.titleList, ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } }) : runGate(target, opts);
 // A tool fault (gitleaks missing) is not a finding: its line goes to standard error, and the findings found anyway are still
 // reported. Exit 1 when there are findings, 2 when the fault is the only problem.
 if (res.fault) console.error(`${NAME}: tool fault: ${res.fault}`);
