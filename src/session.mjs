@@ -6,9 +6,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { git } from './files.mjs';
-import { loadScreen, scanText, scanDiff } from './diffscan.mjs';
+import { loadScreen, scanText, scanDiff, addedTexts } from './diffscan.mjs';
 import { settingsFault } from './settings.mjs';
 import { textFindings } from './gitleaks.mjs';
+import { readPrivateList, privateToml } from './privaterules.mjs';
 
 const SEPARATORS = new Set([';', '|', '&', '\n', '(', ')', '`']);
 // Wrapper commands, each with the options that take a value; the wrapped command follows the options.
@@ -158,8 +159,7 @@ export function loadSettings(env = process.env) {
   try {
     const s = JSON.parse(fs.readFileSync(file, 'utf8'));
     const fault = settingsFault(s, 'settings'); if (fault) return { error: fault };
-    // wordlistSettings (the list builder's settings file) is read from this file's own folder.
-    for (const k of ['wordlistSettings', 'patternFile', 'titleList']) if (typeof s[k] === 'string') s[k] = path.resolve(path.dirname(file), s[k]);
+    for (const k of ['patternFile']) if (typeof s[k] === 'string') s[k] = path.resolve(path.dirname(file), s[k]);
     return { settings: s };
   } catch { return { error: 'the settings file cannot be read' }; }
 }
@@ -182,7 +182,7 @@ function screenPush(screen, call) {
   const sends = flags.includes('--mirror') ? ['--all'] : [...(flags.includes('--all') || flags.includes('--branches') ? ['--branches'] : []), ...(flags.includes('--tags') ? ['--tags'] : [])];
   const deleting = flags.includes('--delete') || flags.includes('-d');
   const srcs = deleting ? [] : call.refs.length ? call.refs.map((r) => r.replace(/^\+/, '').split(':')[0]).filter((s) => s && !s.startsWith('-')) : sends.length ? [] : ['HEAD'];
-  if (!srcs.length && !sends.length) return { findings: [], repo: remoteRepo(dir, remote) };
+  if (!srcs.length && !sends.length) return { findings: [], texts: [], repo: remoteRepo(dir, remote) };
   const range = [...srcs, ...sends, ...(named ? ['--not', `--remotes=${remote}`] : [])];
   const log = git(dir, ['log', '--format=%H%x00%an <%ae>%n%cn <%ce>%n%B%x00', ...range, '--']);
   const patch = git(dir, ['log', '-p', '--format=', '--no-color', '--no-ext-diff', '--no-textconv', ...range, '--']);
@@ -191,7 +191,9 @@ function screenPush(screen, call) {
   const parts = log.stdout.split('\0');
   for (let i = 0; i + 1 < parts.length; i += 2) out.push(...scanText(screen, `commit:${parts[i].trim().slice(0, 8)}`, parts[i + 1]));
   out.push(...scanDiff(screen, patch.stdout));
-  return { findings: out, repo: remoteRepo(dir, remote) };
+  const texts = addedTexts(patch.stdout);
+  for (let i = 0; i + 1 < parts.length; i += 2) texts.push([`commit:${parts[i].trim().slice(0, 8)}`, parts[i + 1]]);
+  return { findings: out, texts, repo: remoteRepo(dir, remote) };
 }
 
 const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
@@ -224,13 +226,14 @@ export function screenEvent(event, env = process.env) {
   const set = loadSettings(env);
   if (set.error) return deny(`${set.error}, so the call cannot be screened (SPILLPROOF_CONFIG)`);
   const privateRepos = new Set((Array.isArray(set.settings.privateRepos) ? set.settings.privateRepos : []).map((r) => String(r).toLowerCase()));
-  const screen = loadScreen({ wordlistSettings: set.settings.wordlistSettings, patternFile: set.settings.patternFile, classes: { ticketTeams: set.settings.ticketTeams, titleList: set.settings.titleList, privateRepoNames: set.settings.privateRepoNames }, env });
+  const screen = loadScreen({ patternFile: set.settings.patternFile, classes: { ticketTeams: set.settings.ticketTeams, privateRepoNames: set.settings.privateRepoNames }, env });
   if (screen.problems.length) {
     const p = screen.problems[0];
-    return deny(p.why
-      ? `${p.rule}: ${p.why}. The call cannot be screened, so it is refused. Name the list with wordlistSettings in the spillproof settings file (or SPILLPROOF_WORDLIST), and build it with bin/build-wordlist.mjs.`
-      : `the pattern file has a problem (${p.rule}, line ${p.line}), so the call cannot be screened.`);
+    return deny(`the pattern file has a problem (${p.rule}, line ${p.line}), so the call cannot be screened.`);
   }
+  // The private list comes from the owner's command and is held in memory; gitleaks matches it. No answer refuses the call.
+  const plain = readPrivateList(set.settings.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND, env);
+  if (plain.fault) return deny(`${plain.fault}. The call cannot be screened, so it is refused.`);
   const findings = []; const keyTexts = [];
   for (const job of jobs) {
     let repo = job.repo;
@@ -238,7 +241,7 @@ export function screenEvent(event, env = process.env) {
       const r = screenPush(screen, job.push);
       if (r.error) return deny(`${r.error}, so the push cannot be screened.`);
       repo = r.repo;
-      if (!(repo && privateRepos.has(repo))) findings.push(...r.findings);
+      if (!(repo && privateRepos.has(repo))) { findings.push(...r.findings); keyTexts.push(...r.texts); }
     }
     if (repo && privateRepos.has(repo)) continue;
     const texts = [...job.text];
@@ -253,7 +256,7 @@ export function screenEvent(event, env = process.env) {
   }
   // The built-in key rules of push mode, over the text of every call that is not to a private repository: one run, one set of rules.
   if (keyTexts.length) {
-    const k = textFindings(keyTexts, env);
+    const k = textFindings(keyTexts, env, privateToml(plain.lines));
     if (k.fault) return deny(`${k.fault} The key rules cannot run, so the call cannot be screened.`);
     findings.push(...k.findings);
   }

@@ -5,18 +5,18 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mk, sh } from './helpers.mjs';
-import { writeWordlist } from '../src/wordlist.mjs';
 import { PLACES } from '../src/screen.mjs';
 
 const BIN = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'bin', 'screen.mjs');
 const tmp = mk('screen-');
 const WORD = 'zebrafinch';
-const LIST = path.join(tmp, 'list'); writeWordlist(LIST, '00112233445566778899aabbccddeeff', [WORD]);
+const LIST = path.join(tmp, 'list'); fs.writeFileSync(LIST, `${WORD}\n`);
+const CMD = `cat '${LIST}'`;
 const rand = (n) => crypto.randomBytes(n);
 const PNG = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), rand(32)]);
 const KEY = ['gh', 'p_', rand(18).toString('hex')].join('');
 const APPROVED = path.join(tmp, 'approved'); fs.writeFileSync(APPROVED, `# approved\n${crypto.createHash('sha256').update(PNG).digest('hex')}\n`);
-const run = (args, input, env = {}) => spawnSync(process.execPath, [BIN, ...args], { input, encoding: 'utf8', env: { PATH: process.env.PATH, SPILLPROOF_WORDLIST: LIST, ...env } });
+const run = (args, input, env = {}) => spawnSync(process.execPath, [BIN, ...args], { input, encoding: 'utf8', env: { PATH: process.env.PATH, SPILLPROOF_PRIVATE_LIST_COMMAND: CMD, ...env } });
 
 // The payload of a real commit, shaped as the app-public check builds it: ref, log with binary patches, then each file whole.
 function gitPayload({ file = 'notes.txt', body = 'plain\n', branch = 'main', msg = 'change', email = 'planter@example.invalid' }) {
@@ -39,8 +39,8 @@ const PLANTS = {
   'pr-comment': { word: () => `pr-comment\n${WORD}\n`, key: () => `pr-comment\n${KEY}\n`, picture: () => `pr-comment\n${URI}\n` },
 };
 
-test('places prints all 7 places and needs no word list', () => {
-  const r = run(['places'], '', { SPILLPROOF_WORDLIST: '/nonexistent' });
+test('places prints all 7 places and needs no private list', () => {
+  const r = run(['places'], '', { SPILLPROOF_PRIVATE_LIST_COMMAND: 'exit 3' });
   assert.equal(r.status, 0);
   assert.deepEqual(r.stdout.split('\n').filter(Boolean), PLACES);
   assert.equal(PLACES.length, 7);
@@ -68,11 +68,9 @@ test('an approved picture passes, by its hash, as a file and as a data address',
   assert.equal(run(['screen', 'pr-text'], `pr-text\n${URI}\n`).status, 1, 'without the list it is unapproved');
 });
 
-test('fails closed: a missing or empty word list never allows', () => {
-  for (const wl of ['/nonexistent/list', path.join(tmp, 'empty')]) {
-    fs.writeFileSync(path.join(tmp, 'empty'), '');
-    const r = run(['screen', 'pr-text'], 'pr-text\nhello\n', { SPILLPROOF_WORDLIST: wl });
-    assert.notEqual(r.status, 0);
+test('fails closed: a private list command that gives no answer never allows', () => {
+  for (const cmd of ['exit 3', 'true', '']) {
+    const r = run(['screen', 'pr-text'], 'pr-text\nhello\n', { SPILLPROOF_PRIVATE_LIST_COMMAND: cmd });
     assert.equal(r.status, 2);
   }
 });

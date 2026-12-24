@@ -17,7 +17,7 @@ function ownFiles() {
 }
 
 test('no planted sample is stored: the old sample folders and the hash list are gone', () => {
-  for (const p of ['fixtures/leaks', 'fixtures/stranger/leaks', 'fixtures/test-wordlist.hashes', 'fixtures-a2', 'fixtures-j2b', 'fixtures.sha256', 'tools/make-fixtures.mjs']) {
+  for (const p of ['fixtures/leaks', 'fixtures/stranger/leaks', 'fixtures/test-wordlist.hashes', 'src/wordlist.mjs', 'bin/build-wordlist.mjs', 'fixtures-a2', 'fixtures-j2b', 'fixtures.sha256', 'tools/make-fixtures.mjs']) {
     assert.equal(fs.existsSync(path.join(ROOT, p)), false, p);
   }
 });

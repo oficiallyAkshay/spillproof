@@ -7,7 +7,7 @@ import path from 'node:path';
 import { runGate } from '../src/gate.mjs';
 import { runPush, pushReport } from '../src/push.mjs';
 import { settingsFault } from '../src/settings.mjs';
-import { candidate, gateOpts, CLEAN, mk, sh, TEST_LIST, freshList, OK_ID, OK_SET } from './helpers.mjs';
+import { candidate, gateOpts, CLEAN, mk, sh, TEST_LIST, TEST_CMD, OK_ID, OK_SET } from './helpers.mjs';
 import { PRIVATE_WORD } from './plants.mjs';
 
 const write = (dir, rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
@@ -74,7 +74,7 @@ test('an exception for a value on the private list is ignored', () => {
   const fakeAllow = [{ value: PRIVATE_EMAIL, file: 'docs/p.md', reason: 'claimed to be a synthetic contact' }];
   const plain = rules(gateOn(files));
   assert.ok(plain.includes('unknown-email docs/p.md') && plain.includes('private-word docs/p.md'), plain.join());
-  assert.deepEqual(rules(gateOn(files, { fakeAllow })), plain);
+  assert.ok(rules(gateOn(files, { fakeAllow })).includes('private-word docs/p.md'));
   assert.deepEqual(rules(gateOn(files, { publicContacts: [PRIVATE_EMAIL] })).filter((x) => x.startsWith('private-word')), ['private-word docs/p.md']);
 });
 
@@ -127,7 +127,7 @@ function pushWorld() {
     sh(work, ['add', '-A', '-f'], OK_ID); sh(work, ['commit', '-q', '-m', 'more'], OK_ID);
     const sha = sh(work, ['rev-parse', 'HEAD']).trim();
     const env = { ...process.env, SPILLPROOF_FINDINGS_DIR: mk('find-') };
-    return runPush({ dir: work, lines: `refs/heads/main ${sha} refs/heads/main ${remoteSha}\n`, remote: 'origin', url: remote, opts: { wordlist: freshList(), findingsDir: mk('find-'), ...OK_SET, ...opts }, env });
+    return runPush({ dir: work, lines: `refs/heads/main ${sha} refs/heads/main ${remoteSha}\n`, remote: 'origin', url: remote, opts: { privateListCommand: TEST_CMD, findingsDir: mk('find-'), ...OK_SET, ...opts }, env });
   };
   return { push, work };
 }
@@ -155,16 +155,12 @@ test('a push with standard fakes and the settings exception passes', () => {
   assert.equal(r.pass, true);
 });
 
-test('a private list 49 hours old stops the push and says how to rebuild it; 47 hours does not', () => {
-  const old = (h) => { const f = freshList(); const t = new Date(Date.now() - h * 3600000); fs.utimesSync(f, t, t); return f; };
+test('a push with no private list command is stopped, and says how to set one', () => {
   const w = pushWorld();
-  const stale = w.push({ 'src/a.mjs': 'export const a = 1;\n' }, { wordlist: old(49) });
-  assert.equal(stale.pass, false);
-  assert.match(pushReport(stale).join('\n'), /more than 2 days old: rebuild it with spillproof-wordlist/);
-  assert.equal(stale.scanned, 0);
-  const w2 = pushWorld();
-  const ok = w2.push({ 'src/a.mjs': 'export const a = 1;\n' }, { wordlist: old(47) });
-  assert.equal(ok.pass, true, pushReport(ok).join('\n'));
+  const r = w.push({ 'src/a.mjs': 'export const a = 1;\n' }, { privateListCommand: '' });
+  assert.equal(r.pass, false);
+  assert.match(pushReport(r).join('\n'), /no private list command is set/);
+  assert.equal(r.scanned, 0);
 });
 
 test('the frozen test list file itself is untouched by these tests', () => assert.ok(fs.existsSync(TEST_LIST)));

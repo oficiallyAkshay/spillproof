@@ -9,7 +9,6 @@ import { git, readBlobs, isGitRepo, walk, gitFiles, isBinary } from './files.mjs
 import { checkPath, DEFAULT_DENY_DIRS, IMAGE_EXT } from './allowlist.mjs';
 import { checkIdentities, tagObjects, readCommits, unreadable } from './identity.mjs';
 import { readPrivate, privateToml } from './privaterules.mjs';
-import { loadWordlist, openPrivateList, privateListSource } from './wordlist.mjs';
 import { makeTextScanner, loadPatterns } from './content.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { imageMetadata, exiftoolPath, exiftoolHasMeta } from './images.mjs';
@@ -42,13 +41,6 @@ export function runGate(target, opts = {}) {
     if (st.error || st.status !== 0) add('git-status-failed', '-');
     else for (const e of st.stdout.split('\0')) if (e.length > 3) add('worktree-differs', e.slice(3));
   }
-  const lists = [];
-  if (opts.testWordlist) {
-    const l = loadWordlist(opts.testWordlist);
-    if (l && l.stale) notes.push('word list is in an old format (test list): rebuild it with bin/build-wordlist.mjs');
-    if (l && l.short) notes.push('word list count line does not match its entries (test list): rebuild it with bin/build-wordlist.mjs');
-    if (l && !l.stale && !l.short) lists.push(l); else add('wordlist-unreadable', 'test', 0);
-  }
   // A gate that silently skips the private word check is not a gate: a missing, empty or stale list is a finding.
   // Only a missing list may be skipped, and only when the operator says so.
   // The owner's command gives the private list as plain lines; gitleaks matches it in memory (no hashed list then).
@@ -58,13 +50,7 @@ export function runGate(target, opts = {}) {
     const l = readPrivate({ command }, process.env);
     if (l.fault) { add('private-list-unreadable', 'private-list', 0); notes.push(l.fault); } else extraToml = privateToml(l.lines);
   } else if (opts.requirePrivateList) { add('private-list-missing', 'private-list', 0); notes.push('no private list command is set: set privateListCommand in the settings file or SPILLPROOF_PRIVATE_LIST_COMMAND'); }
-  if (!opts.noRealWordlist && !command && !opts.requirePrivateList) {
-    const real = openPrivateList(opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings));
-    if (real.list) lists.push(real.list);
-    else if (real.rule === 'wordlist-missing' && opts.allowNoWordlist) notes.push(`no private word list found: word check skipped (--allow-no-wordlist; ${real.why})`);
-    else { add(real.rule, 'wordlist', 0); notes.push(real.why); }
-  }
-  notes.push(`wordlists loaded: ${lists.length}`);
+  else notes.push('no private list command is set: private word check skipped (the public rules ran)');
   const basePolicy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
   const packPolicy = opts.packageMode ? withPackageAllow(basePolicy, opts.packageAllowDirs || []) : basePolicy;
   // The repository's own settings file (path and commit allowances only; every content check still runs).
@@ -76,7 +62,7 @@ export function runGate(target, opts = {}) {
   // A configured pattern file that cannot be read, or a line of it that does not compile, is a finding named by role, never by path.
   const pat = loadPatterns(opts.patternFile, opts.patternText);
   for (const p of pat.problems) add(p.rule, 'pattern-file', p.line);
-  const scan = makeTextScanner({ lists, patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, titleList: opts.titleList, privateRepoNames: opts.privateRepoNames } });
+  const scan = makeTextScanner({ patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } });
   for (const p of scan.problems) add(p.rule, 'settings', p.line);
   const scanLine = (file, line, text) => { for (const r of scan(text, file)) add(r, file, line); };
   const denyDirs = opts.denyDirs || DEFAULT_DENY_DIRS;
@@ -116,6 +102,7 @@ export function runGate(target, opts = {}) {
   for (const i of pack.issues) findings.push(i);
   notes.push(`tarball mode: ${pack.mode}; ${pack.shipped.length} files would ship`);
   const files = [...new Set([...(tracked || all.filter((f) => !f.endsWith('/'))), ...pack.shipped])].sort();
+  const nameTexts = files.map((f) => [f, f]);
   for (const f of all.filter((x) => x.endsWith('/'))) { const r = checkPath(f, { denyDirs, policy }); if (r) add(r, f); }
 
   // 2/4/5/7 per-file: allowlist, path text, content text, image metadata, word list
@@ -184,7 +171,7 @@ export function runGate(target, opts = {}) {
         for (const { raw } of sections) for (const [metaLine, file] of raw) {
           const meta = metaLine.split(' ');
           if (meta[4][0] === 'D') continue;
-          scanLine(`history:${commit}:${file}`, 0, file);
+          scanLine(`history:${commit}:${file}`, 0, file); nameTexts.push([`history:${commit}:${file}`, file]);
           const hName = nameRule(file); if (hName) add(hName, `history:${commit}:${file}`);
           const mode = meta[1]; const oid = meta[3];
           const key = `${oid}\0${file}`;
@@ -211,6 +198,8 @@ export function runGate(target, opts = {}) {
     // Annotated tags travel with the repository: the message goes through the text rules (identity and unreadable tags are in checkIdentities).
     for (const t of tags) if (!t.unreadable) t.message.split('\n').forEach((l, i) => scanLine(`tag:${t.oid.slice(0, 8)}`, i + 1, l));
   } else notes.push('not a git repo: history checks skipped');
+  // gitleaks does not read file names: the private list meets them as plain text.
+  if (extraToml) { const nf = textFindings(nameTexts, process.env, extraToml); if (nf.fault) notes.push(nf.fault); else findings.push(...nf.findings); }
 
   // dedupe, sort, persist the full private record
   const seen = new Set(); const out = [];

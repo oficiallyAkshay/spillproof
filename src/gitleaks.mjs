@@ -84,7 +84,8 @@ export function runGitleaks({ dir, isGit, findingsDir, runId, extraToml }) {
   const passes = [{ name: 'tree', noGit: true }, ...(isGit ? [{ name: 'history', noGit: false }] : [])];
   for (const p of passes) {
     const reportFile = path.join(findingsDir, `${runId}-gitleaks-${p.name}.json`);
-    const res = pass({ dir, noGit: p.noGit, reportFile, ign, extraToml });
+    // -m: a merge's own changes (text added only by a conflict resolution) are read too.
+    const res = pass({ dir, noGit: p.noGit, reportFile, ign, extraToml, logOpts: p.noGit ? undefined : '--all -m' });
     if (res.error) { fs.rmSync(tmp, { recursive: true, force: true }); return { findings: [], raw, fault: failedFault(res.error) }; }
     raw[p.name] = reportFile;
     for (const e of res.entries) {

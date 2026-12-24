@@ -10,10 +10,11 @@ import { runGate } from '../src/gate.mjs';
 import * as policyMod from '../src/policy.mjs';
 const { loadPolicy } = policyMod;
 import { ROOT } from '../src/selfcheck.mjs';
-import { baseDir, findingsDir, wordlistPath, findTool } from '../src/env.mjs';
-import { lineHits } from '../src/wordlist.mjs';
+import { baseDir, findingsDir, findTool } from '../src/env.mjs';
+// Word n-grams (up to 3 words) of a line, hashed with the salt: the hash check of the old directory name, kept here only.
+const lineHits = (list, line) => { const w = line.toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}]+/gu) || []; for (let i = 0; i < w.length; i++) for (let n = 1; n <= 3 && i + n <= w.length; n++) if (list.set.has(crypto.createHash('sha256').update(list.salt).update('\0').update(w.slice(i, i + n).join(' ')).digest('hex'))) return true; return false; };
 import { GITLEAKS } from '../src/gitleaks.mjs';
-import { mk, sh, candidate, gateOpts, fixturePack, REAL_PACK, CLEAN, GIT_ENV, TEST_LIST, freshList, PLANTS } from './helpers.mjs';
+import { mk, sh, candidate, gateOpts, fixturePack, REAL_PACK, CLEAN, GIT_ENV, TEST_LIST, TEST_CMD, PLANTS } from './helpers.mjs';
 
 const BIN = path.join(ROOT, 'bin', 'spillproof.mjs');
 const j = (...p) => p.join('');
@@ -56,35 +57,18 @@ test('Tailscale range edges: the first and the last address of the block are fin
   assert.ok(r.includes('tailscale-ip@src/lo.mjs') && r.includes('tailscale-ip@src/hi.mjs'), r.join(','));
 });
 
-// ---- (2) missing or unreadable word list
-test('a missing word list is a finding unless allowNoWordlist', () => {
+// ---- (2) no private list command
+test('with no private list command the gate runs the public rules and says the word check was skipped; before-public refuses', () => {
   const dir = candidate([CLEAN]);
-  const base = { findingsDir: mk('find-'), wordlist: '/nonexistent/list.hashes', packList: fixturePack };
-  const bad = runGate(dir, base);
-  assert.equal(bad.pass, false);
-  assert.ok(bad.findings.some((f) => f.rule === 'wordlist-missing'));
-  const ok = runGate(dir, { ...base, allowNoWordlist: true });
+  const ok = runGate(dir, { findingsDir: mk('find-'), packList: fixturePack });
   assert.deepEqual(ok.findings, []);
   assert.ok(ok.notes.some((n) => /word check skipped/.test(n)));
+  const bad = runGate(dir, { findingsDir: mk('find-'), packList: fixturePack, requirePrivateList: true });
+  assert.ok(bad.findings.some((f) => f.rule === 'private-list-missing'));
 });
-test('an unreadable word list (exists, no salt) is a finding', () => {
-  const dir = candidate([CLEAN]);
-  const f = path.join(mk('wl-'), 'broken.hashes'); fs.writeFileSync(f, 'not a list\n');
-  assert.ok(runGate(dir, { findingsDir: mk('find-'), wordlist: f, packList: fixturePack }).findings.some((x) => x.rule === 'wordlist-missing'));
-});
-test('CLI: SPILLPROOF_WORDLIST=/nonexistent fails; --allow-no-wordlist lets it pass', () => {
-  const dir = candidate([CLEAN]);
-  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: '/nonexistent' };
-  const bad = spawnSync(process.execPath, [BIN, dir], { env, encoding: 'utf8' });
-  assert.equal(bad.status, 1); assert.match(bad.stdout, /wordlist-missing/); assert.doesNotMatch(bad.stdout, /^PASS/m);
-  const ok = spawnSync(process.execPath, [BIN, dir, '--allow-no-wordlist'], { env, encoding: 'utf8' });
-  assert.equal(ok.status, 0, ok.stdout); assert.match(ok.stdout, /PASS/);
-});
-test('CLI: with no word-list setting at all the gate fails (no baked-in default path)', () => {
-  const dir = candidate([CLEAN]);
-  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-') };
-  const r = spawnSync(process.execPath, [BIN, dir], { env, encoding: 'utf8' });
-  assert.equal(r.status, 1); assert.match(r.stdout, /wordlist-missing/);
+test('a private list command that gives no answer is a finding', () => {
+  const r = runGate(candidate([CLEAN]), { findingsDir: mk('find-'), packList: fixturePack, privateListCommand: 'exit 3' });
+  assert.ok(r.findings.some((f) => f.rule === 'private-list-unreadable'));
 });
 
 // ---- (3) --selfcheck runs the nine planted leaks (the in-process check of all nine is in gate.test.mjs)
@@ -117,7 +101,7 @@ test('a spillproof-allow marker in the scanned tree does not hide a finding', ()
 });
 // ---- (6) --report
 test('CLI --report prints {result, commit, findings} that a release template can check', () => {
-  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: freshList() };
+  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_PRIVATE_LIST_COMMAND: TEST_CMD };
   const dir = candidate([CLEAN]);
   const head = sh(dir, ['rev-parse', 'HEAD']).trim();
   const ok = spawnSync(process.execPath, [BIN, dir, '--report'], { env, encoding: 'utf8' });
@@ -131,7 +115,7 @@ test('CLI --report prints {result, commit, findings} that a release template can
   assert.ok(!bad.stdout.includes('jane'));
 });
 test('CLI --report on a directory that is not a git repo has commit null and never passes a commit check', () => {
-  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: freshList() };
+  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_PRIVATE_LIST_COMMAND: TEST_CMD };
   const r = spawnSync(process.execPath, [BIN, candidate([CLEAN], { git: false }), '--report'], { env, encoding: 'utf8' });
   assert.equal(JSON.parse(r.stdout).commit, null);
 });
@@ -148,7 +132,7 @@ function pushRepo() {
 }
 function runHook({ dir, remote }, { extraEnv = {}, input } = {}) {
   const head = sh(dir, ['rev-parse', 'HEAD']).trim();
-  const env = { ...GIT_ENV, SPILLPROOF_CLI: BIN, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: freshList(), ...extraEnv };
+  const env = { ...GIT_ENV, SPILLPROOF_CLI: BIN, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_PRIVATE_LIST_COMMAND: TEST_CMD, ...extraEnv };
   return spawnSync('sh', [HOOK, 'origin', remote], { cwd: dir, env, encoding: 'utf8', input: input ?? `refs/heads/main ${head} refs/heads/main ${sh(dir, ['rev-parse', 'HEAD~1']).trim()}\n` });
 }
 test('pre-push hook: a clean push passes; a finding stops it and prints the rule with a count, never the file', () => {
@@ -197,10 +181,10 @@ test('pre-push hook: the settings file (in SPILLPROOF_HOME, or named by SPILLPRO
 // ---- (11) the notes on skipped checks reach the person who ran the command
 test('CLI: notes are printed in the human output and the JSON notes field; report mode keeps them off standard output', () => {
   const dir = candidate([CLEAN]);
-  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_WORDLIST: '/nonexistent' };
+  const env = { ...GIT_ENV, SPILLPROOF_FINDINGS_DIR: mk('find-') };
   const human = spawnSync(process.execPath, [BIN, dir, '--allow-no-wordlist'], { env, encoding: 'utf8' });
   assert.equal(human.status, 0, human.stdout);
-  assert.match(human.stdout, /^note: no private word list found: word check skipped/m);
+  assert.match(human.stdout, /^note: no private list command is set: private word check skipped/m);
   const js = spawnSync(process.execPath, [BIN, dir, '--json', '--allow-no-wordlist'], { env, encoding: 'utf8' });
   const o = JSON.parse(js.stdout);
   assert.equal(o.pass, true); assert.deepEqual(o.findings, []);
@@ -208,14 +192,11 @@ test('CLI: notes are printed in the human output and the JSON notes field; repor
   const rep = spawnSync(process.execPath, [BIN, dir, '--report', '--allow-no-wordlist'], { env, encoding: 'utf8' });
   assert.deepEqual(Object.keys(JSON.parse(rep.stdout)), ['result', 'commit', 'findings']);
   assert.doesNotMatch(rep.stdout, /note/);
-  assert.match(rep.stderr, /^note: no private word list found: word check skipped/m);
+  assert.match(rep.stderr, /^note: no private list command is set: private word check skipped/m);
 });
 
 // ---- (10) no private default path in the repo
-test('no default private path: env settings decide, and with none set there is no word-list path', () => {
-  assert.equal(wordlistPath({}), null);
-  assert.equal(wordlistPath({ SPILLPROOF_WORDLIST: '/x/w' }), '/x/w');
-  assert.equal(wordlistPath({ SPILLPROOF_HOME: '/h' }), path.join('/h', 'secret', 'wordlist.hashes'));
+test('no default private path: env settings decide', () => {
   assert.equal(baseDir({}), null);
   assert.equal(findingsDir({ SPILLPROOF_HOME: '/h' }), path.join('/h', 'findings'));
   assert.ok(findingsDir({}).startsWith(os.tmpdir()), 'default findings dir is under the OS temp dir, not a home subfolder');
@@ -246,16 +227,6 @@ test('no source file bakes in the old private directory name', () => {
   assert.deepEqual(bad, []);
 });
 const fileURLSelf = new URL(import.meta.url).pathname;
-test('build-wordlist without --out and without SPILLPROOF_WORDLIST/HOME writes the default list in the home folder, the one the gate reads', () => {
-  const home = mk('home-');
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'build-wordlist.mjs')], { env: { ...GIT_ENV, HOME: home }, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  const list = path.join(home, '.spillproof', 'wordlist.hashes');
-  assert.equal(wordlistPath({ HOME: home }), list);
-  assert.equal(fs.statSync(list).mode & 0o777, 0o600);
-  const none = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'build-wordlist.mjs')], { env: { PATH: process.env.PATH }, encoding: 'utf8' });
-  assert.equal(none.status, 2, 'with no HOME there is no default path');
-});
 
 // ---- (7) the tarball file list comes from npm itself
 test('npm pack decides what ships: a brace pattern in "files" that pulls in an untracked file is found', () => {

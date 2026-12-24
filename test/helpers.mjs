@@ -10,12 +10,12 @@ import { runGate } from '../src/gate.mjs';
 export const FX = path.join(ROOT, 'fixtures');
 // The planted leaks, the policy plants and the test word list are not stored: plants.mjs puts them together for this process.
 export const PLANTS = plantRoot();
-export const TEST_LIST = path.join(PLANTS, 'test-wordlist.hashes');
+export const TEST_LIST = path.join(PLANTS, 'test-private-list.txt');
+// The command that gives the made-up private list: the owner's command, in a test.
+export const TEST_CMD = `cat '${TEST_LIST}'`;
 export const A2 = path.join(PLANTS, 'a2');
 export const J2B = path.join(PLANTS, 'j2b');
 export const STRANGER_LEAKS = path.join(PLANTS, 'stranger', 'leaks');
-// The frozen test list, copied now: a push refuses a list more than two days old, and the frozen file keeps its checkout time.
-export const freshList = () => { const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lg-list-')), 'wordlist.hashes'); fs.copyFileSync(TEST_LIST, f); return f; };
 export const mk = (p = 'lg-') => fs.mkdtempSync(path.join(os.tmpdir(), p));
 export const GIT_ENV = { PATH: process.env.PATH, HOME: os.tmpdir(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
 export const OK_ID = { name: 'test-bot', email: 'test-bot@users.noreply.github.com' };
@@ -41,7 +41,7 @@ export function candidate(trees, { git = true, id = OK_ID } = {}) {
 // A test of the shipped package passes REAL_PACK to run the real `npm pack`.
 export const fixturePack = () => ({ shipped: [], mode: 'fixture list', issues: [] });
 export const REAL_PACK = { packList: undefined };
-export const gateOpts = (o = {}) => ({ findingsDir: mk('find-'), testWordlist: TEST_LIST, noRealWordlist: true, packList: fixturePack, ...OK_SET, ...o });
+export const gateOpts = (o = {}) => ({ findingsDir: mk('find-'), privateListCommand: TEST_CMD, packList: fixturePack, ...OK_SET, ...o });
 export const CLEAN = path.join(FX, 'clean', 'tree');
 export const leaks = () => fs.readdirSync(path.join(PLANTS, 'leaks')).sort();
 export const leakDir = (n) => path.join(PLANTS, 'leaks', n);

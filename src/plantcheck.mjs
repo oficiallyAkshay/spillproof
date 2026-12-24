@@ -34,7 +34,7 @@ export function plantedLeakCheck({ root = ROOT, plants, gate = runGate } = {}) {
     const leaks = fs.readdirSync(path.join(plants, 'leaks')).sort();
     fixtureCount = leaks.length;
     if (leaks.length !== 9) problems.push(`expected 9 planted leaks, found ${leaks.length}`);
-    const opts = () => ({ findingsDir: fs.mkdtempSync(path.join(scratch, 'find-')), testWordlist: path.join(plants, 'test-wordlist.hashes'), noRealWordlist: true, skipSelfCheck: true, allowedNames: [SELF_ID.name], allowedEmails: [SELF_ID.email] });
+    const opts = () => ({ findingsDir: fs.mkdtempSync(path.join(scratch, 'find-')), privateListCommand: `cat '${path.join(plants, 'test-private-list.txt')}'`, skipSelfCheck: true, allowedNames: [SELF_ID.name], allowedEmails: [SELF_ID.email] });
     for (const name of leaks) {
       let want;
       try { want = JSON.parse(fs.readFileSync(path.join(plants, 'leaks', name, 'expect.json'), 'utf8')).expect; } catch { problems.push(`${name}: expect.json unreadable`); continue; }

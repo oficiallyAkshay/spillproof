@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { installHook } from '../src/hookinstall.mjs';
 import { ROOT } from '../src/selfcheck.mjs';
-import { mk, sh, GIT_ENV, TEST_LIST, OK_ID, freshList } from './helpers.mjs';
+import { mk, sh, GIT_ENV, TEST_LIST, TEST_CMD, OK_ID } from './helpers.mjs';
 import { PRIVATE_WORD } from './plants.mjs';
 
 // A global git setting such as a shared hooks folder must not reach the hook install of these tests.
@@ -47,7 +47,7 @@ function world() {
   const inst = installHook(work);
   assert.ok(inst.ok, inst.message);
   const home = mk('home-');
-  const env = { ...GIT_ENV, HOME: home, SPILLPROOF_CLI: BIN, SPILLPROOF_WORDLIST: freshList(), SPILLPROOF_FINDINGS_DIR: mk('find-') };
+  const env = { ...GIT_ENV, HOME: home, SPILLPROOF_CLI: BIN, SPILLPROOF_PRIVATE_LIST_COMMAND: TEST_CMD, SPILLPROOF_FINDINGS_DIR: mk('find-') };
   const hookFile = path.join(work, '.git', 'hooks', 'pre-push');
   return {
     base, remote, work, home, env, hookFile,
@@ -266,13 +266,13 @@ test('rules about folders, size and packaging never stop a push', () => {
 });
 
 // ---- fail closed
-test('a missing word list, a missing gitleaks and an unreadable remote each stop the push', () => {
+test('a missing private list command, a missing gitleaks and an unreadable remote each stop the push', () => {
   const w = world();
   write(w.work, 'src/b.mjs', 'export const b = 2;\n'); commit(w.work, 'work');
   const lines = line('refs/heads/main', rev(w.work), rev(w.work, 'origin/main'));
-  const noList = w.hook(lines, { SPILLPROOF_WORDLIST: path.join(w.home, 'none.hashes') });
+  const noList = w.hook(lines, { SPILLPROOF_PRIVATE_LIST_COMMAND: '' });
   assert.equal(noList.status, 1);
-  assert.match(noList.stderr, /refused: the private word list is missing/);
+  assert.match(noList.stderr, /refused: no private list command is set/);
   const noGl = w.hook(lines, { SPILLPROOF_GITLEAKS: '/nonexistent/gitleaks' });
   assert.equal(noGl.status, 1);
   assert.match(noGl.stderr, /refused: gitleaks not found/);
@@ -315,9 +315,9 @@ test('a second push of the same work scans nothing; a different word list scans 
   assert.match(second.stderr, /nothing new to scan/);
   // The same work under another name still gets the first-commit check.
   const list = fs.readFileSync(TEST_LIST, 'utf8');
-  const changed = path.join(w.home, 'list2.hashes'); fs.writeFileSync(changed, list.replace(/\n$/, '\n'));
-  fs.appendFileSync(changed, '\n');
-  const third = w.hook(lines, { SPILLPROOF_WORDLIST: changed });
+  const changed = path.join(w.home, 'list2.txt'); fs.writeFileSync(changed, list.replace(/\n$/, '\n'));
+  fs.appendFileSync(changed, 'zzqqmadeupextra\n');
+  const third = w.hook(lines, { SPILLPROOF_PRIVATE_LIST_COMMAND: `cat '${changed}'` });
   assert.equal(third.status, 0, third.stderr);
   assert.match(third.stderr, /1 new commit scanned/);
   // A refused push is not remembered.
@@ -375,14 +375,12 @@ test('--push without a list of refs on standard input scans nothing and passes',
 // --- the private lists held only in an environment variable (--config env:NAME) ---
 const VAR = 'SPILLPROOF_TEST_LISTS';
 const listsJson = (extra = {}) => JSON.stringify({
-  'push.json': JSON.stringify({ patternFile: 'push-patterns.txt', wordlistSettings: 'build.json', ...extra }),
+  'push.json': JSON.stringify({ patternFile: 'push-patterns.txt', ...extra }),
   'push-patterns.txt': '# none\nqqzzmadeuppattern\n',
-  'build.json': JSON.stringify({ out: 'wordlist.hashes' }),
-  'wordlist.hashes': fs.readFileSync(TEST_LIST, 'utf8'),
 });
 function envRun(w, value, { planted }) {
   write(w.work, 'src/n.mjs', planted ? `export const n = '${WORD}';\n` : 'export const n = 2;\n'); commit(w.work, 'change');
-  const env = { ...w.env }; delete env.SPILLPROOF_WORDLIST; if (value !== undefined) env[VAR] = value;
+  const env = { ...w.env }; if (value !== undefined) env[VAR] = value;
   return spawnSync(process.execPath, [BIN, '--push', w.work, '--url', w.remote, '--config', `env:${VAR}`], { cwd: w.work, env, input: line('refs/heads/main', rev(w.work), rev(w.work, 'HEAD~1')), encoding: 'utf8' });
 }
 function diskRun(w, { planted }) {
@@ -390,7 +388,7 @@ function diskRun(w, { planted }) {
   const j = JSON.parse(listsJson());
   for (const [k, v] of Object.entries(j)) fs.writeFileSync(path.join(d, k), v);
   write(w.work, 'src/n.mjs', planted ? `export const n = '${WORD}';\n` : 'export const n = 2;\n'); commit(w.work, 'change');
-  return spawnSync(process.execPath, [BIN, '--push', w.work, '--url', w.remote, '--config', path.join(d, 'push.json')], { cwd: w.work, env: { ...w.env, SPILLPROOF_WORDLIST: freshList() }, input: line('refs/heads/main', rev(w.work), rev(w.work, 'HEAD~1')), encoding: 'utf8' });
+  return spawnSync(process.execPath, [BIN, '--push', w.work, '--url', w.remote, '--config', path.join(d, 'push.json')], { cwd: w.work, env: { ...w.env, SPILLPROOF_PRIVATE_LIST_COMMAND: TEST_CMD }, input: line('refs/heads/main', rev(w.work), rev(w.work, 'HEAD~1')), encoding: 'utf8' });
 }
 
 test('lists only in the variable: a planted private word is refused and a clean push passes, as with the lists on disk', () => {
@@ -422,11 +420,11 @@ test('the variable writes no file and reaches no started program', () => {
   const before = (d) => fs.readdirSync(d, { recursive: true }).length;
   const homeBefore = before(w.home);
   write(w.work, 'src/n.mjs', 'export const n = 2;\n'); commit(w.work, 'change');
-  const env = { ...w.env, PATH: `${fakeGit}:${process.env.PATH}`, TMPDIR: tmp, [VAR]: listsJson() }; delete env.SPILLPROOF_WORDLIST;
+  const env = { ...w.env, PATH: `${fakeGit}:${process.env.PATH}`, TMPDIR: tmp, [VAR]: listsJson() }; 
   const r = spawnSync(process.execPath, [BIN, '--push', w.work, '--url', w.remote, '--config', `env:${VAR}`], { cwd: w.work, env, input: line('refs/heads/main', rev(w.work), rev(w.work, 'HEAD~1')), encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.ok(!fs.existsSync(marker), 'a started program got the variable');
-  const hasLists = (d) => fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).some((e) => { const t = fs.readFileSync(path.join(e.parentPath, e.name), 'utf8'); return t.includes('qqzzmadeuppattern') || t.includes('# spillproof wordlist'); });
+  const hasLists = (d) => fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).some((e) => { const t = fs.readFileSync(path.join(e.parentPath, e.name), 'utf8'); return t.includes('qqzzmadeuppattern'); });
   assert.ok(!hasLists(tmp) && !hasLists(w.home), 'a file holds the lists');
   assert.ok(homeBefore >= 0);
 });

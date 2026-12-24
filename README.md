@@ -21,16 +21,16 @@ spillproof reads the files, the full git history and what npm would ship, and na
 
 <p align="center">⏱️<br><b>Caught before the push</b><br>Its pre-push hook refuses a push with a leak and names the file and line (<a href="test/stranger.test.mjs">test</a>).</p>
 
-<p align="center">🧭<br><b>Your own names</b><br>It catches the names of your private folders, packages and remotes, not only key-shaped strings (<a href="test/wordlist.test.mjs">test</a>).</p>
+<p align="center">🧭<br><b>Your own names</b><br>It catches the names of your private folders, packages and remotes, not only key-shaped strings (<a href="test/push.test.mjs">test</a>).</p>
 
-<p align="center">🔒<br><b>Private stays private</b><br>Your word list holds salted hashes only, and no finding prints the text it matched (<a href="test/stranger.test.mjs">test</a>).</p>
+<p align="center">🔒<br><b>Private stays private</b><br>Your private list is read by a command you set, held in memory and never written to disk, and no finding prints the text it matched (<a href="test/stranger.test.mjs">test</a>).</p>
 
 ## In action
 
 Three steps, in the repository you are about to make public:
 
 1. Install the spillproof package from npm, globally.
-2. Build your private word list from your own private folders: `spillproof-wordlist ~/code/private-app ~/code/client-site`
+2. Point it at your private list, one word or pattern on each line: `export SPILLPROOF_PRIVATE_LIST_COMMAND='cat ~/.spillproof/private.txt'`
 3. Scan: `spillproof .`
 
 A made-up repository with three planted leaks, scanned that way ([test/stranger.test.mjs](test/stranger.test.mjs)):

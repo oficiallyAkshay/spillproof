@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // spillproof session hook (Claude Code PreToolUse). Reads the event from standard input and prints a deny object when the call
-// would publish private text (src/session.mjs). Settings: SPILLPROOF_WORDLIST or SPILLPROOF_HOME, and SPILLPROOF_CONFIG for the
+// would publish private text (src/session.mjs). Settings: SPILLPROOF_PRIVATE_LIST_COMMAND, and SPILLPROOF_CONFIG for the
 // settings file (patternFile, privateRepos). Install: see hooks/claude-hooks.json.
 import { screenEvent } from '../src/session.mjs';
 

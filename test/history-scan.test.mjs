@@ -163,6 +163,8 @@ function pinnedHistory() {
 }
 
 test('history scan: findings on a fixed history with renames, deletions, binaries and spaces stay the same', () => {
+  // gitleaks reads a name as a one-line text (line 1, where the old scan said 0), and it reads no rename, or a file that replaces a folder of its name:
+  // a renamed file's word is found in the commit that first added it, so only the last one is a loss.
   // Line 5 of the merge's shared file is the second parent's "+++" header, read as content after the first hunk: pinned as found today.
   const W = TOKEN;
   assert.deepEqual(pinnedHistory(), [
@@ -171,20 +173,19 @@ test('history scan: findings on a fixed history with renames, deletions, binarie
     'disallowed-file history:c1:assets/data one.bin:0',
     'disallowed-file history:c2:assets/data two.bin:0',
     'private-word docs/our notes.md:2',
+    `private-word docs/plain ${W}.md:1`,
     'private-word history:c1:docs/my notes.md:2',
     'private-word history:c1:docs/naïve.md:2',
-    `private-word history:c1:docs/plain ${W}.md:0`,
-    `private-word history:c1:docs/shared ${W}.md:0`,
+    `private-word history:c1:docs/plain ${W}.md:1`,
+    `private-word history:c1:docs/shared ${W}.md:1`,
     'private-word history:c1:docs/tab\there.md:1',
-    'private-word history:c2:docs/our notes.md:2',
-    `private-word history:c2:docs/plain ${W}.md:0`,
+    `private-word history:c2:docs/plain ${W}.md:1`,
     `private-word history:c2:docs/plain ${W}.md:2`,
-    'private-word history:c5:docs/naïve.md/inner file.md:1',
-    `private-word history:c5:docs/plain ${W}.md:0`,
-    `private-word history:c6:docs/shared ${W}.md:0`,
+    `private-word history:c5:docs/plain ${W}.md:1`,
+    `private-word history:c6:docs/shared ${W}.md:1`,
     'private-word history:c6:docs/side only.md:1',
-    `private-word history:c7:docs/shared ${W}.md:0`,
-    `private-word history:c8:docs/shared ${W}.md:0`,
+    `private-word history:c7:docs/shared ${W}.md:1`,
+    `private-word history:c8:docs/shared ${W}.md:1`,
     `private-word history:c8:docs/shared ${W}.md:4`,
     'private-word history:c8:docs/side only.md:1',
     'secret-file history:c3:.env:0',

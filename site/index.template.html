@@ -107,10 +107,10 @@ footer .row{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center}
   </article>
   <article class="step" data-state="2">
     <p class="n">3 &middot; Two commands teach it your names</p>
-    <h2>Give it your private folders.</h2>
-    <p>Install once. Then build your word list from your own private work. The list holds salted hashes, and the command prints only a count.</p>
+    <h2>Give it your private list.</h2>
+    <p>Install once. Then point it at your private list. A command you set prints it, and gitleaks reads it in memory.</p>
     <pre><code>npm install --global spillproof</code></pre>
-    <pre><code>spillproof-wordlist ~/code/private-app ~/code/client-site</code></pre>
+    <pre><code>export SPILLPROOF_PRIVATE_LIST_COMMAND='cat ~/.spillproof/private.txt'</code></pre>
   </article>
   <article class="step result" data-state="3">
     <p class="n">4 &middot; One command, and the push stops</p>
@@ -131,7 +131,7 @@ footer .row{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center}
       and the build box at <span class="w" style="width:9ch"></span>.<br>
       Config is read from <span class="w" style="width:19ch"></span>.
     </div>
-    <p class="status"><span class="s0">Three names only you know.</span><span class="s1">Key scan: 0 findings. Pushed.</span><span class="s2">Word list: your private names, as salted hashes.</span><span class="s3">spillproof: 3 names found, 6 findings across files and history.</span></p>
+    <p class="status"><span class="s0">Three names only you know.</span><span class="s1">Key scan: 0 findings. Pushed.</span><span class="s2">Private list: your private names, read in memory.</span><span class="s3">spillproof: 3 names found, 6 findings across files and history.</span></p>
     <ul class="chips"><li>private-word README.md:5</li><li>private-ip src/mirrors.js:3</li><li>private-path src/index.js:4</li></ul>
     <div class="refused">PUSH REFUSED</div>
   </div>

@@ -1,5 +1,5 @@
 // A stranger's setup, made only through the README's quick start: the packed package installed in a clean folder,
-// a word list built from the stranger's own clones (fixtures/stranger/clones), and a scan of their repository
+// a private list made from the stranger's own clones (fixtures/stranger/clones), and a scan of their repository
 // (fixtures/stranger/repo, with three leaks laid over it that test/plants.mjs puts together while the test runs). Every name is made up.
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,7 +61,11 @@ before(() => {
   const inst = npm(scratch, [...install.split(' ').slice(1, -1), '--prefix', prefix, '--offline', '--ignore-scripts', tgz], scratch);
   assert.equal(inst.status, 0, inst.stderr);
   const home = path.join(scratch, 'home'); fs.mkdirSync(home);
-  const env = { PATH: `${path.join(prefix, 'bin')}${path.delimiter}${process.env.PATH}`, HOME: home };
+  // Step 2: the README's command sets where the private list comes from; the list is the words of the stranger's own clones.
+  assert.match(build, /^export SPILLPROOF_PRIVATE_LIST_COMMAND='cat ~\/\.spillproof\/private\.txt'$/);
+  fs.mkdirSync(path.join(home, '.spillproof'));
+  fs.writeFileSync(path.join(home, '.spillproof', 'private.txt'), `${CLONE_WORDS.join('\n')}\n`);
+  const env = { PATH: `${path.join(prefix, 'bin')}${path.delimiter}${process.env.PATH}`, HOME: home, SPILLPROOF_PRIVATE_LIST_COMMAND: `cat '${path.join(home, '.spillproof', 'private.txt')}'` };
   // The stranger's own clones: one git clone with a made-up author and remote, one plain folder.
   const clones = path.join(scratch, 'code'); fs.cpSync(path.join(FIX, 'clones'), clones, { recursive: true });
   const app = path.join(clones, 'quillfeather-vexbridge');
@@ -79,16 +83,11 @@ const run = (line, cwd, extra = []) => {
   const [cmd, ...args] = line.split(' ');
   return spawnSync(path.join(S.prefix, 'bin', cmd), [...args, ...extra], { cwd, env: S.env, encoding: 'utf8' });
 };
-// Step 2 names the stranger's own folders: the README's example folders become the fixture clones.
-const buildLine = () => `${S.build.split(' ')[0]} ${['quillfeather-vexbridge', 'harrowgate-notes'].map((c) => path.join(S.clones, c)).join(' ')}`;
 const removeLeaks = () => { fs.cpSync(path.join(FIX, 'repo'), S.repo, { recursive: true }); git(S.repo, ['add', '-A']); git(S.repo, ['commit', '-q', '--amend', '-m', 'first']); };
 
-test('quick start: the packed package, a list from the stranger\'s clones and a scan find the three planted leaks, then pass once they are removed', () => {
+test('quick start: the packed package, a private list from the stranger\'s clones and a scan find the three planted leaks, then pass once they are removed', () => {
   const [, , scan] = quickStart();
   assert.equal(quickStart().length, 3, 'the quick start is three commands');
-  const built = run(buildLine(), S.scratch);
-  assert.equal(built.status, 0, built.stderr);
-  assert.match(built.stdout.trim(), /^wordlist written: count=\d+ files=\d+$/);
   const bad = run(scan, S.repo);
   assert.equal(bad.status, 1, bad.stdout + bad.stderr);
   assert.deepEqual(bad.stdout.trim().split('\n').filter((l) => !l.startsWith('note: ')).map(mask), readmeResult(), 'the README shows this scan\'s output');
@@ -104,22 +103,7 @@ test('quick start: the packed package, a list from the stranger\'s clones and a 
   assert.deepEqual(good.findings, []);
 });
 
-test('the word list file holds salted hashes only: no word of the clones appears in it', () => {
-  const built = run(buildLine(), S.scratch);
-  assert.equal(built.status, 0, built.stderr);
-  for (const w of CLONE_WORDS) assert.ok(!built.stdout.toLowerCase().includes(w), 'the build prints no word');
-  const text = fs.readFileSync(path.join(S.home, '.spillproof', 'wordlist.hashes'), 'utf8');
-  const lines = text.trim().split('\n');
-  assert.equal(lines[0], '# spillproof wordlist v2');
-  assert.match(lines[1], /^salt=[0-9a-f]{32}$/);
-  assert.match(lines[2], /^count=\d+$/);
-  for (const l of lines.slice(3)) assert.match(l, /^[0-9a-f]{64}$/);
-  for (const w of CLONE_WORDS) assert.ok(!text.toLowerCase().includes(w), 'no plain word in the list file');
-  assert.equal(fs.statSync(path.join(S.home, '.spillproof', 'wordlist.hashes')).mode & 0o777, 0o600);
-});
-
 test('pre-push hook: one command installs it; a push with a finding is refused with the rule and a count, a clean push goes through', () => {
-  assert.equal(run(buildLine(), S.scratch).status, 0);
   const dir = path.join(S.scratch, 'pushed'); fs.cpSync(path.join(FIX, 'repo'), dir, { recursive: true });
   const remote = path.join(S.scratch, 'remote.git');
   git(S.scratch, ['init', '-q', '--bare', remote]);
