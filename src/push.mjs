@@ -140,6 +140,7 @@ const without = (env, name) => { if (!name || !(name in env)) return env; const 
 export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: envIn = process.env } = {}) {
   const env = without(envIn, opts.listsEnv);
   const notes = []; const findings = []; const faults = [];
+  const placesRead = new Set(); // the places this push read, for the activity record: file names, the messages, tags and branch names
   const refs = parseLines(lines).filter((e) => !ZERO.test(e.lsha));
   const result = (extra = {}) => ({ pass: !faults.length && !findings.length, faults, findings, scanned: 0, notes, ...extra });
   if (!refs.length) return result();
@@ -208,12 +209,15 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   if (scanned.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); return finish(); }
   const shas = scanned.stdout.split('\n').filter(Boolean);
   const out = { scanned: shas.length };
+  if (shas.length) placesRead.add('commit-message');
+  for (const t of tips) placesRead.add(`branch:${t.rref}`);
 
   // Annotated tags that are pushed.
   const tagObjs = [];
   for (const e of refs) {
     if (git(dir, ['cat-file', '-t', e.lsha]).stdout.trim() === 'tag') readTagChain(dir, e.lsha, new Set(), tagObjs);
   }
+  if (tagObjs.length) placesRead.add('tag');
   for (const t of tagObjs) {
     if (t.unreadable) add('history-unreadable', `tag:${String(t.oid).slice(0, 8)}`);
     else t.message.split('\n').forEach((l, i) => scanLine(`tag:${t.oid.slice(0, 8)}`, i + 1, l));
@@ -243,7 +247,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
           const seen = new Set();
           for (const [meta, file] of sec.raw) {
             if (meta.split(' ')[4][0] === 'D' || seen.has(file)) continue;
-            seen.add(file);
+            seen.add(file); placesRead.add(file);
             scanLine(`history:${label}:${file}`, 0, file); nameTexts.push([`history:${label}:${file}`, file]);
             const byName = nameRule(file); if (byName) add(byName, `history:${label}:${file}`);
           }
@@ -284,7 +288,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
     for (const f of findings) { const k = `${f.rule}\0${f.file}\0${f.line}`; if (!seen.has(k)) { seen.add(k); dedup.push(f); } }
     dedup.sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line);
     findings.length = 0; findings.push(...dedup);
-    const res = { ...result(), ...extra };
+    const res = { ...result(), ...extra, places: [...placesRead] };
     if (findings.length) {
       // The full record (files and lines) stays in a private file; output carries rule and count only.
       try {

@@ -8,7 +8,7 @@
   "bin": { "spillproof": "bin/spillproof.mjs", "spillproof-screen": "bin/screen.mjs" },
   "files": ["bin", "src", "hooks", "rules", "policy.json", "README.md", "LICENSE"],
   "scripts": {
-    "test": "node --test --test-concurrency=2 test/*.test.mjs",
+    "test": "SPILLPROOF_NO_ACTIVITY=1 node --test --test-concurrency=2 test/*.test.mjs",
     "selfcheck": "node bin/spillproof.mjs --selfcheck",
     "site": "node site/build.mjs",
     "preview": "node site/serve.mjs"
