@@ -20,17 +20,17 @@ h1{text-wrap:balance;font:600 clamp(2.4rem,5.2vw,4.4rem)/1.02 var(--ser);letter-
 .sub{font-size:1.15rem;color:var(--soft);max-width:34rem;margin:0 0 1.8rem}
 .cta{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}.cta small{font:.8rem var(--mono);color:var(--soft)}
 .wrap{max-width:70rem;margin:0 auto;padding:0 1.6rem}
-.story{height:380vh;position:relative}.pin{position:sticky;top:0;height:100vh;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:2rem;align-items:center;max-width:72rem;margin:0 auto;padding:0 1.6rem}
+.story{height:560vh;position:relative}.pin{position:sticky;top:0;height:100vh;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:2rem;align-items:center;max-width:72rem;margin:0 auto;padding:0 1.6rem}
 .cap{position:relative;height:16rem}.cap div{position:absolute;inset:0;opacity:0;transform:translateY(12px);transition:opacity .5s cubic-bezier(.23,1,.32,1),transform .5s cubic-bezier(.23,1,.32,1)}.cap div.on{opacity:1;transform:none}
 .cap .k{font:600 .75rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--red)}.cap h2{font:600 clamp(1.8rem,3.4vw,2.8rem)/1.08 var(--ser);margin:.5rem 0 .8rem}.cap p{color:var(--soft);max-width:24rem;margin:0}
 .fig{position:relative;aspect-ratio:1;max-height:80vh;width:100%}.fig svg{width:100%;height:100%;overflow:visible}
 .ring{fill:none;stroke:var(--line);stroke-width:1}
 .node{fill:var(--paper);stroke:var(--ink);stroke-width:1.5;transition:fill .4s,stroke .4s}.node.pub{stroke:#8a8f9c;stroke-dasharray:3 2}.node.hit{fill:var(--red);stroke:var(--red)}
-.spoke{stroke:var(--ink);stroke-width:1;opacity:0;transition:opacity .6s}.fig[data-s="1"] .spoke,.fig[data-s="2"] .spoke{opacity:.3}
-.lab{font:600 20px var(--mono);fill:var(--red)}.lst{opacity:0;transition:opacity .6s}.fig[data-s="0"] .lst{opacity:1}.stopcap{font:600 .95rem var(--mono);color:var(--red);text-align:center;margin:.5rem 0 0;opacity:0;transition:opacity .5s cubic-bezier(.23,1,.32,1)}.fig[data-s="2"] .stopcap{opacity:1}.spoke.cut{display:none}.leg{font:.78rem var(--mono);color:var(--soft);text-align:center;margin:.4rem 0 0}.leg span{display:inline-block;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--ink);vertical-align:-1px}.leg .lq{border-color:#8a8f9c;border-style:dashed}
+.spoke{stroke:var(--ink);stroke-width:1;opacity:0;transition:opacity .6s}.fig[data-s="1"] .spoke,.fig[data-s="2"] .spoke,.fig[data-s="3"] .spoke{opacity:.3}
+.lab{font:600 20px var(--mono);fill:var(--red)}.lst{opacity:0;transition:opacity .6s}.fig[data-s="0"] .lst{opacity:1}.stopcap{font:600 .95rem var(--mono);color:var(--red);text-align:center;margin:.5rem 0 0;opacity:0;transition:opacity .5s cubic-bezier(.23,1,.32,1)}.fig[data-s="3"] .stopcap{opacity:1}.spoke.cut{display:none}.leg{font:.78rem var(--mono);color:var(--soft);text-align:center;margin:.4rem 0 0}.leg span{display:inline-block;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--ink);vertical-align:-1px}.leg .lq{border-color:#8a8f9c;border-style:dashed}
 #hub{fill:var(--ink)}#hubt{fill:var(--paper);font:600 13px var(--mono);text-anchor:middle}
-.pulse{fill:var(--red);opacity:0}.fig[data-s="2"] .pulse{opacity:1}
-.blocked{opacity:0;transition:opacity .4s}.fig[data-s="2"] .blocked{opacity:1}
+.pulse{fill:var(--red);opacity:0}.fig[data-s="2"] .pulse,.fig[data-s="3"] .pulse{opacity:1}
+.blocked{opacity:0;transition:opacity .4s}.fig[data-s="3"] .blocked{opacity:1}
 .value{padding:7rem 0;background:#ebe5d6;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .value h2{font:600 clamp(1.9rem,3.8vw,3rem)/1.08 var(--ser);margin:0 0 .6rem}.value .lead{color:var(--soft);max-width:36rem;margin:0 0 1.8rem}
 .chips{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.4rem}.chips button{all:unset;cursor:pointer;font:600 .85rem var(--mono);min-height:44px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:.3rem 1rem;border:1.5px solid var(--ink);border-radius:999px}
@@ -47,7 +47,7 @@ h1{text-wrap:balance;font:600 clamp(2.4rem,5.2vw,4.4rem)/1.02 var(--ser);letter-
 .note{margin-top:1rem;color:var(--soft);font:.82rem var(--mono)}
 .close{padding:6rem 0;text-align:center;background:#ebe5d6;border-top:1px solid var(--line)}.close h2{font:600 clamp(2rem,4.4vw,3.4rem) var(--ser);margin:0 0 1.5rem}
 footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;color:var(--soft);font:.82rem var(--mono)}
-@media(max-width:860px){.hero{grid-template-columns:1fr}.scene{height:24rem}.lab{font-size:26px}.bar{position:static}.pin{padding-top:4.5rem;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);align-content:center;gap:.5rem}.cap{height:11rem}.fig{max-height:56vh;margin:0 auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:1fr}header .r a:not(.btn){display:none}.story{height:330vh}}
+@media(max-width:860px){.hero{grid-template-columns:1fr}.scene{height:24rem}.lab{font-size:26px}.bar{position:static}.pin{padding-top:4.5rem;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);align-content:center;gap:.5rem}.cap{height:11rem}.fig{max-height:56vh;margin:0 auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:1fr}header .r a:not(.btn){display:none}.story{height:480vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}.story{height:auto;padding:5rem 0}.pin{position:static;height:auto;display:block}.cap{height:auto}.cap div{position:static;opacity:1;transform:none;margin-bottom:2rem}.fig{max-width:34rem;margin:0 auto}.stopcap{opacity:1}.lst{opacity:1}}
 </style></head><body>
 <header><span class="mark" data-mark-slot title="The mark goes here" aria-label="Place for the mark"></span><b>Spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
@@ -62,10 +62,11 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 <section class="story" id="story"><div class="pin"><div class="cap" id="cap">
 <div class="on"><span class="k">1 · The list</span><h2>You define private. Once.</h2><p>Names of folders, packages and addresses. One list, read from a command you choose. Spillproof never stores it.</p></div>
 <div><span class="k">2 · The fleet</span><h2>Every repository answers to it.</h2><p>Private ones and public ones, thirty today, more next year. No per-repository setup.</p></div>
-<div><span class="k">3 · The slip</span><h2>One push is about to leak. It stops there.</h2><p>The rest of the fleet keeps shipping. You get the rule, the file and the line.</p></div></div>
-<div class="fig" id="fig" data-s="0"><svg viewBox="-300 -300 600 600" id="fsvg"></svg><p class="stopcap" id="stopcap">Push stopped · README.md:4. The rest of the fleet keeps shipping.</p><p class="leg"><span class="lp"></span> Private repository &nbsp; <span class="lq"></span> Public repository</p></div></div></section>
+<div><span class="k">3 · The read</span><h2>Every push is read before it leaves.</h2><p>Files, full history and what npm would ship, checked against your list.</p></div>
+<div><span class="k">4 · The stop</span><h2>One push would leak. It stops there.</h2><p>You get the rule, the file and the line. Every other push goes out.</p></div></div>
+<div class="fig" id="fig" data-s="0"><svg viewBox="-300 -300 600 600" id="fsvg"></svg><p class="stopcap" id="stopcap">Push stopped · README.md:4</p><p class="leg"><span class="lp"></span> Private repository &nbsp; <span class="lq"></span> Public repository</p></div></div></section>
 
-<section class="value" id="try"><div class="wrap"><h2>What would leak, across thirty repositories?</h2><p class="lead">Switch a private name on. Every repository that holds it lights up, with the file and line.</p>
+<section class="value" id="try"><div class="wrap"><h2>What would leak, across thirty repositories?</h2><p class="lead">Switch a private name on. Every repository that holds it moves to the top, with the file and line. This is a sample fleet.</p>
 <div class="bar"><div class="chips" id="chips"></div><div class="tally" id="tally" aria-live="polite"></div></div><div class="grid" id="grid"></div></div></section>
 
 <section class="install" id="install"><div class="wrap"><h2>Three steps. Every repository on this machine is covered.</h2><div class="steps">
@@ -88,9 +89,8 @@ const lb=E('text',{class:'lab',x:tgt[0],y:tgt[1]-24,'text-anchor':'middle'},bl);
 const pul=E('circle',{class:'pulse',r:5},f);pul.id='pulse';
 const fig=document.getElementById('fig'),caps=[...document.querySelectorAll('#cap div')],st=document.getElementById('story');
 const cutL=G[2].querySelectorAll('line')[20-14],tn=f.querySelector('circle[data-i="20"]');
-const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;function onScroll(){if(RM){fig.dataset.s=2;cutL.classList.add('cut');tn.classList.add('hit');return}const r=st.getBoundingClientRect(),p=Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)));const s=p<.33?0:p<.66?1:2;fig.dataset.s=s;caps.forEach((c,i)=>c.classList.toggle('on',i==s));
- G[0].style.transform='rotate('+(p*70)+'deg)';G[1].style.transform='rotate('+(p*-40)+'deg)';
- cutL.classList.toggle('cut',s==2&&p>.8);tn.classList.toggle('hit',s==2&&p>.8);if(s==2){const q=(p-.66)/.34,e=Math.min(1,q*2.2);pul.setAttribute('cx',tgt[0]*e);pul.setAttribute('cy',tgt[1]*e)}}
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;function onScroll(){if(RM){fig.dataset.s=3;pul.setAttribute('cx',tgt[0]);pul.setAttribute('cy',tgt[1]);cutL.classList.add('cut');tn.classList.add('hit');return}const r=st.getBoundingClientRect(),p=Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)));const s=p<.22?0:p<.45?1:p<.7?2:3;fig.dataset.s=s;caps.forEach((c,i)=>c.classList.toggle('on',i==s));
+  cutL.classList.toggle('cut',s==3);tn.classList.toggle('hit',s==3);if(s>=2){const e=s==3?1:Math.min(1,(p-.45)/.2);pul.setAttribute('cx',tgt[0]*e);pul.setAttribute('cy',tgt[1]*e)}}
 addEventListener('scroll',onScroll,{passive:true});onScroll();
 // value demo: made-up fleet
 const WORDS={"kestrel-ledger":"A private repository name","acme-prod":"A customer name","/Users/you":"Your home folder","10.4.*":"An internal network"};
@@ -98,6 +98,6 @@ const names="api web app cli docs site infra notes billing sdk gateway worker qu
 const fleet=names.map((n,i)=>{const h=[];if(i%5==1)h.push(['kestrel-ledger','README.md:'+(3+i)]);if(i%7==2)h.push(['acme-prod','config/deploy.yml:'+(2+i)]);if(i%8==3)h.push(['/Users/you','scripts/build.sh:'+(1+i)]);if(i%11==4)h.push(['10.4.*','hosts.txt:'+(5+i)]);return{n,h,pub:i%3==2}});
 const on=new Set(["kestrel-ledger"]);const chips=document.getElementById('chips'),grid=document.getElementById('grid'),tally=document.getElementById('tally');
 Object.keys(WORDS).forEach(w=>{const b=document.createElement('button');b.innerHTML=w+'<small style="font-weight:400;font-size:.7rem;opacity:.8">'+WORDS[w]+'</small>';b.setAttribute('aria-pressed',on.has(w));b.onclick=()=>{on.has(w)?on.delete(w):on.add(w);b.setAttribute('aria-pressed',on.has(w));draw()};chips.appendChild(b)});
-function draw(){grid.innerHTML='';let held=0;fleet.forEach(r=>{const hits=r.h.filter(x=>on.has(x[0]));const c=document.createElement('div');c.className='card'+(hits.length?' hit':'');if(hits.length)held++;c.innerHTML='<b>'+r.n+'</b><small>'+(hits.length?'Push stopped<br>'+hits.map(x=>x[1]).join('<br>'):(r.pub?'Public · clean':'Private · clean'))+'</small>';grid.appendChild(c)});tally.textContent=held+' of '+fleet.length+' repositories stopped. '+(fleet.length-held)+' keep shipping.'}
+function draw(){grid.innerHTML='';let held=0;[...fleet].sort((a,b)=>b.h.filter(x=>on.has(x[0])).length-a.h.filter(x=>on.has(x[0])).length).forEach(r=>{const hits=r.h.filter(x=>on.has(x[0]));const c=document.createElement('div');c.className='card'+(hits.length?' hit':'');if(hits.length)held++;c.innerHTML='<b>'+r.n+'</b><small>'+(hits.length?'Push stopped<br>'+hits.map(x=>x[1]).join('<br>'):(r.pub?'Public · clean':'Private · clean'))+'</small>';grid.appendChild(c)});tally.textContent=held+' of '+fleet.length+' repositories stopped. '+(fleet.length-held)+' keep shipping.'}
 draw();document.querySelectorAll('[data-copy]').forEach(c=>{c.tabIndex=0;c.setAttribute('role','button');const go=()=>{navigator.clipboard&&navigator.clipboard.writeText(c.textContent);c.dataset.done=1;setTimeout(()=>delete c.dataset.done,1400)};c.onclick=go;c.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();go()}}});
 </script></body></html>
