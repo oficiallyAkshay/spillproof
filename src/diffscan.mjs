@@ -6,11 +6,11 @@ import { makeTextScanner, loadPatterns } from './content.mjs';
 
 // The private word list, or the reason it cannot be used. A missing, empty or stale list is a finding, never a skipped check.
 // `wordlist` names the list directly; else `wordlistSettings` (the builder's settings file) or the environment names it.
-export function loadScreen({ wordlist, wordlistSettings, patternFile, classes = {}, env = process.env } = {}) {
+export function loadScreen({ wordlist, wordlistSettings, patternFile, classes = {}, env = process.env, noList = false } = {}) {
   const problems = [];
-  const opened = openPrivateList(wordlist ? { file: wordlist } : privateListSource(wordlistSettings, env));
+  const opened = noList ? {} : openPrivateList(wordlist ? { file: wordlist } : privateListSource(wordlistSettings, env));
   const list = opened.list || null;
-  if (!list) problems.push({ rule: opened.rule, file: 'wordlist', line: 0, why: opened.why });
+  if (!list && !noList) problems.push({ rule: opened.rule, file: 'wordlist', line: 0, why: opened.why });
   const pat = loadPatterns(patternFile);
   for (const p of pat.problems) problems.push({ rule: p.rule, file: 'pattern-file', line: p.line });
   const scan = makeTextScanner({ lists: list ? [list] : [], patterns: pat.patterns, classes });

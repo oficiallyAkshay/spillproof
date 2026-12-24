@@ -116,8 +116,8 @@ export function screenPayload(place, buf, { screen, approved = new Set() }) {
 }
 
 // { problems, run(place, buf) }: problems is non-empty when the screen cannot be trusted (a missing word list).
-export function makeScreen({ wordlist, patternFile, pictures, env = process.env } = {}) {
-  const s = loadScreen({ wordlist, patternFile, env });
+export function makeScreen({ wordlist, patternFile, pictures, env = process.env, noList = false } = {}) {
+  const s = loadScreen({ wordlist, patternFile, env, noList });
   const approved = loadApproved(pictures || env.SPILLPROOF_APPROVED_PICTURES);
   return { problems: s.problems, run: (place, buf) => screenPayload(place, buf, { screen: s, approved }) };
 }
