@@ -140,7 +140,8 @@ for (const script of ['spillproof.mjs', 'write-privatelist.mjs', 'build-wordlist
 }
 
 const noGl = (extra = {}) => ({ PATH: path.dirname(process.execPath), HOME: mk('home-'), SPILLPROOF_NO_TOOL_FALLBACK: '1', ...extra });
-const emailRepo = () => { const d = mk('mail-'); fs.writeFileSync(path.join(d, 'a.txt'), ['jane.doe', 'gmail.com'].join('@') + '\n'); return d; };
+// A finding the own checks make without gitleaks: a secret file name.
+const emailRepo = () => { const d = mk('mail-'); fs.writeFileSync(path.join(d, '.env'), 'x\n'); return d; };
 const spill = (args, env) => spawnSync(process.execPath, [path.join(ROOT, 'bin', 'spillproof.mjs'), ...args], { env, encoding: 'utf8' });
 
 test('a missing gitleaks alone is a tool fault that names the install fix: exit 2, no finding at file "-"', () => {
@@ -152,7 +153,7 @@ test('a missing gitleaks alone is a tool fault that names the install fix: exit 
 test('a missing gitleaks does not hide the findings already found: text mode prints them and the fault, exit 1', () => {
   const r = spill([emailRepo(), '--allow-no-wordlist'], noGl());
   assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /personal-email a\.txt:1/);
+  assert.match(r.stdout, /secret-file \.env:0/);
   assert.match(r.stderr, /tool fault: gitleaks is not installed/);
 });
 test('a missing gitleaks: --json carries the findings and a fault field, --report carries the fault too, exit 1', () => {
@@ -160,7 +161,7 @@ test('a missing gitleaks: --json carries the findings and a fault field, --repor
   assert.equal(j.status, 1, j.stdout + j.stderr);
   const o = JSON.parse(j.stdout);
   assert.equal(o.pass, false);
-  assert.ok(o.findings.some((f) => f.rule === 'personal-email'));
+  assert.ok(o.findings.some((f) => f.rule === 'secret-file'));
   assert.match(o.fault, /gitleaks is not installed/);
   assert.match(j.stderr, /tool fault:/);
   const rep = spill([emailRepo(), '--allow-no-wordlist', '--report'], noGl());
@@ -185,7 +186,7 @@ for (const [what, gl] of [['exits nonzero', () => fakeGl('exit 3')]]) {
 test('a failing gitleaks keeps the findings the other checks found: exit 1 with the fault on standard error', () => {
   const r = spill([emailRepo(), '--allow-no-wordlist'], noGl({ SPILLPROOF_GITLEAKS: fakeGl('exit 3') }));
   assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /personal-email a\.txt:1/);
+  assert.match(r.stdout, /secret-file \.env:0/);
   assert.match(r.stderr, /tool fault: gitleaks at .* failed to run/);
   assert.doesNotMatch(r.stderr, /gitleaks missing/);
 });
