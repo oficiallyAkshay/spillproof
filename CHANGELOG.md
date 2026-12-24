@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Normal public names pass the public rules: example and reserved names, well-known sites, documentation address ranges, public DNS servers, version numbers, the published test key and card, and sample ids. One short allow list in `rules/public.toml` holds them, with a test that a file full of them gives no find. The CI workflow runs the eight refusals (`refuses-old-history` to `refuses-missing-list`) as one step each, from `test/refuses.test.mjs`.
 - Spillproof is now a thin wrapper around gitleaks. The own scan of private addresses, Tailscale names, `.local` hosts, home paths, personal emails and key shapes is deleted: the public rules file does them, in the gate, the push, the screen, commit messages and tags. The reading step, the line and file waivers and the placeholder-user settings are gone (see `docs/comparison.md`).
 - `spillproof --setup --private-list-command CMD` installs pre-commit, commit-msg and pre-push hooks for every repository of the machine and keeps hooks that were there. Pre-commit reads the staged changes, commit-msg the message; both warn and let the commit through when the list cannot be read, and pre-push stays the strict one.
 - `spillproof --audit` and `--before-public` read a whole repository and its history with the private list from the command; `--ci --rules FILE` takes a repository's own public rules.
