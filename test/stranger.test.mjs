@@ -91,7 +91,7 @@ test('quick start: the packed package, a private list from the stranger\'s clone
   const bad = run(scan, S.repo);
   assert.equal(bad.status, 1, bad.stdout + bad.stderr);
   assert.deepEqual(bad.stdout.trim().split('\n').filter((l) => !l.startsWith('note: ')).map(mask), readmeResult(), 'the README shows this scan\'s output');
-  assert.deepEqual(asTree(bad.stdout.split('\n').filter((l) => /^[a-z-]+ \S+:\d+$/.test(l))), PLANTED);
+  assert.deepEqual(asTree(bad.stdout.split("\n").filter((l) => /^[a-z-]+ \S+:\d+(  .*)?$/.test(l)).map((l) => l.replace(/  .*$/, ""))), PLANTED);
   const badJson = JSON.parse(run(scan, S.repo, ['--json']).stdout);
   assert.equal(badJson.pass, false);
   const found = badJson.findings.map((f) => `${f.rule} ${f.file}:${f.line}`);
