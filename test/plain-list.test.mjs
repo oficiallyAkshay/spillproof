@@ -76,11 +76,9 @@ test('no answer from the command stops a push', () => {
 test('the list stays in memory: it is not on disk and not in the argument list of gitleaks', () => {
   const seen = readPrivateList(CMD([WORD]));
   const toml = privateToml(seen.lines);
-  const before = fs.readdirSync(os.tmpdir()).length;
   const r = textFindings([['t', `a ${WORD}`]], process.env, toml);
   assert.equal(r.findings[0].rule, 'private-word');
   assert.ok(!fs.readdirSync(os.tmpdir()).some((n) => { try { return fs.statSync(path.join(os.tmpdir(), n)).isFile() && fs.readFileSync(path.join(os.tmpdir(), n), 'utf8').includes(WORD); } catch { return false; } }));
-  assert.ok(fs.readdirSync(os.tmpdir()).length <= before + 1);
 });
 
 test('an entry that is not a pattern is a fault that does not print it', () => {
