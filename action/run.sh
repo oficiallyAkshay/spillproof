@@ -19,6 +19,19 @@ if ! command -v gitleaks >/dev/null 2>&1; then
   sudo install -m 0755 "$tmp/gitleaks" /usr/local/bin/gitleaks
 fi
 
+# The public event: the whole repository, files, history, pull request text, releases and tags, by the general rules. The
+# admin token (SPILLPROOF_ADMIN_TOKEN, if given) is read only by that command, for the one switch to private.
+if [ "$EVENT" = public ]; then
+  case "$REPOSITORY" in */*) ;; *) echo "spillproof: no repository name" >&2; exit 2 ;; esac
+  SPILLPROOF_PUBLIC_AT="${PUBLIC_AT:-}"; export SPILLPROOF_PUBLIC_AT
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    out="${RUNNER_TEMP:-/tmp}/spillproof-public.txt"
+    set +e; node "$ACTION_PATH/bin/spillproof.mjs" --on-public "$REPOSITORY" > "$out"; code=$?; set -e
+    cat "$out"; cat "$out" >> "$GITHUB_STEP_SUMMARY"
+    exit "$code"
+  fi
+  exec node "$ACTION_PATH/bin/spillproof.mjs" --on-public "$REPOSITORY"
+fi
 # The commits must be here: deepen a shallow checkout only as far as needed.
 fetch() { git fetch -q --no-tags --no-recurse-submodules "$@" 2>/dev/null || true; }
 if [ -z "$BASE" ] && [ "$EVENT" = push ] && [ -n "${DEFAULT_BRANCH:-}" ]; then
