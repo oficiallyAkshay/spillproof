@@ -21,8 +21,8 @@ node bin/spillproof.mjs --install-hook [repo]
 node bin/spillproof.mjs --setup [--private-list-command CMD] [--private-source SPEC]...
 node bin/spillproof.mjs --pre-commit [repo]      (the pre-commit hook: the staged changes)
 node bin/spillproof.mjs --commit-msg FILE        (the commit-msg hook: the message)
-node bin/spillproof.mjs --audit [path]           (a whole repository and its history, at any time)
-node bin/spillproof.mjs --before-public [path]   (the same audit; stops without a private list: run it before a repository goes public)
+node bin/spillproof.mjs --audit [path|owner/name|url] [--json] [--resume]   (a whole repository, at any time)
+node bin/spillproof.mjs --before-public [path|owner/name|url]               (the same audit; stops without a private list: run it before a repository goes public)
 node bin/spillproof.mjs --ci [--rules FILE] [repo]   (public rules only; a repository may give its own rules file)
 node bin/spillproof.mjs --selfcheck
 npm test
@@ -126,7 +126,10 @@ node <checks>/scripts/app-public/check.mjs gets-in
 
 1. **Before each commit and each push.** `spillproof --setup --private-list-command '<command>'` installs the pre-commit, commit-msg and pre-push hooks for every repository of this machine (git's global `core.hooksPath`), keeps a hook that was there (it runs after ours), and saves the command in this machine's settings file, mode 600. Pre-commit reads the staged changes and commit-msg the message, with gitleaks, the public rules and the private list read from the command at that moment (held in memory, never on disk): under 1 second in the middle of 10 commits. When the list cannot be read in time they warn and let the commit through, because pre-push still stops it. In a repository named in `privateRepoNames` pre-commit looks for keys only. Pre-push is the one that must pass: it reads every commit the push adds, so a commit made without the hook is still caught.
 2. **In CI**, with `spillproof --ci`: the default public rules ([rules/public.toml](../rules/public.toml)), or `--rules <file>` for a rules file of the repository's own (a gitleaks rules file; start it with `[extend]` and `path` to extend the default). Never a private list.
-3. **An audit** of a whole repository and its history at any time: `spillproof --audit <path>`.
+3. **An audit** of a whole repository at any time: `spillproof --audit <folder | owner/name | GitHub address>`. It reads every file, every commit of every branch, tag and pull request head (messages and identities), and for a GitHub repository also the text of issues and pull requests (closed ones too) with their comments, review comments, reviews and commit comments, releases with their text and files (a zip or tar archive is opened; another packed file is named as not read), and the hidden data of the images the text shows. It uses the default rules and the private list when one is set. It changes nothing in the repository and prints no found text. It reaches GitHub only through your own `gh` (and `curl` for an image the text links); it does not read discussions or the wiki, and says so in a note.
+   - **Output:** one line, `CLEAN` or `FAIL (<n> finds)`, then a table of rule, where and how many (tab separated); `--json` gives the same as `{ pass, finds, findings: [{ rule, where, count }], unreadable: [{ part, why }], notes, parts }`.
+   - **Exit code:** 0 clean, 1 finds, 2 a part could not be read, or a usage fault. A part that cannot be read (a failed GitHub call, a clone, a release file, an image, an archive, the private list, gitleaks) is named on a line `not read<TAB><part><TAB><why>` and fails the audit; it never counts as clean.
+   - **Progress and going on:** each part prints a progress line on standard error. A part that was read is saved (rule, place and count only, mode 600, in the findings folder); `--resume` goes on from those parts after a stop.
 4. **Before a repository goes public**: `spillproof --before-public <path>` is the same audit and stops when no private list command is set. GitHub has no hook for the visibility switch, so the owner or the factory runs this command first.
 
 The private list is read through one small source interface (`PRIVATE_SOURCES` in `src/privaterules.mjs`); the command source is the one built so far.

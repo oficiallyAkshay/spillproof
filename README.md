@@ -47,7 +47,7 @@ FAIL (6 findings)
 
 ## Hooks, CI and audits
 
-`spillproof --setup --private-list-command '<a command that prints your private list, one word or pattern on each line>'` installs pre-commit, commit-msg and pre-push hooks for every repository of the machine and keeps hooks that were there. `spillproof --audit .` reads a whole repository and its history at any time, and `spillproof --before-public .` is the same audit that stops when no private list is set. `spillproof --ci` checks a pull request with the public rules only ([guide](docs/guide.md), [reference](docs/reference.md)).
+`spillproof --setup --private-list-command '<a command that prints your private list, one word or pattern on each line>'` installs pre-commit, commit-msg and pre-push hooks for every repository of the machine and keeps hooks that were there. `spillproof --audit <folder | owner/name>` reads a whole repository at any time (files, all history and, on GitHub, issue and pull request text, releases and images), and `spillproof --before-public .` is the same audit that stops when no private list is set. `spillproof --ci` checks a pull request with the public rules only ([guide](docs/guide.md), [reference](docs/reference.md)).
 
 ## Fit
 
