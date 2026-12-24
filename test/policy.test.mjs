@@ -94,18 +94,18 @@ test('ordinary-word filter: system dictionary or built-in list; short all-letter
   if (fs.existsSync('/usr/share/dict/words')) assert.equal(loadCommon().source, 'system');
 });
 
-// The README policy section names every path allowance and hostname ignore in policy.json, and nothing else.
+// The reference's policy section (docs/reference.md) names every path allowance and hostname ignore in policy.json, and nothing else.
 const readmeBullet = (key) => {
-  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const readme = fs.readFileSync(path.join(ROOT, 'docs', 'reference.md'), 'utf8');
   const section = readme.split('\n## Policy (policy.json)\n')[1].split('\n## ')[0];
   const line = section.split('\n').find((l) => l.startsWith(`- \`${key}\`:`));
-  assert.ok(line, `README policy section has a ${key} bullet`);
+  assert.ok(line, `reference policy section has a ${key} bullet`);
   return line;
 };
 const codeSpans = (line) => line.split(':').slice(1).join(':').match(/`[^`]+`/g).map((s) => s.slice(1, -1));
 
 for (const [key, field] of [['pathAllow', 'glob'], ['hostnameIgnore', 'name']]) {
-  test(`README ${key} bullet lists exactly the entries in policy.json`, () => {
+  test(`reference ${key} bullet lists exactly the entries in policy.json`, () => {
     assert.deepEqual([...new Set(codeSpans(readmeBullet(key)))].sort(), policyJson[key].map((e) => e[field]).sort());
   });
 }

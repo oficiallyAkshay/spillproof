@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>spillproof: scanners look for keys, your leak is usually a name</title>
+<meta name="description" content="Stops a push that would make your private names, paths or keys public. It knows the names of your private work, checks every push for them and never prints the word it found.">
+<link rel="icon" type="image/png" sizes="32x32" href="mark-32.png">
+<link rel="apple-touch-icon" href="mark-180.png">
+<style>
+:root{--paper:#fff;--ink:#0b0b0c;--soft:#55575c;--rule:#d9dadd;--blue:#1448c7;--bar:#0b0b0c;--wash:#f5f6f8;--ghost:#c9cbd1}
+@media (prefers-color-scheme:dark){:root{--paper:#0c0d0f;--ink:#f1f2f4;--soft:#a0a3aa;--rule:#2b2d33;--blue:#7ea4ff;--bar:#f1f2f4;--wash:#15171a;--ghost:#3a3d45}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--blue);text-underline-offset:.18em}
+a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.wrap{max-width:68rem;margin:0 auto;padding:0 1.25rem}
+header{padding:1.5rem 0 0}
+.logo img{display:block;height:2.6rem;width:auto}
+.family{margin:.9rem 0 0;color:var(--soft);font-size:.9rem}
+h1{font-size:clamp(2rem,6.2vw,3.6rem);line-height:1.05;letter-spacing:-.02em;margin:3rem 0 1rem;font-weight:760;max-width:44rem}
+h2{font-size:1.5rem;line-height:1.2;margin:0 0 .75rem;letter-spacing:-.01em}
+.lede{font-size:1.2rem;margin:0 0 2.5rem;max-width:36rem}
+p{margin:0 0 1rem;max-width:36rem}
+code{font:600 .88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{margin:0 0 1rem;background:var(--wash);border:1px solid var(--rule);border-radius:6px;padding:1rem 1.1rem;font:400 .92rem/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;max-width:100%}
+.story{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:3rem;border-top:1px solid var(--rule)}
+.steps{padding-bottom:6vh}
+.step{min-height:78vh;padding:3rem 0 1rem;display:flex;flex-direction:column;justify-content:center;opacity:.38;transition:opacity .4s}
+.step.on{opacity:1}
+.no-js .step{opacity:1;min-height:0}
+.n{font:700 .8rem/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--soft);margin:0 0 .8rem;text-transform:uppercase}
+.stagecol{position:relative}
+.stage{position:sticky;top:1.25rem;margin-top:3rem;background:var(--wash);border:1px solid var(--rule);border-radius:8px;padding:1.25rem;overflow:hidden}
+.stage .fn{display:block;color:var(--soft);font:400 .8rem/1.4 ui-monospace,Menlo,monospace;margin-bottom:.6rem}
+.doc{font:400 1rem/2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;position:relative}
+.doc b{font-weight:700}
+.w{display:inline-block;height:1.05em;vertical-align:-.17em;border-radius:2px;margin:0 .1em;background:var(--ghost);transition:background .5s,outline-color .3s;outline:2px solid transparent;outline-offset:1px}
+.state-2 .w{outline:2px dashed var(--blue)}
+.state-3 .w{background:var(--bar);outline-color:transparent}
+.state-3 .w:nth-of-type(2){transition-delay:.25s}
+.state-3 .w:nth-of-type(3){transition-delay:.5s}
+.scan{position:absolute;left:-1rem;right:-1rem;top:0;height:2px;background:var(--blue);opacity:0;box-shadow:0 0 0 1px var(--blue)}
+.state-1 .scan{animation:sweep 2.2s ease-in-out both}
+.state-3 .scan{animation:sweep 1.4s ease-in-out both}
+@keyframes sweep{0%{top:0;opacity:1}95%{opacity:1}100%{top:100%;opacity:0}}
+.status{margin:1rem 0 0;padding-top:.8rem;border-top:1px solid var(--rule);font:600 .85rem/1.5 ui-monospace,Menlo,monospace;min-height:1.5em}
+.status span{display:none}
+.state-0 .s0,.state-1 .s1,.state-2 .s2,.state-3 .s3{display:block}
+.chips{display:none;margin:.6rem 0 0;padding:0;list-style:none;font:400 .8rem/1.6 ui-monospace,Menlo,monospace;color:var(--soft)}
+.state-3 .chips{display:block}
+.chips li{opacity:0;transform:translateY(4px);transition:opacity .4s,transform .4s}
+.state-3 .chips li{opacity:1;transform:none}
+.state-3 .chips li:nth-child(2){transition-delay:.3s}
+.state-3 .chips li:nth-child(3){transition-delay:.6s}
+.refused{display:none;margin-top:.8rem;border:2px solid var(--ink);border-radius:4px;padding:.4rem .7rem;font:700 .9rem/1.4 ui-monospace,Menlo,monospace;transform:rotate(-1.2deg);width:max-content;max-width:100%}
+.state-3 .refused{display:block;animation:stamp .5s .9s both cubic-bezier(.2,.9,.3,1.4)}
+@keyframes stamp{from{opacity:0;transform:rotate(-1.2deg) scale(1.5)}to{opacity:1;transform:rotate(-1.2deg)}}
+.result .v{color:var(--blue);font-weight:700}
+.src{font-size:.88rem;color:var(--soft);margin:.6rem 0 0}
+.cant,.install{padding:3rem 0;border-top:1px solid var(--rule)}
+.limits{margin:0 0 1rem;padding:0;list-style:none}
+.limits li{margin:0 0 .9rem;padding-left:1.6rem;position:relative;max-width:38rem}
+.limits li::before{content:"";position:absolute;left:0;top:.62em;width:.9rem;height:.35rem;background:var(--bar);border-radius:1px}
+.install pre{font-size:1.05rem;max-width:36rem}
+footer{border-top:1px solid var(--rule);padding:2rem 0 3rem;color:var(--soft);font-size:.9rem}
+footer .row{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center}
+#footfall{margin:0}
+@media (max-width:52rem){
+  .story{display:flex;flex-direction:column;gap:0}
+  .stagecol{order:-1;position:sticky;top:0;z-index:3;margin:0 -1.25rem;padding:.6rem 1.25rem;background:var(--paper)}
+  .stage{margin-top:0;top:0;padding:.8rem;position:static}
+  .doc{font-size:.78rem;line-height:1.75}
+  .chips{display:none!important}
+  .status{margin-top:.5rem;padding-top:.5rem;font-size:.75rem}
+  .refused{font-size:.75rem;margin-top:.5rem}
+  .step{min-height:60vh;padding:2rem 0 1rem}
+  body{font-size:17px}
+}
+@media (prefers-reduced-motion:reduce){.w,.step,.chips li{transition:none}.scan{display:none}.state-3 .refused{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <a class="logo" href="./" aria-label="spillproof"><picture><source media="(prefers-color-scheme: dark)" srcset="logo-dark.svg"><img src="logo.svg" alt="spillproof" width="408" height="65"></picture></a>
+  <p class="family">From the open-source tools family, with ossemble and osstrich.</p>
+</header>
+<main>
+<h1>Scanners look for keys. Your leak is usually a name.</h1>
+<p class="lede">spillproof knows the names of your private work, checks every push for them, and never prints the word it found. Scroll to watch one push.</p>
+
+<div class="story">
+<div class="steps">
+  <article class="step on" data-state="0">
+    <p class="n">1 &middot; You are about to push</p>
+    <h2>The README reads fine.</h2>
+    <p>Three words in it belong to your private work: a client's folder, a build box, your home path. You wrote them without a thought. Nothing about them looks like a secret.</p>
+    <p>They are the grey blocks on the right. This page holds none of those words.</p>
+  </article>
+  <article class="step" data-state="1">
+    <p class="n">2 &middot; A key scanner reads it</p>
+    <h2>It finds nothing.</h2>
+    <p>A key scanner looks for strings that are shaped like keys. A folder name has no such shape. The check passes and the push goes through. The leak is public.</p>
+  </article>
+  <article class="step" data-state="2">
+    <p class="n">3 &middot; Two commands teach it your names</p>
+    <h2>Give it your private folders.</h2>
+    <p>Install once. Then build your word list from your own private work. The list holds salted hashes, and the command prints only a count.</p>
+    <pre><code>npm install --global spillproof</code></pre>
+    <pre><code>spillproof-wordlist ~/code/private-app ~/code/client-site</code></pre>
+  </article>
+  <article class="step result" data-state="3">
+    <p class="n">4 &middot; One command, and the push stops</p>
+    <h2>Scan before you push.</h2>
+    <pre><code>spillproof .</code></pre>
+    <p>A made-up repository with three planted leaks. Each line is a rule, a file and a line. It never prints the word.</p>
+    <pre aria-label="Scan result">{{RESULT}}</pre>
+    <p class="src">Recorded by <a href="https://github.com/oficiallyAkshay/spillproof/blob/main/test/stranger.test.mjs">test/stranger.test.mjs</a>, which fails if this output changes. The commit hashes are masked.</p>
+  </article>
+</div>
+<div class="stagecol">
+  <div class="stage state-3" id="stage" role="img" aria-label="A README about to go public. Three private words are shown as blocks. They turn black when spillproof finds them.">
+    <span class="fn">README.md, about to go public</span>
+    <div class="doc">
+      <span class="scan"></span>
+      <b># tidepool</b><br>
+      Syncs our notes between <span class="w" style="width:6.5ch"></span><br>
+      and the build box at <span class="w" style="width:9ch"></span>.<br>
+      Config is read from <span class="w" style="width:19ch"></span>.
+    </div>
+    <p class="status"><span class="s0">Three names only you know.</span><span class="s1">Key scan: 0 findings. Pushed.</span><span class="s2">Word list: your private names, as salted hashes.</span><span class="s3">spillproof: 3 names found, 6 findings across files and history.</span></p>
+    <ul class="chips"><li>private-word README.md:5</li><li>private-ip src/mirrors.js:3</li><li>private-path src/index.js:4</li></ul>
+    <div class="refused">PUSH REFUSED</div>
+  </div>
+</div>
+</div>
+
+<section class="cant">
+<h2>What it cannot know</h2>
+<ul class="limits">
+  <li>A private name in none of the folders you named. It only knows the words you give it.</li>
+  <li>Encoded text: base64, reversed or escaped words are not caught by default.</li>
+  <li>A leak that is already public. It reports a leak in an older commit and never rewrites history.</li>
+  <li>Repositories on a machine without <code>Node 20</code> and <code>gitleaks</code>. Without gitleaks the scan fails.</li>
+</ul>
+<p>It sends nothing anywhere: no network, no telemetry, no install script. <a href="https://github.com/oficiallyAkshay/spillproof/blob/main/test/no-network.test.mjs">The test</a> checks it.</p>
+</section>
+
+<section class="install">
+<h2>Install</h2>
+<pre><code>npm install --global spillproof</code></pre>
+<p class="src">MIT licence. Needs Node 20 or newer. <a href="https://github.com/oficiallyAkshay/spillproof#readme">README and guide</a>.</p>
+</section>
+</main>
+<footer>
+  <div class="row">
+    <p id="footfall" data-store-branch="footfall">Footfall: first count after the repository is public.</p>
+    <a href="https://github.com/oficiallyAkshay/clonometer"><img alt="clones of this repository, last seven days and all time" src="https://img.shields.io/badge/dynamic/json?url=https://raw.githubusercontent.com/oficiallyAkshay/spillproof/badges/clones.json&amp;query=$.badge&amp;label=clones&amp;logo=github&amp;logoColor=white"></a>
+  </div>
+</footer>
+</div>
+<script>
+(function(){
+  var d=document.documentElement,stage=document.getElementById('stage');
+  var steps=[].slice.call(document.querySelectorAll('.step'));
+  if(!('IntersectionObserver' in window)){d.classList.add('no-js');return}
+  function set(n){stage.className='stage state-'+n}
+  set(0);
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){
+    if(e.isIntersecting){steps.forEach(function(s){s.classList.remove('on')});e.target.classList.add('on');set(e.target.dataset.state)}
+  })},{rootMargin:'-45% 0px -45% 0px'});
+  steps.forEach(function(s){io.observe(s)});
+})();
+</script>
+</body>
+</html>

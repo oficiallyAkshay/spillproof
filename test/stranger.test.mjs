@@ -29,12 +29,23 @@ const npm = (cwd, args, scratch) => spawnSync('npm', args, { cwd, encoding: 'utf
   npm_config_cache: path.join(scratch, 'cache'), npm_config_update_notifier: 'false', npm_config_audit: 'false', npm_config_fund: 'false',
   npm_config_userconfig: path.join(scratch, 'npmrc'), npm_config_globalconfig: path.join(scratch, 'npmrc-global') } });
 
-// The three commands of the README's quick start, in order.
+// The three steps of the README's "In action" section, in order, as commands. Step 1 says the install in words
+// (readmerlin keeps install commands out of a README); steps 2 and 3 end with the command itself.
 export function quickStart() {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  const m = /^## Quick start\n[^]*?```(?:sh)?\n([^]*?)```/m.exec(readme);
-  assert.ok(m, 'the README has a Quick start section with a code block');
-  return m[1].split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
+  const m = /^## In action\n\n[^\n]*\n\n1\. ([^\n]*)\n2\. ([^\n]*)\n3\. ([^\n]*)\n/m.exec(readme);
+  assert.ok(m, 'the README has an In action section with three numbered steps');
+  assert.equal(m[1], 'Install the spillproof package from npm, globally.');
+  const command = (step) => { const c = /`([^`]+)`$/.exec(step); assert.ok(c, `step ends with its command: ${step}`); return c[1]; };
+  return ['npm install --global spillproof', command(m[2]), command(m[3])];
+}
+// The result block of the README's "In action" section: the finding lines and the verdict, with each commit's short sha masked.
+const mask = (l) => l.replace(/history:[0-9a-f]{8}:/, 'history:<sha>:');
+function readmeResult() {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const m = /^## In action\n[^]*?```text\n([^]*?)```/m.exec(readme);
+  assert.ok(m, 'the In action section has a result block');
+  return m[1].trim().split('\n').map(mask);
 }
 
 let S; // the stranger's machine: { home, prefix, bin, clones, repo, env }
@@ -80,6 +91,7 @@ test('quick start: the packed package, a list from the stranger\'s clones and a 
   assert.match(built.stdout.trim(), /^wordlist written: count=\d+ files=\d+$/);
   const bad = run(scan, S.repo);
   assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+  assert.deepEqual(bad.stdout.trim().split('\n').filter((l) => !l.startsWith('note: ')).map(mask), readmeResult(), 'the README shows this scan\'s output');
   assert.deepEqual(asTree(bad.stdout.split('\n').filter((l) => /^[a-z-]+ \S+:\d+$/.test(l))), PLANTED);
   const badJson = JSON.parse(run(scan, S.repo, ['--json']).stdout);
   assert.equal(badJson.pass, false);
