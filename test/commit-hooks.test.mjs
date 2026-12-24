@@ -75,8 +75,18 @@ test('one setup command installs three hooks, saves the command on this machine 
 
 test('setup refuses to overwrite a hook that is not spillproof\'s in its own folder', () => {
   const home = mk('setup-keep-'); fs.mkdirSync(path.join(home, 'hooks')); fs.writeFileSync(path.join(home, 'hooks', 'pre-push'), '#!/bin/sh\nexit 0\n');
-  const r = setup({ home, node: process.execPath, cli: CLI });
+  const r = setup({ home, node: process.execPath, cli: CLI, env: { ...GIT_ENV, GIT_CONFIG_GLOBAL: path.join(home, 'gitconfig') } });
   assert.equal(r.ok, false); assert.match(r.message, /already/);
+});
+
+test('setup puts the hooks path back when it names a folder that is gone, and chains nothing to it', () => {
+  const home = mk('setup-gone-'); const gcfg = path.join(home, 'gitconfig'); const gone = path.join(home, 'removed', 'hooks');
+  const genv = { ...GIT_ENV, GIT_CONFIG_GLOBAL: gcfg };
+  spawnSync('git', ['config', '--global', 'core.hooksPath', gone], { env: genv });
+  const r = setup({ home, node: process.execPath, cli: CLI, env: genv });
+  assert.equal(r.ok, true); assert.ok(!r.message.includes('named before'));
+  assert.equal(spawnSync('git', ['config', '--global', '--get', 'core.hooksPath'], { encoding: 'utf8', env: genv }).stdout.trim(), path.join(home, 'hooks'));
+  assert.ok(!fs.readFileSync(path.join(home, 'hooks', 'pre-commit'), 'utf8').includes(gone));
 });
 
 test('the audit reads a whole repository and its history; before-public refuses to run without a private list', () => {

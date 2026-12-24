@@ -115,7 +115,7 @@ test('setup saves the sources in the settings file of this machine, and the sett
   const home = mk('home-');
   const parsed = ['file:/x/list.txt', 'env:/x/.env#PRIV', 'repo:demo-owner/demo-lists:words.txt', 'op:op://v/i/f'].map((t) => parseSourceSpec(t).source);
   assert.deepEqual(parsed.map((s) => s.type), ['file', 'envfile', 'repo', '1password']);
-  const r = setup({ home, privateSources: parsed, cli: '/x/cli.mjs', node: '/x/node' });
+  const r = setup({ home, privateSources: parsed, cli: '/x/cli.mjs', node: '/x/node', env: { ...GIT_ENV, GIT_CONFIG_GLOBAL: path.join(home, 'gitconfig') } });
   const cfg = JSON.parse(fs.readFileSync(path.join(home, 'config.json'), 'utf8'));
   assert.deepEqual(cfg.privateSources, parsed);
   assert.equal(settingsFault(cfg, 'settings'), null);
