@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spillproof Mac app: design</title>
+<style>
+:root{--g:#123c35;--g2:#1d5a4f;--c:#f4ecdc;--c2:#fbf7ee;--ink:#1c2523;--mut:#6b756f;--line:#e3dbc8;--amber:#c97a12;--red:#b3402f;--ok:#2f7a55}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:#d9d4c7;background-image:radial-gradient(#c7c1b2 1px,transparent 1px);background-size:20px 20px}
+.top{max-width:1100px;margin:0 auto;padding:20px 24px 0}
+.top h1{margin:0 0 4px;font-size:20px;color:var(--g)}
+.top p{margin:0 0 12px;color:#444}
+.states{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 18px}
+.states button{border:1px solid var(--g);background:#fff;color:var(--g);border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}
+.states button[aria-pressed=true]{background:var(--g);color:var(--c)}
+.stage{max-width:1100px;margin:0 auto;padding:0 24px 40px;display:grid;grid-template-columns:minmax(0,760px) 300px;gap:28px;align-items:start}
+@media(max-width:1000px){.stage{grid-template-columns:1fr}}
+.cap{font-size:12px;color:#555;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em}
+.win{background:var(--c2);border-radius:12px;box-shadow:0 18px 40px rgba(18,60,53,.25),0 0 0 1px rgba(0,0,0,.12);overflow:hidden}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#e9e2d0;border-bottom:1px solid var(--line)}
+.dot{width:12px;height:12px;border-radius:50%;background:#cfc7b3}
+.bar b{margin-left:10px;color:var(--g)}
+.body{padding:18px 22px 8px}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.head svg{width:34px;height:34px}
+.head h2{margin:0;font-size:18px;color:var(--g)}
+.pill{margin-left:auto;padding:4px 12px;border-radius:999px;font-weight:600;font-size:13px}
+.pill.bad{background:#f6dcd3;color:var(--red)}.pill.good{background:#d6ebdf;color:var(--ok)}.pill.mute{background:#ebe6d8;color:var(--mut)}
+h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:18px 0 8px;display:flex;align-items:center;gap:10px}
+.seg{margin-left:auto;display:flex;border:1px solid var(--g);border-radius:8px;overflow:hidden;text-transform:none;letter-spacing:0}
+.seg button{border:0;background:#fff;color:var(--g);padding:4px 12px;font:inherit;font-size:12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--g);color:var(--c)}
+.leak{display:grid;grid-template-columns:8px 1fr auto;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:8px}
+.leak i{width:8px;height:8px;border-radius:50%;background:var(--red)}
+.leak .r{font-weight:600}.leak .k{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#f1ebdb;border-radius:4px;padding:1px 6px;margin-left:6px}
+.leak .n{color:#444;font-size:13px}
+.leak button,.btn{border:1px solid var(--g);background:#fff;color:var(--g);border-radius:8px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer}
+.btn.pri{background:var(--g);color:var(--c)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+.tile small{color:var(--mut);display:block}
+.tile b{font-size:28px;color:var(--g);line-height:1.1}
+.tile.agent{border-color:var(--amber)}.tile.agent b{color:var(--amber)}
+.tile em{font-style:normal;font-size:12px;color:var(--mut)}
+.act{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--line);border-radius:10px}
+.act li{display:grid;grid-template-columns:62px 1fr auto;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.act li:last-child{border:0}
+.act time{color:var(--mut)}
+.tag{font-size:11px;padding:1px 8px;border-radius:999px;background:#ebe6d8;color:#444;align-self:center}
+.tag.fix{background:#d6ebdf;color:var(--ok)}.tag.ag{background:#f8e5c6;color:#8a520a}.tag.stop{background:#f6dcd3;color:var(--red)}
+.foot{display:flex;gap:16px;padding:10px 22px;border-top:1px solid var(--line);font-size:12px;color:var(--mut);background:#f1ebdb}
+.empty{text-align:center;padding:34px 20px;background:#fff;border:1px dashed #c9c0a8;border-radius:10px}
+.empty svg{width:56px;height:56px}.empty h4{margin:8px 0 4px;font-size:16px;color:var(--g)}.empty p{margin:0 auto 12px;max-width:430px;color:#444}
+.warn{background:#fff3df;border:1px solid var(--amber);border-radius:10px;padding:14px}
+.warn b{color:#8a520a}
+.hide{display:none}
+.mb{background:#e9e2d0;border-radius:8px 8px 0 0;height:26px;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 12px;font-size:12px;color:#333}
+.mbi{display:flex;align-items:center;gap:5px;background:var(--g);color:var(--c);border-radius:5px;padding:1px 7px;font-weight:600}
+.mbi svg{width:14px;height:14px}
+.mbi.good{background:transparent;color:var(--g)}
+.pop{background:var(--c2);border-radius:0 0 12px 12px;box-shadow:0 14px 30px rgba(18,60,53,.25),0 0 0 1px rgba(0,0,0,.12);padding:14px}
+.pop .t{font-weight:700;color:var(--g);margin-bottom:6px}
+.pop .row{padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.pop .row span{color:var(--mut);display:block;font-size:12px}
+.pop .st{display:flex;gap:10px;font-size:12px;margin:8px 0}
+.pop .st b{font-size:16px;color:var(--g);display:block}
+.pop .go{display:block;width:100%;margin-top:8px}
+.notes{max-width:1100px;margin:0 auto;padding:0 24px 40px;columns:2 320px;font-size:13px;color:#333}
+.notes h3{color:var(--g)}
+</style></head><body>
+<div class="top">
+<h1>Spillproof for the Mac: one window and a menu bar item</h1>
+<p>Every name, number and path below is made up. The rows use the real format of a result: a repository, a rule id, a file and a line. No row ever shows the text that matched. Pick a state, and pick a time range in the window.</p>
+<div class="states" id="states" role="group" aria-label="State">
+<button data-s="normal" aria-pressed="true">Normal</button>
+<button data-s="clear" aria-pressed="false">All clear</button>
+<button data-s="empty" aria-pressed="false">Empty (first run)</button>
+<button data-s="missing" aria-pressed="false">Record missing</button>
+<button data-s="many" aria-pressed="false">Many finds</button>
+</div></div>
+
+<div class="stage">
+<div>
+<p class="cap">The window</p>
+<div class="win">
+<div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><b>Spillproof</b></div>
+<div class="body">
+<div class="head">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#123c35"/><g transform="translate(12.2 13) rotate(-48)" stroke="#f4ecdc" stroke-linejoin="round" fill="none" stroke-width="1.5"><path d="M-4.2 -5.3H4.2L3.3 5.8Q3.2 6.9 2.1 6.9H-2.1Q-3.2 6.9 -3.3 5.8Z"/><path d="M-5 -5.7Q-5 -8.5 0 -8.5Q5 -8.5 5 -5.7Z" fill="#f4ecdc"/></g></svg>
+<h2>Spillproof</h2><span class="pill" id="pill"></span></div>
+
+<div id="leaks"></div>
+
+<div id="statsBlock">
+<h3>What it did <span class="seg" id="range"><button data-r="d" aria-pressed="false">Today</button><button data-r="w" aria-pressed="true">7 days</button><button data-r="m" aria-pressed="false">30 days</button></span></h3>
+<div class="tiles" id="tiles"></div>
+</div>
+
+<h3>Recent activity</h3>
+<div id="activity"></div>
+<div style="height:12px"></div>
+</div>
+<div class="foot" id="foot"></div>
+</div>
+</div>
+
+<div>
+<p class="cap">The menu bar item</p>
+<div class="mb"><span>Wi-Fi</span><span class="mbi" id="mbi"></span><span>Thu 9:41</span></div>
+<div class="pop" id="pop"></div>
+</div>
+</div>
+
+<div class="notes">
+<h3>How it reads</h3>
+<p><b>Top to bottom, in the order you asked.</b> Open leaks come first, because they are the only thing you must act on. Then four counts for a time you choose: checks, finds, fixed, and fixed by an agent (amber, the one accent). Then recent activity.</p>
+<p><b>A leak row</b> holds the repository, the kind (a rule id) and the next step in plain words. It never holds the found text. The button opens the file at that line in your editor.</p>
+<p><b>The menu bar item</b> shows a cup and the number of open leaks. At zero it is a plain cup with no number. Its panel repeats the top leaks and the counts, and has one button to open the window.</p>
+<p><b>Lightweight.</b> It only reads Spillproof's own record on this Mac. It scans nothing, sends nothing and writes nothing. Close the window and only the menu bar item stays.</p>
+</div>
+
+<script>
+const LEAKS=[
+{r:"orchard-notes",k:"private-path",n:"Remove the home path on line 4 of src/index.js, then push again.",f:"src/index.js:4"},
+{r:"orchard-notes",k:"private-word",n:"Replace the private word in README.md line 5 with a made-up name.",f:"README.md:5"},
+{r:"tidepool-cli",k:"identity",n:"Set a no-reply email for the author of commit 3be1c9a0, then rewrite it yourself: Spillproof never rewrites history.",f:"commit:3be1c9a0"}];
+const MANY=[
+["orchard-notes","private-path","Remove the home path on line 4 of src/index.js."],
+["orchard-notes","private-word","Replace the private word in README.md line 5."],
+["tidepool-cli","identity","Set a no-reply email for the author of commit 3be1c9a0."],
+["tidepool-cli","private-ip","Replace the address on line 12 of docs/setup.md."],
+["tidepool-cli","private-ip","Replace the address on line 31 of docs/setup.md."],
+["lantern-site","gitleaks","Revoke the key, then remove it from site/config.js line 9."],
+["lantern-site","private-word","Replace the private word in site/about.html line 22."],
+["lantern-site","private-word","Replace the private word in site/about.html line 40."]];
+const NUM={d:{c:6,f:2,x:1,a:1},w:{c:41,f:9,x:6,a:4},m:{c:168,f:37,x:29,a:21}};
+const ACT=[["9:12","orchard-notes","Push stopped: 2 finds","stop"],["8:47","tidepool-cli","Fixed: personal-email in docs/setup.md","fix"],["8:47","tidepool-cli","Fixed by an agent: tailscale in docs/setup.md","ag"],["Yesterday","lantern-site","Check passed: 0 finds",""],["Yesterday","lantern-site","Fixed by an agent: private-word x2","ag"],["Mon","orchard-notes","Word list rebuilt",""]];
+const MARK='<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="translate(12 13) rotate(-48)" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round"><path d="M-4.2 -5.3H4.2L3.3 5.8Q3.2 6.9 2.1 6.9H-2.1Q-3.2 6.9 -3.3 5.8Z"/><path d="M-5 -5.7Q-5 -8.5 0 -8.5Q5 -8.5 5 -5.7Z" fill="currentColor"/></g></svg>';
+let S=location.hash.slice(1)||"normal",R="w";
+const $=i=>document.getElementById(i);
+function leakRow(l){return `<div class="leak"><i></i><div><span class="r">${l.r}</span><span class="k">${l.k}</span><div class="n">${l.n}</div></div><button>Open file</button></div>`}
+function render(){
+const hasData=S!=="empty"&&S!=="missing";
+let pill,leaks="",mbi,pop,foot;
+if(S==="normal"){pill=['bad','3 open leaks'];leaks=`<h3>Leaks to act on</h3>`+LEAKS.map(leakRow).join('');mbi=MARK+'3'}
+else if(S==="many"){pill=['bad','47 open leaks'];
+ leaks=`<h3>Leaks to act on <span style="margin-left:auto;text-transform:none;letter-spacing:0">3 repositories</span></h3>`+MANY.slice(0,5).map(m=>leakRow({r:m[0],k:m[1],n:m[2]})).join('')+`<div class="leak" style="grid-template-columns:1fr auto"><div><b>42 more</b><div class="n">orchard-notes 9 · tidepool-cli 14 · lantern-site 19. Worst first.</div></div><button>Show all</button></div>`;mbi=MARK+'47'}
+else if(S==="clear"){pill=['good','All clear'];leaks=`<div class="empty"><svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#123c35"/><g transform="translate(12.2 13) rotate(-48)" stroke="#f4ecdc" fill="none" stroke-width="1.5" stroke-linejoin="round"><path d="M-4.2 -5.3H4.2L3.3 5.8Q3.2 6.9 2.1 6.9H-2.1Q-3.2 6.9 -3.3 5.8Z"/><path d="M-5 -5.7Q-5 -8.5 0 -8.5Q5 -8.5 5 -5.7Z" fill="#f4ecdc"/></g></svg><h4>No open leaks</h4><p>All 3 repositories passed their last check, 9:12 today. Nothing needs you.</p></div>`;mbi=MARK}
+else if(S==="empty"){pill=['mute','Nothing checked yet'];leaks=`<div class="empty"><svg viewBox="0 0 24 24" style="opacity:.35"><rect width="24" height="24" rx="5.5" fill="#123c35"/></svg><h4>Spillproof has not checked anything on this Mac</h4><p>It watches the checks the command line runs. Install the pre-push hook in a repository and push once. The first check shows up here.</p><button class="btn pri">Show the setup steps</button></div>`;mbi=MARK}
+else {pill=['mute','Record not found'];leaks=`<div class="warn"><b>Spillproof cannot read its record.</b><div style="margin:4px 0 10px">The file that holds the checks is missing or unreadable, so this window cannot say whether anything is open. This is not an all clear. Run a check from the command line to write it again.</div><button class="btn pri">Copy the check command</button> <button class="btn">Choose the record file</button></div>`;mbi=MARK+'?'}
+$('pill').className='pill '+pill[0];$('pill').textContent=pill[1];
+$('leaks').innerHTML=leaks;
+const n=NUM[R]; let N=n; if(S==="many"){N={d:{c:21,f:3,x:2,a:1},w:{c:133,f:41,x:26,a:18},m:{c:520,f:188,x:130,a:96}}[R]}
+$('statsBlock').classList.toggle('hide',!hasData&&S!=="empty"&&S!=="missing"?false:false);
+const dash=!hasData, v=k=>dash?'–':(S==="clear"?{c:n.c,f:n.f,x:n.x,a:n.a}[k]:N[k]);
+const sub=dash?'':{c:'runs',f:'in total',x:'put right',a:'of those fixed'};
+$('tiles').innerHTML=[['Checks','c','repositories scanned'],['Finds','f','rule hits, counted once'],['Fixed','x','no longer found'],['Fixed by an agent','a','no hand on the file']].map(t=>`<div class="tile ${t[1]==='a'?'agent':''}"><small>${t[0]}</small><b>${v(t[1])}</b><br><em>${dash?(S==='missing'?'record not read':'nothing yet'):t[2]}</em></div>`).join('');
+$('activity').innerHTML=hasData?`<ul class="act">`+(S==="clear"?ACT.filter(a=>a[3]!=="stop"):ACT).map(a=>`<li><time>${a[0]}</time><span><b>${a[1]}</b> · ${a[2]}</span><span class="tag ${a[3]}">${{stop:'Stopped',fix:'Fixed',ag:'Agent',"":'Info'}[a[3]]}</span></li>`).join('')+`</ul>`:`<div class="empty" style="padding:16px">${S==='missing'?'No activity can be read.':'Activity appears here after the first check.'}</div>`;
+$('foot').innerHTML=hasData?`<span>Last check 9:12</span><span>Word list: 1 day old</span><span>Reads this Mac only</span>`:`<span>Reads this Mac only</span>`;
+$('mbi').className='mbi'+(mbi===MARK?' good':'');$('mbi').innerHTML=mbi;
+const top=S==="normal"?LEAKS:S==="many"?MANY.slice(0,3).map(m=>({r:m[0],k:m[1]})):[];
+const sx=S==="many"?{c:133,f:41,x:26,a:18}:S==="clear"?NUM.w:NUM.w;
+$('pop').innerHTML=`<div class="t">${S==="normal"?'3 open leaks':S==="many"?'47 open leaks':S==="clear"?'All clear':S==="empty"?'Nothing checked yet':'Record not found'}</div>`+
+(top.map(l=>`<div class="row">${l.r}<span>${l.k}</span></div>`).join(''))+
+(S==="many"?`<div class="row">42 more in the window</div>`:'')+
+(S==="clear"?`<div class="row">All 3 repositories passed at 9:12<span>Nothing needs you</span></div>`:'')+
+(S==="empty"?`<div class="row">Install the pre-push hook and push once.</div>`:'')+
+(S==="missing"?`<div class="row">Cannot read the record. This is not an all clear.</div>`:'')+
+(hasData?`<div class="st"><div><b>${sx.c}</b>checks</div><div><b>${sx.f}</b>finds</div><div><b>${sx.x}</b>fixed</div><div><b style="color:#c97a12">${sx.a}</b>by agent</div></div><div style="font-size:11px;color:#6b756f">Last 7 days</div>`:'')+
+`<button class="btn pri go">Open Spillproof</button>`;
+}
+document.querySelectorAll('#states button').forEach(b=>b.onclick=()=>{S=b.dataset.s;document.querySelectorAll('#states button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+document.querySelectorAll('#range button').forEach(b=>b.onclick=()=>{R=b.dataset.r;document.querySelectorAll('#range button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+render();
+</script></body></html>
