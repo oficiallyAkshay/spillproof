@@ -11,6 +11,7 @@ import { plantedLeakCheck } from '../src/plantcheck.mjs';
 import { runDiff } from '../src/diffscan.mjs';
 import { installHook } from '../src/hookinstall.mjs';
 import { settingsFault } from '../src/settings.mjs';
+import { packsMarkdown, messageOf } from '../src/packs.mjs';
 import { runPush, pushReport, loadPushConfig } from '../src/push.mjs';
 import { setup } from '../src/setup.mjs';
 import { setupConfigRepo, readConfigRepo, withDefaultList, ghRunner, tailnetName } from '../src/configrepo.mjs';
@@ -21,12 +22,13 @@ import { recordActivity } from '../src/activity.mjs';
 const NAME = 'spillproof';
 const CLI = fileURLToPath(import.meta.url);
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --install-hook [repo] | --setup [owner] [--private-list-command cmd] | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path] | --before-public [path] | --selfcheck`;
+const USAGE = `usage: ${NAME} --packs (list the rule packs) | ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --install-hook [repo] | --setup [owner] [--private-list-command cmd] | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path] | --before-public [path] | --selfcheck`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
+if (flags.packs) { console.log(packsMarkdown()); process.exit(0); }
 if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not both', USAGE);
 // --ci screens the commits a pull request or a push adds (head, not base) by the general rules only. It takes no private list,
 // no hashes and no settings file, and refuses to start when it is given one, by flag or by environment.
@@ -170,6 +172,6 @@ if (res.fault) console.error(`${NAME}: tool fault: ${res.fault}`);
 // standard output as one JSON object, so there the notes go to standard error.
 const notes = res.notes.map((n) => `note: ${n}`);
 if (report) { for (const n of notes) console.error(n); console.log(JSON.stringify({ result: res.pass ? 'pass' : 'fail', commit: res.commit || null, findings: res.findings.length, ...(res.fault ? { fault: res.fault } : {}) })); }
-else if (json) console.log(JSON.stringify({ pass: res.pass, findings: res.findings, notes: res.notes, commit: res.commit || null, ...(res.fault ? { fault: res.fault } : {}) }));
-else { for (const f of res.findings) console.log(`${f.rule} ${f.file}:${f.line}`); for (const n of notes) console.log(n); if (res.pass) console.log('PASS'); else if (res.findings.length > 0) console.log(`FAIL (${res.findings.length} finding${res.findings.length === 1 ? '' : 's'})`); }
+else if (json) console.log(JSON.stringify({ pass: res.pass, findings: res.findings, warnings: res.warnings || [], notes: res.notes, commit: res.commit || null, ...(res.fault ? { fault: res.fault } : {}) }));
+else { for (const f of res.findings) console.log(`${f.rule} ${f.file}:${f.line}${messageOf(f.rule) ? `  ${messageOf(f.rule)}` : ''}`); for (const f of res.warnings || []) console.log(`warning: ${f.rule} ${f.file}:${f.line}  ${messageOf(f.rule)}`); for (const n of notes) console.log(n); if (res.pass) console.log('PASS'); else if (res.findings.length > 0) console.log(`FAIL (${res.findings.length} finding${res.findings.length === 1 ? '' : 's'})`); }
 process.exit(res.pass ? 0 : res.findings.length > 0 ? 1 : 2);

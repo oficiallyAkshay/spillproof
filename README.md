@@ -36,10 +36,10 @@ Three steps, in the repository you are about to make public:
 A made-up repository with three planted leaks, scanned that way ([test/stranger.test.mjs](test/stranger.test.mjs)):
 
 ```text
-private-ip history:406765d9:src/mirrors.js:3
-private-ip src/mirrors.js:3
-private-path history:406765d9:src/index.js:4
-private-path src/index.js:4
+private-ip history:406765d9:src/mirrors.js:3  private or link-local IPv4 address found. It shows how your private network is laid out. Replace it with a name or an example address.
+private-ip src/mirrors.js:3  private or link-local IPv4 address found. It shows how your private network is laid out. Replace it with a name or an example address.
+private-path history:406765d9:src/index.js:4  home folder path found. It holds a user name from your machine. Use a relative path or a placeholder user.
+private-path src/index.js:4  home folder path found. It holds a user name from your machine. Use a relative path or a placeholder user.
 private-word history:406765d9:README.md:5
 private-word README.md:5
 FAIL (6 findings)

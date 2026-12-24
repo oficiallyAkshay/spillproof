@@ -33,6 +33,109 @@ Rules about folder layout, file size and packaging never stop a push: they stay 
 
 The hook prints each refusal as `spillproof pre-push: refused: <rule> x<count>`: the rule and a count, never a file name or text. The file and line of each finding go to the private findings record on your machine. If the remote's main is not in your clone, run `git fetch` and push again. To rewrite a history on purpose, push with `--no-verify`. The hook never replaces a pre-push hook that is already there and is not spillproof's.
 
+## Rule packs
+
+The built-in rules come in packs with plain names. All packs are on. A rule marked **stops** fails a scan and stops a push. A rule marked **warns** prints one line and lets the push pass. Each message says in one line what was found, why it matters and what to do, and never shows the value. `spillproof --packs` prints this list. To turn a pack off for one repository, name it in `.github/spillproof.json` with a reason: `{ "packsOff": [{ "pack": "people", "reason": "a contact page that lists public office numbers" }] }`.
+
+<!-- packs:begin (made from rules/public.toml by scripts/packs-doc.mjs) -->
+
+### keys
+
+Keys and tokens for services, passwords inside connection addresses, and every key rule gitleaks ships.
+
+| Rule | Result | What it says |
+|---|---|---|
+| `discord-webhook` | stops | Discord webhook address found. Anyone holding it can post in your channel. Remove it and make a new webhook. |
+| `supabase-secret-key` | stops | Supabase secret key found. It opens your database past every access rule. Remove it and make a new key. |
+| `database-url-password` | stops | Database address with a password found. Anyone who reads it can log in. Move the address to an environment variable and change the password. |
+| `dotenv-secret` | warns | A secret-looking setting with a real-looking value found. It may be a live key. Check it, and keep real values in an untracked .env file. |
+
+### crypto
+
+Wallet keys, seed phrases and key stores.
+
+| Rule | Result | What it says |
+|---|---|---|
+| `crypto-seed-phrase` | stops | Wallet seed phrase found. It gives full control of the wallet and its funds. Remove it, then move the funds to a new wallet. |
+| `crypto-private-key` | stops | Wallet private key found. It gives full control of the wallet and its funds. Remove it, then move the funds to a new wallet. |
+| `bitcoin-wif` | stops | Bitcoin private key (WIF form) found. It gives full control of the coins. Remove it, then move the coins to a new address. |
+| `solana-keypair` | warns | A list of 64 numbers that looks like a Solana key pair found. It may hold a wallet key. Check it, and keep key pairs out of the repository. |
+| `crypto-keystore` | warns | Encrypted wallet file content found. A weak password can open it. Remove the file and move the funds. |
+
+### private-network
+
+Addresses, names and tunnel secrets of your own network.
+
+| Rule | Result | What it says |
+|---|---|---|
+| `ipv6-private` | warns | Private IPv6 address (fc00::/7) found. It shows how your private network is laid out. Use a placeholder. |
+| `tailscale-key` | stops | Tailscale key found. It lets a stranger join your private network. Revoke it in the Tailscale admin page. |
+| `wireguard-private-key` | stops | WireGuard private key found. It lets a stranger act as your machine on the network. Make a new key pair. |
+| `tunnel-token` | stops | Tunnel token found (ngrok or Cloudflare). It lets a stranger open a tunnel into your machine. Revoke it and make a new one. |
+| `tunnel-link` | warns | Temporary tunnel address found (ngrok, trycloudflare and the like). It points at a machine you run. Remove it from published text. |
+| `private-ip` | stops | private or link-local IPv4 address found. It shows how your private network is laid out. Replace it with a name or an example address. |
+| `tailscale-ip` | stops | Tailscale address found. It names a machine on your private network. Remove it or use a placeholder. |
+| `tailscale-host` | stops | Tailscale MagicDNS name found. It names a machine on your private network. Remove it or use a placeholder. |
+| `hostname` | stops | private host name found (.local, .lan or .internal). It names a machine you run. Use a placeholder host. |
+
+### cloud
+
+Tokens and account details of hosting and cloud services.
+
+| Rule | Result | What it says |
+|---|---|---|
+| `railway-token` | stops | Railway token found. It lets a stranger deploy to and read your project. Revoke it in Railway. |
+| `vercel-token` | stops | Vercel token found. It lets a stranger deploy to your account. Revoke it in Vercel. |
+| `supabase-service-role` | stops | Supabase service role key found. It opens your database past every access rule. Revoke it and make a new key. |
+| `service-account-key` | stops | Cloud service account key file content found. It lets a stranger act as that account. Delete the key in the cloud console. |
+| `cloud-account-id` | warns | Cloud account number inside a resource name found. It names your account to strangers. Use a placeholder number. |
+| `deployed-address` | warns | Address of a deployed project found (railway, vercel, fly and the like). It may point at a private deployment. Check that it is meant to be public. |
+
+### private-links
+
+Links to documents, boards and chats that only your team can open.
+
+| Rule | Result | What it says |
+|---|---|---|
+| `private-link` | warns | Link to a private document, design, board or chat found. Only your team can open it, and its name may leak. Remove it or link a public page. |
+
+### agent-leftovers
+
+What coding agents leave behind: session paths, local settings and pasted prompt text.
+
+| Rule | Result | What it says |
+|---|---|---|
+| `agent-session-path` | stops | Path of a coding agent's session folder found. It spells out a folder from your machine. Remove it. |
+| `agent-local-file` | stops | A coding agent's local file found (local settings, local notes or a chat history). It holds your machine's paths and commands. Delete it and ignore it. |
+| `agent-prompt-tag` | warns | Text an agent tool adds around a prompt found (a system-reminder or command tag). It is a paste from a session. Remove the pasted text. |
+| `agent-reply-text` | warns | A sentence a chat assistant writes about itself found. It looks like a paste from a chat. Check the text and write it yourself. |
+
+### people
+
+Personal details of real people: home paths, mailboxes, social security numbers, cards and profile links (phone numbers have their own older check).
+
+| Rule | Result | What it says |
+|---|---|---|
+| `us-ssn` | warns | A number in the form of a US social security number found. It may identify a real person. Use a clearly fake number. |
+| `payment-card` | warns | Card number found. It may belong to a real person. Use a published test card number. |
+| `linkedin-profile` | warns | Link to a personal LinkedIn profile found. It names a real person. Remove it unless the person asked for it. |
+| `private-path` | stops | home folder path found. It holds a user name from your machine. Use a relative path or a placeholder user. |
+| `personal-email` | stops | personal mailbox address found. It names a real person. Use a no-reply or example address. |
+
+### shipped-files
+
+Files that should not ship: key stores, state files, dumps and captures.
+
+| Rule | Result | What it says |
+|---|---|---|
+| `kube-client-key` | stops | Kubernetes client key found in a config file. It lets a stranger act on your cluster. Remove the file and make new credentials. |
+| `docker-login` | stops | Container registry login found in a Docker config file. It lets a stranger push and pull as you. Remove the file and log out. |
+| `terraform-state` | warns | Terraform state content found. State files hold secrets in plain text. Remove the file and keep state in a private store. |
+| `browser-capture` | warns | Browser network capture (HAR) content found. It holds cookies and tokens from a real session. Remove the file. |
+| `database-dump` | warns | Database dump content found. It holds real rows from a real database. Remove the file. |
+
+<!-- packs:end -->
+
 ## In ci: GitHub Actions
 
 Your private list stays on your machine: never put it, its path or its settings in a workflow, a secret, an artifact or a cache. So ci runs the built-in rules only (`--allow-no-wordlist`), and the pre-push hook checks the private words before the push. Save this as `.github/workflows/spillproof.yml`. It scans the pull request's tree and its full history. Every action is pinned to a commit, and gitleaks is checked against its published sha256.

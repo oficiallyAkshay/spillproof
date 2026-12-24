@@ -1,16 +1,17 @@
 // The repository's own settings file, read by the gate from the scanned repository: .github/spillproof.json.
-// It may name only two things: paths whose folder or file type the allowlist does not know (pathAllow), and public
+// It may name three things (the third, packsOff, turns a rule pack off with a written reason): paths whose folder or file type the allowlist does not know (pathAllow), and public
 // commits whose author identity may stay in history (commitAllow). It never waives a content check: secrets, private
 // paths, hosts, the word list, image metadata and symlinks stay checked in every file and every commit.
 // For a git target the file is read from HEAD, so only a committed file counts (a tree on disk cannot vouch for itself).
 import fs from 'node:fs';
 import path from 'node:path';
 import { git } from './files.mjs';
+import { packNames } from './packs.mjs';
 
 export const REPO_SETTINGS_FILE = '.github/spillproof.json';
 // The path rules a repository may waive for a path it names. Never secret-file, symlink, other-lockfile, file-too-large or any content rule.
 export const REPO_WAIVABLE = ['disallowed-dir', 'disallowed-file', 'binary-file'];
-const KEYS = new Set(['pathAllow', 'commitAllow']);
+const KEYS = new Set(['pathAllow', 'commitAllow', 'packsOff']);
 const reasonOk = (e) => typeof e.reason === 'string' && e.reason.trim().length > 8;
 
 // The fault of a parsed settings object as one line (no file text, no path), or null when it is sound.
@@ -24,6 +25,11 @@ export function repoSettingsFault(j) {
     if (!Array.isArray(e.rules) || !e.rules.length || e.rules.some((r) => !REPO_WAIVABLE.includes(r))) return `a pathAllow rules list may hold only: ${REPO_WAIVABLE.join(', ')}`;
     if (!reasonOk(e)) return 'a pathAllow entry needs a written reason';
   }
+  if (j.packsOff !== undefined && !Array.isArray(j.packsOff)) return 'packsOff must be a list';
+  for (const e of j.packsOff ?? []) {
+    if (!e || typeof e !== 'object' || !packNames().includes(e.pack)) return `a packsOff entry needs a pack: one of ${packNames().join(', ')}`;
+    if (!reasonOk(e)) return 'a packsOff entry needs a written reason';
+  }
   if (j.pathAllow !== undefined && !Array.isArray(j.pathAllow)) return 'pathAllow must be a list';
   if (j.commitAllow !== undefined && !Array.isArray(j.commitAllow)) return 'commitAllow must be a list';
   for (const e of j.commitAllow ?? []) {
@@ -35,7 +41,7 @@ export function repoSettingsFault(j) {
 
 // -> { pathAllow, commitAllow, fault, present }. A file that cannot be read or is unsound gives a fault and no allowance.
 export function loadRepoSettings(dir, isGit) {
-  const none = { pathAllow: [], commitAllow: new Set(), fault: null, present: false };
+  const none = { pathAllow: [], commitAllow: new Set(), packsOff: new Set(), fault: null, present: false };
   let text;
   if (isGit) {
     const exists = git(dir, ['cat-file', '-e', `HEAD:${REPO_SETTINGS_FILE}`]);
@@ -56,5 +62,6 @@ export function loadRepoSettings(dir, isGit) {
     present: true, fault: null,
     pathAllow: (j.pathAllow ?? []).map((e, i) => ({ id: `repo-${i}`, glob: e.glob, rules: e.rules, reason: e.reason })),
     commitAllow: new Set((j.commitAllow ?? []).map((e) => e.sha)),
+    packsOff: new Set((j.packsOff ?? []).map((e) => e.pack)),
   };
 }

@@ -20,6 +20,8 @@ import { readPrivateList, privateToml } from './privaterules.mjs';
 import { loadPolicy } from './policy.mjs';
 import { settingsFault } from './settings.mjs';
 import { ROOT } from './selfcheck.mjs';
+import { splitFindings, messageOf } from './packs.mjs';
+import { loadRepoSettings } from './reposettings.mjs';
 
 const ZERO = /^0+$/;
 const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
@@ -287,8 +289,11 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
     const seen = new Set(); const dedup = [];
     for (const f of findings) { const k = `${f.rule}\0${f.file}\0${f.line}`; if (!seen.has(k)) { seen.add(k); dedup.push(f); } }
     dedup.sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line);
-    findings.length = 0; findings.push(...dedup);
-    const res = { ...result(), ...extra, places: [...placesRead] };
+    // A doubtful rule warns and lets the push pass; a pack the repository turned off is not read.
+    let off = new Set(); try { off = loadRepoSettings(dir, true).packsOff; } catch { /* no settings */ }
+    const { stop, warn } = splitFindings(dedup, off);
+    findings.length = 0; findings.push(...stop);
+    const res = { ...result(), ...extra, warnings: warn, places: [...placesRead] };
     if (findings.length) {
       // The full record (files and lines) stays in a private file; output carries rule and count only.
       try {
@@ -308,12 +313,16 @@ export function pushReport(res) {
   const lines = res.faults.map((f) => `refused: ${f}`);
   const count = new Map();
   for (const f of res.findings) count.set(f.rule, (count.get(f.rule) || 0) + 1);
-  for (const [rule, n] of [...count].sort()) lines.push(`refused: ${rule} x${n}`);
+  const said = new Map((res.findings || []).filter((f) => messageOf(f.rule)).map((f) => [f.rule, messageOf(f.rule)]));
+  for (const [rule, n] of [...count].sort()) lines.push(`refused: ${rule} x${n}${said.has(rule) ? ` - ${said.get(rule)}` : ''}`);
+  const wcount = new Map(); const wsaid = new Map();
+  for (const f of res.warnings || []) { wcount.set(f.rule, (wcount.get(f.rule) || 0) + 1); wsaid.set(f.rule, messageOf(f.rule)); }
+  for (const [rule, n] of [...wcount].sort()) lines.push(`warning: ${rule} x${n} - ${wsaid.get(rule)}`);
   for (const kind of [...new Set((res.holds || []).map((h) => h.kind))].sort()) {
     const ids = res.holds.filter((h) => h.kind === kind).map((h) => h.id);
     lines.push(`held for your read: ${kind} x${ids.length} (id ${ids.join(', ')}); on your machine: spillproof --show-read <id>, then spillproof --approve-read <id> to let exactly that text pass`);
   }
   if (res.record) lines.push('the file and line of each finding are in the private findings record on this machine');
-  if (!lines.length) lines.push(res.scanned ? `${res.scanned} new commit${res.scanned === 1 ? '' : 's'} scanned, clean` : 'nothing new to scan');
+  if (!lines.some((l) => !l.startsWith('warning:'))) lines.push(res.scanned ? `${res.scanned} new commit${res.scanned === 1 ? '' : 's'} scanned, clean` : 'nothing new to scan');
   return lines;
 }

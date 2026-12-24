@@ -16,6 +16,7 @@ import { packList } from './tarball.mjs';
 import { runGitleaks, textFindings } from './gitleaks.mjs';
 import { loadRepoSettings, REPO_SETTINGS_FILE } from './reposettings.mjs';
 import { nameRule, bytesRule, textRule } from './exports.mjs';
+import { splitFindings } from './packs.mjs';
 import { loadPolicy, pathAllowed, withPackageAllow } from './policy.mjs';
 
 const MAX_TEXT = 5 * 1024 * 1024;
@@ -202,15 +203,17 @@ export function runGate(target, opts = {}) {
   if (extraToml) { const nf = textFindings(nameTexts, process.env, extraToml); if (nf.fault) notes.push(nf.fault); else findings.push(...nf.findings); }
 
   // dedupe, sort, persist the full private record
-  const seen = new Set(); const out = [];
-  for (const f of findings) { const k = `${f.rule}\0${f.file}\0${f.line}`; if (!seen.has(k)) { seen.add(k); out.push(f); } }
+  const seen = new Set(); const dedupAll = [];
+  for (const f of findings) { const k = `${f.rule}\0${f.file}\0${f.line}`; if (!seen.has(k)) { seen.add(k); dedupAll.push(f); } }
+  // A doubtful rule (not tagged sure) warns and never fails; a pack the repository turned off is not read.
+  const { stop: out, warn: warnings } = splitFindings(dedupAll, repo.packsOff);
   out.sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line);
   const record = path.join(outDir, `${runId}-gate.json`);
-  fs.writeFileSync(record, JSON.stringify({ target: dir, findings: out, notes, gitleaksReports: gl.raw }, null, 2), { mode: 0o600 });
+  fs.writeFileSync(record, JSON.stringify({ target: dir, findings: out, warnings, notes, gitleaksReports: gl.raw }, null, 2), { mode: 0o600 });
   fs.chmodSync(record, 0o600);
   const head = isGit ? git(dir, ['rev-parse', 'HEAD']) : null;
   const commit = head && head.status === 0 ? head.stdout.trim() : null;
-  return { pass: out.length === 0 && !gl.fault, findings: out, notes, commit, ...(gl.fault ? { fault: gl.fault } : {}) };
+  return { pass: out.length === 0 && !gl.fault, findings: out, warnings, notes, commit, ...(gl.fault ? { fault: gl.fault } : {}) };
 }
 
 // One `diff-tree` for the whole commit, raw and (with `patch`) patch together. Per parent (-m) git prints the raw entries

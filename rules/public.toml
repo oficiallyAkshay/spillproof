@@ -5,9 +5,318 @@ title = "spillproof public rules"
 [extend]
 useDefault = true
 
+# Packs. Every pack is on. A rule tagged "sure" stops a push and fails a scan; a rule without it warns and lets the push pass.
+# Each description is the message: what was found, why it matters, what to do. It never holds the value.
+# pack keys: Keys and tokens for services, passwords inside connection addresses, and every key rule gitleaks ships.
+# pack crypto: Wallet keys, seed phrases and key stores.
+# pack private-network: Addresses, names and tunnel secrets of your own network.
+# pack cloud: Tokens and account details of hosting and cloud services.
+# pack private-links: Links to documents, boards and chats that only your team can open.
+# pack agent-leftovers: What coding agents leave behind: session paths, local settings and pasted prompt text.
+# pack people: Personal details of real people: home paths, mailboxes, social security numbers, cards and profile links (phone numbers have their own older check).
+# pack shipped-files: Files that should not ship: key stores, state files, dumps and captures.
+
+# ---- keys
+[[rules]]
+id = "discord-webhook"
+description = "Discord webhook address found. Anyone holding it can post in your channel. Remove it and make a new webhook."
+tags = ["pack:keys", "sure"]
+regex = '''discord(?:app)?\.com/api/webhooks/\d{17,20}/([A-Za-z0-9_-]{60,})'''
+secretGroup = 1
+keywords = ["webhooks/"]
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret key found. It opens your database past every access rule. Remove it and make a new key."
+tags = ["pack:keys", "sure"]
+regex = '''\b(sb_secret_[A-Za-z0-9_-]{20,})'''
+secretGroup = 1
+keywords = ["sb_secret_"]
+
+[[rules]]
+id = "database-url-password"
+description = "Database address with a password found. Anyone who reads it can log in. Move the address to an environment variable and change the password."
+tags = ["pack:keys", "sure"]
+regex = '''(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqps?)://[^\s:/@"'<>{}$]+:([^\s@/"'$<>{}*:]{3,})@[A-Za-z0-9.-]+'''
+secretGroup = 1
+keywords = ["postgres", "mysql", "mariadb", "mongodb", "redis", "amqp"]
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = ['''(?i)@(?:localhost|127\.0\.0\.1|0\.0\.0\.0|host(?:name)?|somehost|some-?host|db|database|server|example\.(?:com|org|net))\b''']
+[[rules.allowlists]]
+regexes = ['''(?i)^(?:secret\w*|my\w*|test\w*|admin|default|example\w*|redacted|bar|baz|pass|passw0rd|p4ssw0rd|pw|pwd|user|test|testing|hunter2|1234|12345|123456|mypass|mypassword|userpass|foo|abc|abc123|secret|password|passwd|changeme|your-?password|yourpassword|xxx+|[a-z]*pass(?:word)?_?here|pw)$''']
+
+[[rules]]
+id = "dotenv-secret"
+description = "A secret-looking setting with a real-looking value found. It may be a live key. Check it, and keep real values in an untracked .env file."
+tags = ["pack:keys"]
+regex = '''(?m)^\s*(?:export\s+)?[A-Z][A-Z0-9_]*(?:SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY)\s*=\s*["']?([A-Za-z0-9][A-Za-z0-9+/_.-]{19,})["']?\s*$'''
+secretGroup = 1
+keywords = ["secret", "password", "token", "api_key", "private_key"]
+[rules.allowlist]
+regexes = ['''(?i)(?:your|example|changeme|placeholder|replace|dummy|fake|sample|test|secret|token|password|xxx|\.\.\.|key_here)''']
+
+# ---- crypto
+[[rules]]
+id = "crypto-seed-phrase"
+description = "Wallet seed phrase found. It gives full control of the wallet and its funds. Remove it, then move the funds to a new wallet."
+tags = ["pack:crypto", "sure"]
+regex = '''(?i)(?:mnemonic|seed[ _-]?phrase|recovery[ _-]?phrase|secret[ _-]?recovery)\w*["']?\s*[:=]\s*["'`]?((?:[a-z]{3,8}[ ]+){11,23}[a-z]{3,8})\b'''
+secretGroup = 1
+keywords = ["mnemonic", "seed", "recovery"]
+
+[[rules]]
+id = "crypto-private-key"
+description = "Wallet private key found. It gives full control of the wallet and its funds. Remove it, then move the funds to a new wallet."
+tags = ["pack:crypto", "sure"]
+regex = '''(?:\b[A-Z0-9]*PRIVATE_KEY|(?i:wallet[_-]?private[_-]?key|deployer[_-]?(?:private[_-]?)?key|signer[_-]?key))\w*["']?\s*[:=]\s*["'`]?(?:0x)?([a-fA-F0-9]{64})\b'''
+secretGroup = 1
+keywords = ["private_key", "wallet", "signer", "deployer"]
+[[rules.allowlists]]
+regexes = ['''(?i)^(?:(?:0123456789abcdef)+|(?:deadbeef)+|(?:abcd)+|0+|1+|f+|a+)$''']
+
+[[rules]]
+id = "bitcoin-wif"
+description = "Bitcoin private key (WIF form) found. It gives full control of the coins. Remove it, then move the coins to a new address."
+tags = ["pack:crypto", "sure"]
+regex = '''(?i)(?:wif|private[_-]?key)\w*["']?\s*[:=]\s*["'`]?([5KL][1-9A-HJ-NP-Za-km-z]{50,51})\b'''
+secretGroup = 1
+keywords = ["wif", "private"]
+
+[[rules]]
+id = "solana-keypair"
+description = "A list of 64 numbers that looks like a Solana key pair found. It may hold a wallet key. Check it, and keep key pairs out of the repository."
+tags = ["pack:crypto"]
+regex = '''(\[\s*(?:\d{1,3}\s*,\s*){63}\d{1,3}\s*\])'''
+secretGroup = 1
+keywords = ["["]
+[rules.allowlist]
+regexes = ['''^\[\s*(?:0\s*,\s*){63}0\s*\]$''']
+
+[[rules]]
+id = "crypto-keystore"
+description = "Encrypted wallet file content found. A weak password can open it. Remove the file and move the funds."
+tags = ["pack:crypto"]
+regex = '''"ciphertext"\s*:\s*"([0-9a-f]{64,})"'''
+secretGroup = 1
+keywords = ["ciphertext"]
+
+# ---- private network
+[[rules]]
+id = "ipv6-private"
+description = "Private IPv6 address (fc00::/7) found. It shows how your private network is laid out. Use a placeholder."
+tags = ["pack:private-network"]
+regex = '''(?i)(?:^|[^0-9a-f:])(f[cd][0-9a-f]{2}(?::[0-9a-f]{1,4}){2,7})(?:$|[^0-9a-f:])'''
+secretGroup = 1
+keywords = ["fc", "fd"]
+
+[[rules]]
+id = "tailscale-key"
+description = "Tailscale key found. It lets a stranger join your private network. Revoke it in the Tailscale admin page."
+tags = ["pack:private-network", "sure"]
+regex = '''\b(tskey-(?:auth|api|client|scim)-[A-Za-z0-9]{6,}(?:CNTRL)?-[A-Za-z0-9]{20,})'''
+secretGroup = 1
+keywords = ["tskey-"]
+
+[[rules]]
+id = "wireguard-private-key"
+description = "WireGuard private key found. It lets a stranger act as your machine on the network. Make a new key pair."
+tags = ["pack:private-network", "sure"]
+regex = '''(?i)\bPrivateKey\s*=\s*([A-Za-z0-9+/]{43}=)'''
+secretGroup = 1
+keywords = ["privatekey"]
+
+[[rules]]
+id = "tunnel-token"
+description = "Tunnel token found (ngrok or Cloudflare). It lets a stranger open a tunnel into your machine. Revoke it and make a new one."
+tags = ["pack:private-network", "sure"]
+regex = '''(?i)(?:ngrok[\w ]{0,20}token\w*["']?\s*[:=]\s*["']?([A-Za-z0-9_]{32,})|(?:cloudflared\b[^\n]{0,60}--token[ =]+|TUNNEL_TOKEN["']?\s*[:=]\s*["']?)(eyJ[A-Za-z0-9+/=_-]{50,}))'''
+secretGroup = 0
+keywords = ["ngrok", "cloudflared", "tunnel_token"]
+
+[[rules]]
+id = "tunnel-link"
+description = "Temporary tunnel address found (ngrok, trycloudflare and the like). It points at a machine you run. Remove it from published text."
+tags = ["pack:private-network"]
+regex = '''(?i)(?:^|[^a-z0-9-])([a-z0-9-]+\.(?:ngrok(?:-free)?\.(?:app|io|dev)|trycloudflare\.com|loca\.lt|serveo\.net|localhost\.run))(?:$|[^a-z0-9-])'''
+secretGroup = 1
+keywords = ["ngrok", "trycloudflare", "loca.lt", "serveo", "localhost.run"]
+
+# ---- cloud
+[[rules]]
+id = "railway-token"
+description = "Railway token found. It lets a stranger deploy to and read your project. Revoke it in Railway."
+tags = ["pack:cloud", "sure"]
+regex = '''(?i)railway\w{0,20}token\w{0,10}["']?\s*[:=]\s*["']?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'''
+secretGroup = 1
+keywords = ["railway"]
+
+[[rules]]
+id = "vercel-token"
+description = "Vercel token found. It lets a stranger deploy to your account. Revoke it in Vercel."
+tags = ["pack:cloud", "sure"]
+regex = '''(?i)vercel\w{0,20}token["']?\s*[:=]\s*["']?([A-Za-z0-9]{24})\b'''
+secretGroup = 1
+keywords = ["vercel"]
+
+[[rules]]
+id = "supabase-service-role"
+description = "Supabase service role key found. It opens your database past every access rule. Revoke it and make a new key."
+tags = ["pack:cloud", "sure"]
+regex = '''(?i)service[_-]?role\w*["']?\s*[:=]\s*["']?(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})'''
+secretGroup = 1
+keywords = ["service_role", "service-role", "servicerole"]
+
+[[rules]]
+id = "service-account-key"
+description = "Cloud service account key file content found. It lets a stranger act as that account. Delete the key in the cloud console."
+tags = ["pack:cloud", "sure"]
+regex = '''"private_key_id"\s*:\s*"([0-9a-f]{40})"'''
+secretGroup = 1
+keywords = ["private_key_id"]
+
+[[rules]]
+id = "cloud-account-id"
+description = "Cloud account number inside a resource name found. It names your account to strangers. Use a placeholder number."
+tags = ["pack:cloud"]
+regex = '''arn:aws[a-z-]*:[a-z0-9-]+:[a-z0-9-]*:(\d{12}):'''
+secretGroup = 1
+keywords = ["arn:aws"]
+[rules.allowlist]
+regexes = ['''^(?:123456789012|000000000000|111111111111|012345678901)$''']
+
+[[rules]]
+id = "deployed-address"
+description = "Address of a deployed project found (railway, vercel, fly and the like). It may point at a private deployment. Check that it is meant to be public."
+tags = ["pack:cloud"]
+regex = '''(?i)(?:^|[^a-z0-9-])([a-z0-9][a-z0-9-]*\.(?:up\.railway\.app|vercel\.app|fly\.dev|onrender\.com|herokuapp\.com))(?:$|[^a-z0-9-])'''
+secretGroup = 1
+keywords = ["railway.app", "vercel.app", "fly.dev", "onrender.com", "herokuapp.com"]
+[rules.allowlist]
+regexes = ['''(?i)^(?:your-?app|my-?app|example|app|project|your-?project|my-?project|yourapp|myapp)[a-z0-9-]*\.''']
+
+# ---- private links
+[[rules]]
+id = "private-link"
+description = "Link to a private document, design, board or chat found. Only your team can open it, and its name may leak. Remove it or link a public page."
+tags = ["pack:private-links"]
+regex = '''(?i)((?:docs|drive)\.google\.com/(?:(?:document|spreadsheets|presentation|forms|file)/d|drive/folders)/[A-Za-z0-9_-]{25,}|notion\.(?:so|site)/(?:[\w%.-]+/)?[\w%-]*[0-9a-f]{32}\b|figma\.com/(?:file|design|board|proto)/[A-Za-z0-9]{22}|airtable\.com/app[A-Za-z0-9]{14}|linear\.app/[\w-]+/issue/[A-Z]{2,6}-\d+|[a-z0-9-]+\.slack\.com/archives/[A-Z0-9]{9,})'''
+secretGroup = 1
+keywords = ["google.com", "notion.", "figma.com", "airtable.com", "linear.app", "slack.com"]
+
+# ---- agent leftovers
+[[rules]]
+id = "agent-session-path"
+description = "Path of a coding agent's session folder found. It spells out a folder from your machine. Remove it."
+tags = ["pack:agent-leftovers", "sure"]
+regex = '''\.claude/projects/(-(?:Users|home)-[A-Za-z0-9._-]{2,})'''
+secretGroup = 1
+keywords = [".claude/projects"]
+[[rules.allowlists]]
+regexes = ['''(?i)^-(?:users|home)-(?:me|you|user|username|name|runner|example|test|demo|foo|bar|someone|alice|bob)(?:-|$)''']
+
+[[rules]]
+id = "agent-local-file"
+description = "A coding agent's local file found (local settings, local notes or a chat history). It holds your machine's paths and commands. Delete it and ignore it."
+tags = ["pack:agent-leftovers", "sure"]
+path = '''(?:^|/)(?:\.claude/settings\.local\.json|CLAUDE\.local\.md|\.aider\.(?:chat|input)\.history[\w.]*)$'''
+
+[[rules]]
+id = "agent-prompt-tag"
+description = "Text an agent tool adds around a prompt found (a system-reminder or command tag). It is a paste from a session. Remove the pasted text."
+tags = ["pack:agent-leftovers"]
+regex = '''(</?system-reminder>|</?command-(?:name|message|args)>)'''
+secretGroup = 1
+keywords = ["system-reminder", "command-name", "command-message", "command-args"]
+
+[[rules]]
+id = "agent-reply-text"
+description = "A sentence a chat assistant writes about itself found. It looks like a paste from a chat. Check the text and write it yourself."
+tags = ["pack:agent-leftovers"]
+regex = '''(?i)\b(as an ai (?:language )?model|here is the (?:updated|revised|complete) (?:code|file|version))\b'''
+secretGroup = 1
+keywords = ["as an ai", "here is the"]
+
+# ---- people
+[[rules]]
+id = "us-ssn"
+description = "A number in the form of a US social security number found. It may identify a real person. Use a clearly fake number."
+tags = ["pack:people"]
+regex = '''(?:^|[^\d-])(\d{3}-\d{2}-\d{4})(?:$|[^\d-])'''
+secretGroup = 1
+keywords = ["-"]
+[rules.allowlist]
+regexes = ['''^(?:000|666|9\d\d)-|^123-45-6789$|-00-|-0000$''']
+
+[[rules]]
+id = "payment-card"
+description = "Card number found. It may belong to a real person. Use a published test card number."
+tags = ["pack:people"]
+regex = '''(?:^|[^\d-])((?:4\d{3}|5[1-5]\d{2})[ -]\d{4}[ -]\d{4}[ -]\d{4})(?:$|[^\d-])'''
+secretGroup = 1
+keywords = ["4", "5"]
+[rules.allowlist]
+regexes = ['''^(?:4242|4111|5555|5105|4000|5200|4012)[ -]''']
+
+[[rules]]
+id = "linkedin-profile"
+description = "Link to a personal LinkedIn profile found. It names a real person. Remove it unless the person asked for it."
+tags = ["pack:people"]
+regex = '''(?i)linkedin\.com/in/([A-Za-z0-9%_-]{3,})'''
+secretGroup = 1
+keywords = ["linkedin.com/in/"]
+[rules.allowlist]
+regexes = ['''(?i)^(?:you|yourname|your-name|username|name|user|example|handle|profile|your-profile|firstname-lastname|first-last)$''']
+
+# ---- shipped files
+[[rules]]
+id = "kube-client-key"
+description = "Kubernetes client key found in a config file. It lets a stranger act on your cluster. Remove the file and make new credentials."
+tags = ["pack:shipped-files", "sure"]
+regex = '''client-key-data:\s*([A-Za-z0-9+/=]{40,})'''
+secretGroup = 1
+keywords = ["client-key-data"]
+
+[[rules]]
+id = "docker-login"
+description = "Container registry login found in a Docker config file. It lets a stranger push and pull as you. Remove the file and log out."
+tags = ["pack:shipped-files", "sure"]
+regex = '''"auths"\s*:\s*\{[^}]{0,300}"auth"\s*:\s*"([A-Za-z0-9+/=]{16,})"'''
+secretGroup = 1
+keywords = ["\"auths\""]
+[[rules.allowlists]]
+regexes = ['''^(?:dXNlcjpwYXNz|Zm9vOmJhcg|YWRtaW46|dGVzdDp|Y2x1Z|aW52YWxpZH|dXNlcm5hbWU6)''']
+
+[[rules]]
+id = "terraform-state"
+description = "Terraform state content found. State files hold secrets in plain text. Remove the file and keep state in a private store."
+tags = ["pack:shipped-files"]
+regex = '''("terraform_version"\s*:\s*"\d+\.\d+\.\d+")'''
+secretGroup = 1
+keywords = ["terraform_version"]
+
+[[rules]]
+id = "browser-capture"
+description = "Browser network capture (HAR) content found. It holds cookies and tokens from a real session. Remove the file."
+tags = ["pack:shipped-files"]
+regex = '''("log"\s*:\s*\{\s*"version"\s*:\s*"1\.2"\s*,\s*"creator")'''
+secretGroup = 1
+keywords = ["\"creator\""]
+
+[[rules]]
+id = "database-dump"
+description = "Database dump content found. It holds real rows from a real database. Remove the file."
+tags = ["pack:shipped-files"]
+regex = '''(?m)^(-- (?:PostgreSQL database dump|MySQL dump \d|Dumping data for table))'''
+secretGroup = 1
+keywords = ["database dump", "mysql dump", "dumping data"]
+
+
+# ---- existing kinds
 [[rules]]
 id = "private-ip"
-description = "private or link-local IPv4 address"
+description = "private or link-local IPv4 address found. It shows how your private network is laid out. Replace it with a name or an example address."
+tags = ["pack:private-network", "sure"]
 regex = '''(?:^|[^\d.])((?:10\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)|169\.254|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d))(?:$|[^\d.]|\.(?:$|\D))'''
 secretGroup = 1
 keywords = ["10.", "169.254.", "192.168.", "172."]
@@ -16,21 +325,24 @@ regexes = ['''^(?:10\.0\.0\.0|169\.254\.0\.0|172\.16\.0\.0|192\.168\.0\.0)$''']
 
 [[rules]]
 id = "tailscale-ip"
-description = "Tailscale address range"
+description = "Tailscale address found. It names a machine on your private network. Remove it or use a placeholder."
+tags = ["pack:private-network", "sure"]
 regex = '''(?:^|[^\d.])(100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})(?:$|[^\d.]|\.(?:$|\D))'''
 secretGroup = 1
 keywords = ["100."]
 
 [[rules]]
 id = "tailscale-host"
-description = "Tailscale MagicDNS name"
+description = "Tailscale MagicDNS name found. It names a machine on your private network. Remove it or use a placeholder."
+tags = ["pack:private-network", "sure"]
 regex = '''(?i)(?:^|[^a-z0-9-])((?:[a-z0-9-]+\.)+ts\.net)(?:$|[^a-z0-9-])'''
 secretGroup = 1
 keywords = ["ts.net"]
 
 [[rules]]
 id = "hostname"
-description = "a private host name: a railway, local, lan or internal one"
+description = "private host name found (.local, .lan or .internal). It names a machine you run. Use a placeholder host."
+tags = ["pack:private-network", "sure"]
 regex = '''(?i)(?:^|[^a-z0-9-])([a-z0-9][a-z0-9-]*\.(?:local|lan|internal))(?:$|[^a-z0-9-])'''
 secretGroup = 1
 keywords = [".local", ".lan", ".internal"]
@@ -39,7 +351,8 @@ regexes = ['''(?i)^(?:env|settings)\.local$''']
 
 [[rules]]
 id = "private-path"
-description = "home folder path"
+description = "home folder path found. It holds a user name from your machine. Use a relative path or a placeholder user."
+tags = ["pack:people", "sure"]
 regex = '''(?i)(?:/Users/|/home/|[A-Za-z]:\\+Users\\+)([A-Za-z0-9._-]+)'''
 secretGroup = 1
 keywords = ["/users/", "/home/", "\\users\\"]
@@ -48,7 +361,8 @@ regexes = ['''(?i)^(?:you|user|users|username|name|yourname|your-name|example|me
 
 [[rules]]
 id = "personal-email"
-description = "personal mailbox address"
+description = "personal mailbox address found. It names a real person. Use a no-reply or example address."
+tags = ["pack:people", "sure"]
 regex = '''(?i)(?:^|[^A-Za-z0-9._%+-])([A-Za-z0-9][A-Za-z0-9._%+-]*@(?:gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|yandex|zoho|fastmail|hey|tutanota|qq|rediffmail)\.[a-z.]{2,})(?:$|[^A-Za-z0-9-])'''
 secretGroup = 1
 keywords = ["@gmail", "@yahoo", "@outlook", "@hotmail", "@icloud", "@proton", "@aol", "@live", "@me.", "@mac.", "@gmx", "@yandex", "@zoho", "@fastmail", "@hey.", "@pm.", "@msn", "@ymail", "@googlemail", "@tuta", "@qq", "@rediff"]
