@@ -84,10 +84,48 @@ jobs:
       - working-directory: ${{ runner.temp }}/repo
         run: spillproof . --allow-no-wordlist
 
+  # One named step for each kind of leak the scanner must refuse. Each builds a made-up leak while it runs and passes only
+  # when the scanner refuses it (scripts/refuses.mjs); none prints a matched value or writes a list to disk.
+  refuses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: install gitleaks
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/gitleaks.tar.gz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}" gitleaks
+          sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
+      - name: refuses-old-history
+        run: node scripts/refuses.mjs refuses-old-history
+      - name: refuses-private-words
+        run: node scripts/refuses.mjs refuses-private-words
+      - name: refuses-repo-names
+        run: node scripts/refuses.mjs refuses-repo-names
+      - name: refuses-keys
+        run: node scripts/refuses.mjs refuses-keys
+      - name: refuses-addresses
+        run: node scripts/refuses.mjs refuses-addresses
+      - name: refuses-contacts
+        run: node scripts/refuses.mjs refuses-contacts
+      - name: refuses-files
+        run: node scripts/refuses.mjs refuses-files
+      - name: refuses-missing-list
+        run: node scripts/refuses.mjs refuses-missing-list
+
   # The one context the branch ruleset requires. It exists on every run and is
   # the only job name the ruleset needs to know.
   ci:
-    needs: [test, example]
+    needs: [test, example, refuses]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
