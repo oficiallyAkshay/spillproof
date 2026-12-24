@@ -18,6 +18,12 @@ node bin/spillproof.mjs --diff <file|-> [--config cfg.json] [--json]
 node bin/spillproof.mjs --push [repo] [--remote name] [--url url] [--config cfg.json]   (reads a pre-push hook's lines on standard input)
 node bin/spillproof.mjs --push [repo] [--remote name] [--url url] [--config cfg.json]   (reads a pre-push hook's lines on standard input)
 node bin/spillproof.mjs --install-hook [repo]
+node bin/spillproof.mjs --setup [--private-list-command CMD]
+node bin/spillproof.mjs --pre-commit [repo]      (the pre-commit hook: the staged changes)
+node bin/spillproof.mjs --commit-msg FILE        (the commit-msg hook: the message)
+node bin/spillproof.mjs --audit [path]           (a whole repository and its history, at any time)
+node bin/spillproof.mjs --before-public [path]   (the same audit; stops without a private list: run it before a repository goes public)
+node bin/spillproof.mjs --ci [--rules FILE] [repo]   (public rules only; a repository may give its own rules file)
 node bin/spillproof.mjs --selfcheck
 node bin/build-wordlist.mjs [FOLDER]... [--config settings.json] [--clones-file FILE] [--clone DIR]... [--repos-root DIR] [--exclude a,b]
 node bin/write-privatelist.mjs [--out FILE] [--memory-dir DIR] [--contacts-file FILE] [--marker TOKEN]
@@ -125,16 +131,14 @@ node <checks>/scripts/app-public/check.mjs gets-in
 
 `--screen <path>` does the same as `OF_PUSH_SCREEN`. Build the word list with `spillproof-wordlist` and `--extra-file` so it holds every word of the check's own list.
 
-## Reading step (optional)
+## The four ways it runs
 
-Rules find known words and shapes; they do not see a real story or a real message. When the settings file names a reader, new prose and test data are read before a push. Spillproof names no provider: `readCommand` is a list (a program and its arguments) that gets one JSON object on standard input, `{"kind","text"}`, and prints one line, `{"verdict":"pass"|"hold","reason":"..."}`. A reader that fails, times out or prints anything else gave no answer. Set `askCommand` (same shape) to get one question for each held push, `{"repository","kind","count"}` on its standard input, and nothing else.
+1. **Before each commit and each push.** `spillproof --setup --private-list-command '<command>'` installs the pre-commit, commit-msg and pre-push hooks for every repository of this machine (git's global `core.hooksPath`), keeps a hook that was there (it runs after ours), and saves the command in this machine's settings file, mode 600. Pre-commit reads the staged changes and commit-msg the message, with gitleaks, the public rules and the private list read from the command at that moment (held in memory, never on disk): under 1 second in the middle of 10 commits. When the list cannot be read in time they warn and let the commit through, because pre-push still stops it. In a repository named in `privateRepoNames` pre-commit looks for keys only. Pre-push is the one that must pass: it reads every commit the push adds, so a commit made without the hook is still caught.
+2. **In CI**, with `spillproof --ci`: the default public rules ([rules/public.toml](../rules/public.toml)), or `--rules <file>` for a rules file of the repository's own (a gitleaks rules file; start it with `[extend]` and `path` to extend the default). Never a private list.
+3. **An audit** of a whole repository and its history at any time: `spillproof --audit <path>`.
+4. **Before a repository goes public**: `spillproof --before-public <path>` is the same audit and stops when no private list command is set. GitHub has no hook for the visibility switch, so the owner or the factory runs this command first.
 
-- What is read: commit messages, prose files (`.md`, `.txt`, `.rst`, `.adoc`), the comment lines of code files, and files under `test/`, `tests/` or `fixtures/` that hold data (`.json`, `.csv`, `.yaml`, `.txt` and the like). Code, lock files and generated files are not read. Only added lines are read.
-- The rules run first. A line a rule refuses is never sent, and a push a rule refuses reads nothing.
-- `spillproof --install-hook` also writes a post-commit hook that starts the reading in the background at each commit, so the answer is ready at the push. A push without an answer waits for it at most 60 seconds, then it is held.
-- Each answer is kept by content (and by the reader command) in `<SPILLPROOF_HOME or ~/.spillproof>/reads`, mode 600. A text read once is not read again, so a push of text that was read waits less than 5 seconds.
-- A held push prints `held for your read: <kind> x<count> (id ...)` and never the text, the reason or a file name. On your own machine, `spillproof --show-read <id>` prints the kind, the reason and the text, and `spillproof --approve-read <id>` lets exactly that text pass.
-- Choose the reader with `node tools/eval-reader.mjs -- <reader program> [args]`: it runs the 40 invented samples of `test/reading-samples.json` (20 private, 20 harmless) and prints the misses, the false alarms and the sample ids. Pick the cheapest model with no miss. Send the text to no other outside service than the one your reader command calls.
+The private list is read through one small source interface (`PRIVATE_SOURCES` in `src/privaterules.mjs`); the command source is the one built so far.
 
 ## Pre-push hook
 
@@ -159,11 +163,7 @@ Fixtures contain synthetic tokens that secret scanners will flag.
 
 Reviewed, narrow allowances; every entry carries a reason and a test that fails if it is removed.
 - `pathAllow`: public ecosystem files, by glob: `**/.gitignore` and `**/.npmignore`. Only the path rule is waived; every content check still runs on the file.
-- `lineAllow`: `entries` in `policy.json` waive `private-path`, `hostname` or `private-ip` for one exact line (file glob plus sha256 of the line text, a written reason), only under `test/`, `tests/` or `docs/`. A `spillproof-allow` comment inside the scanned tree is ignored: only the operator's policy file can allow anything. Get the hash with `node -e "import('./src/policy.mjs').then(m=>console.log(m.lineHash(process.argv[1])))" '<the line>'`. Never honored for the word list, pattern file, secrets or the new email/Tailscale rules.
 - `packageAllow` (`--package`, or `packageMode` in the config): extra path allowances used only in package mode, for what a package ships: the `.changeset/` folder, each vendored tools folder named in the settings file's `packageAllowDirs` (folder names at the root, such as `[".tools"]`), and font files (`.woff`, `.woff2`, `.ttf`, `.otf`, by exact extension; also exempt from `binary-file`). Allowed by file path only: secret-file names (`.env`, `.pem`, keys) and every content check still run, so a secret in the text of an allowed file, or a font-adjacent name such as `inter.woff2.env`, is still a finding. Default mode ignores this list.
-- `placeholderUsers`: the one-letter placeholder account `u`.
-- `hostnameIgnore`: file names that look like hosts: `env.local` (from the dotenv file name .env.local) and `settings.local` (from Claude Code's settings.local.json).
 
 The word-list generator drops ordinary English words and their plurals (system dictionary, else a built-in list) and all-letter tokens under 5 characters before hashing, and prints only the new count.
-- `fileRuleAllow` (J2b): waives `private-path`, `hostname` or `private-ip` for one named file (tree and history), for synthetic examples in test files that cannot carry a marker. Exact path, written reason, never the word list or secrets.
 - `lockfileAllow` (J2b): waives `other-lockfile` for one exact path (the root `uv.lock` of a shipped Python port).

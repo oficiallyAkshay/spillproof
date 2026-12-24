@@ -1,0 +1,44 @@
+// The commit-time checks. pre-commit reads the staged changes, commit-msg reads the message. Both use gitleaks with the public rules
+// and the private list from the owner's command, fetched at that moment and held in memory (never a file). When the list cannot be
+// read in time they warn and let the commit through, because the pre-push check still stops it. In a repository named private
+// (settings key privateRepoNames) only the keys of gitleaks are looked for.
+import path from 'node:path';
+import { git } from './files.mjs';
+import { diffAdded } from './diffscan.mjs';
+import { textFindings, gitleaksFault } from './gitleaks.mjs';
+import { readPrivate, privateToml } from './privaterules.mjs';
+
+export const COMMIT_LIST_WAIT_MS = 800;
+
+const repoNameOf = (dir) => { const r = git(dir, ['remote', 'get-url', 'origin']); return r.status === 0 ? path.basename(r.stdout.trim().replace(/\.git$/, '')).toLowerCase() : ''; };
+
+// { code, lines }: code 1 refuses, 0 lets the commit through. `texts` is [[label, text]].
+function judge({ dir, texts, opts = {}, env = process.env }) {
+  const say = []; if (!texts.length) return { code: 0, lines: say };
+  const priv = (opts.privateRepoNames || []).map((n) => n.toLowerCase()).includes(repoNameOf(dir));
+  const command = opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
+  let extraToml;
+  if (!priv && command) {
+    const l = readPrivate({ command }, env, COMMIT_LIST_WAIT_MS);
+    if (l.fault) say.push('warning: the private list could not be read in time: the push check will still read it'); else extraToml = privateToml(l.lines);
+  } else if (!priv) say.push('warning: no private list is set: the push check reads the public rules only');
+  const tool = gitleaksFault(); if (tool) { say.push(`warning: ${tool.split('.')[0]}: the push check will still run`); return { code: 0, lines: say }; }
+  const r = textFindings(texts, env, extraToml, priv ? 'keys' : undefined);
+  if (r.fault) { say.push('warning: gitleaks failed: the push check will still run'); return { code: 0, lines: say }; }
+  for (const f of r.findings) say.push(`${f.rule} ${f.file}`);
+  return { code: r.findings.length ? 1 : 0, lines: r.findings.length ? [...say, `FAIL (${r.findings.length} finding${r.findings.length === 1 ? '' : 's'})`] : say };
+}
+
+// The staged changes: each file's added lines, as one text for each file.
+export function runPreCommit({ dir, opts, env }) {
+  const d = git(dir, ['diff', '--cached', '-U0', '--no-color', '--no-ext-diff', '--no-renames']);
+  if (d.status !== 0) return { code: 0, lines: ['warning: the staged changes could not be read: the push check will still run'] };
+  const by = new Map();
+  for (const e of diffAdded(d.stdout.split('\n'))) { if (e.text === undefined) { if (!by.has(e.file)) by.set(e.file, []); } else (by.get(e.file) || by.set(e.file, []).get(e.file)).push(e.text); }
+  return judge({ dir, texts: [...by].filter(([f, t]) => f !== '/dev/null' && t.length).map(([f, t]) => [`staged:${f}`, t.join('\n')]), opts, env });
+}
+
+export function runCommitMsg({ dir, file, opts, env, read }) {
+  let text; try { text = read(file); } catch { return { code: 0, lines: ['warning: the commit message could not be read'] }; }
+  return judge({ dir, texts: [['commit-message', text]], opts, env });
+}

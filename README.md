@@ -45,6 +45,10 @@ private-word README.md:5
 FAIL (6 findings)
 ```
 
+## Hooks, CI and audits
+
+`spillproof --setup --private-list-command '<a command that prints your private list, one word or pattern on each line>'` installs pre-commit, commit-msg and pre-push hooks for every repository of the machine and keeps hooks that were there. `spillproof --audit .` reads a whole repository and its history at any time, and `spillproof --before-public .` is the same audit that stops when no private list is set. `spillproof --ci` checks a pull request with the public rules only ([guide](docs/guide.md), [reference](docs/reference.md)).
+
 ## Fit
 
 Use it when:

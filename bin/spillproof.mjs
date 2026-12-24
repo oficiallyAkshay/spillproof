@@ -11,21 +11,38 @@ import { plantedLeakCheck } from '../src/plantcheck.mjs';
 import { runDiff } from '../src/diffscan.mjs';
 import { installHook } from '../src/hookinstall.mjs';
 import { settingsFault } from '../src/settings.mjs';
-import { runPush, pushReport, loadPushConfig, readHead } from '../src/push.mjs';
-import { approveRead, showRead } from '../src/reading.mjs';
-import { setupConfigRepo, withDefaultList, ghRunner, tailnetName } from '../src/configrepo.mjs';
+import { runPush, pushReport, loadPushConfig } from '../src/push.mjs';
+import { setup } from '../src/setup.mjs';
+import { runPreCommit, runCommitMsg } from '../src/precommit.mjs';
 
 const NAME = 'spillproof';
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [repo] | --read-commit [repo] [--config file.json] | --show-read <id> | --approve-read <id> | --install-hook [repo] | --setup [owner] | --selfcheck`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --install-hook [repo] | --setup [--private-list-command cmd] | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path] | --before-public [path] | --selfcheck`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, setup: { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, 'read-commit': { type: 'boolean' }, 'show-read': { type: 'string' }, 'approve-read': { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, rules: { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
 if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not both', USAGE);
 // --ci screens the commits a pull request or a push adds (head, not base) by the general rules only. It takes no private list,
 // no hashes and no settings file, and refuses to start when it is given one, by flag or by environment.
+// --setup: one command installs the pre-commit, commit-msg and pre-push hooks for every repository of this machine.
+if (flags.setup) {
+  const home = process.env.SPILLPROOF_HOME || (process.env.HOME ? path.join(process.env.HOME, '.spillproof') : '');
+  const r = setup({ home, privateListCommand: flags['private-list-command'] });
+  if (!r.ok) usageFail(NAME, r.message, USAGE);
+  console.log(`${NAME}: ${r.message}`);
+  process.exit(0);
+}
+// --pre-commit and --commit-msg warn and let the commit through when they cannot do their work: the pre-push check still stops it.
+if (flags['pre-commit'] || flags['commit-msg'] !== undefined) {
+  const cfg = loadPushConfig(flags.config);
+  const opts = cfg.fault ? {} : cfg.opts;
+  const dir = path.resolve(flags.repo || positionals[0] || '.');
+  const res = flags['pre-commit'] ? runPreCommit({ dir, opts }) : runCommitMsg({ dir, file: flags['commit-msg'], opts, env: process.env, read: (f) => fs.readFileSync(f, 'utf8') });
+  for (const l of res.lines) console.error(`${NAME} ${flags['pre-commit'] ? 'pre-commit' : 'commit-msg'}: ${l}`);
+  process.exit(res.code);
+}
 if (flags.ci) {
   const given = ['config', 'wordlist', 'hashes'].filter((o) => flags[o] !== undefined).map((o) => `--${o}`);
   const envGiven = ['SPILLPROOF_WORDLIST', 'SPILLPROOF_HOME', 'SPILLPROOF_PRIVATE_LIST', 'SPILLPROOF_CONFIG'].filter((v) => process.env[v]);
@@ -36,7 +53,7 @@ if (flags.ci) {
   const repo = path.resolve(positionals[0] || '.');
   const say = (l) => console.error(`${NAME} ci: ${l}`);
   const headRef = flags.head || 'HEAD';
-  const res = runPush({ dir: repo, lines: `${headRef} ${headRef} refs/heads/ci ${base || '0'.repeat(40)}\n`, opts: { ci: { base }, findingsDir: fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-ci-')) } });
+  const res = runPush({ dir: repo, lines: `${headRef} ${headRef} refs/heads/ci ${base || '0'.repeat(40)}\n`, opts: { ci: { base, rules: flags.rules ? path.resolve(flags.rules) : '' }, findingsDir: fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-ci-')) } });
   delete res.record;
   for (const l of pushReport(res)) say(l);
   process.exit(res.pass ? 0 : 1);
@@ -57,33 +74,6 @@ if (flags.push) {
   const res = runPush({ dir: repo, lines, remote: flags.remote || '', url: flags.url || '', opts: cfg.opts });
   for (const l of pushReport(res)) say(l);
   process.exit(res.pass ? 0 : 1);
-}
-// The reading step: --read-commit is the post-commit hook (silent, never stops a commit); the two others work on a held text.
-if (flags['read-commit']) {
-  const cfg = loadPushConfig(flags.config);
-  try { if (!cfg.fault) readHead({ dir: path.resolve(positionals[0] || '.'), opts: cfg.opts }); } catch { /* the push reads it again */ }
-  process.exit(0);
-}
-if (flags['show-read'] !== undefined || flags['approve-read'] !== undefined) {
-  const r = flags['show-read'] !== undefined ? showRead(flags['show-read']) : approveRead(flags['approve-read']);
-  if (!r.ok) usageFail(NAME, r.message, USAGE);
-  console.log(r.message);
-  process.exit(0);
-}
-if (flags.setup) {
-  const gh = ghRunner();
-  let owner = positionals[0];
-  if (!owner) { const u = gh(['api', 'user', '--jq', '.login']); owner = u.status === 0 ? u.stdout.trim() : ''; }
-  if (!owner) usageFail(NAME, 'no owner: give a user or organization name, or sign in with gh', USAGE);
-  // The prompts go to the person's own terminal (standard error); a value shows there and nowhere else.
-  const tty = process.stdin.isTTY;
-  const askSync = (q) => { const r = spawnSync('/bin/sh', ['-c', 'printf "%s [y/N] " "$1" >&2; IFS= read -r a < /dev/tty; printf "%s" "$a"', 'sh', q], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] }); return /^y/i.test(r.stdout || ''); };
-  const res = setupConfigRepo({
-    owner, gh, tailnet: tailnetName(), log: (l) => console.log(`${NAME}: ${l}`),
-    confirm: (p) => (tty ? askSync(`make the private repository ${p.repo}?`) : false),
-    ask: (c) => (tty ? askSync(`add this ${c.kind} to your list: ${c.value}?`) : false),
-  });
-  process.exit(res.ok ? 0 : 1);
 }
 if (flags['install-hook']) {
   const r = installHook(positionals[0] || '.');
@@ -112,6 +102,8 @@ if (flags.config) {
 }
 if (flags['allow-no-wordlist']) opts.allowNoWordlist = true;
 if (flags.package) opts.packageMode = true;
+// --audit reads the whole tree and history at any time; --before-public is the same audit and refuses to run without a private list. Run it before a repository goes public (GitHub has no hook for that switch).
+if (flags.audit || flags['before-public']) { opts.requirePrivateList = Boolean(flags['before-public']); }
 const json = flags.json;
 const report = flags.report;
 const target = positionals[0];

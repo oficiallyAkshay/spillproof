@@ -6,9 +6,9 @@ import { spawnSync } from 'node:child_process';
 export const PRIVATE_RULE_ID = 'private-word';
 
 // { lines } or { fault }. The command answers with the list on standard output; no answer, a failed command or an empty list is a fault.
-export function readPrivateList(command, env = process.env) {
+export function readPrivateList(command, env = process.env, timeout = 30000) {
   if (!command || typeof command !== 'string') return { fault: 'no command is set that gives the private list: set SPILLPROOF_PRIVATE_LIST_COMMAND' };
-  const r = spawnSync('/bin/sh', ['-c', command], { env, encoding: 'utf8', timeout: 30000, maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] });
+  const r = spawnSync('/bin/sh', ['-c', command], { env, encoding: 'utf8', timeout, maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] });
   if (r.error || r.status !== 0) return { fault: 'the command that gives the private list did not answer: fix it, then run again' };
   const lines = r.stdout.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   if (!lines.length) return { fault: 'the command that gives the private list answered with no entry: fix it, then run again' };
@@ -23,3 +23,8 @@ export function readPrivateList(command, env = process.env) {
 export function privateToml(lines) {
   return `\n[[rules]]\nid = "${PRIVATE_RULE_ID}"\ndescription = "an entry of the private list"\nregex = '''(?i)(?:${lines.map((l) => `(?:${l})`).join('|')})'''\n`;
 }
+
+// The one small interface every private source answers: read({ ...settings }, env, timeout) -> { lines } or { fault }.
+// Only the command source is built here; another source is its own change and adds one entry.
+export const PRIVATE_SOURCES = { command: (cfg, env, timeout) => readPrivateList(cfg.command, env, timeout) };
+export const readPrivate = (cfg, env, timeout) => (PRIVATE_SOURCES[cfg?.type || 'command'] || (() => ({ fault: 'the private list source is not known' })))(cfg, env, timeout);

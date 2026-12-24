@@ -236,7 +236,7 @@ test('a private word in a file name, a commit message, an author name or an anno
   const cases = {
     'file name': (w) => { write(w.work, `src/${WORD}.mjs`, 'export const a = 1;\n'); commit(w.work, 'add'); return null; },
     'commit message': (w) => { write(w.work, 'src/m.mjs', 'export const m = 1;\n'); commit(w.work, `about ${WORD}`); return null; },
-    'author email': (w) => { write(w.work, 'src/m.mjs', 'export const m = 1;\n'); commit(w.work, 'add', { name: 'someone', email: 'someone@gmail.com' }); return null; },
+    'author email': (w) => { write(w.work, 'src/m.mjs', 'export const m = 1;\n'); commit(w.work, 'add', { name: 'someone', email: ['someone', 'gmail.com'].join('@') }); return null; },
     'tag message': (w) => { sh(w.work, ['tag', '-a', 'v1', '-m', `release ${WORD}`]); return 'refs/tags/v1'; },
   };
   for (const [name, make] of Object.entries(cases)) {

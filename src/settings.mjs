@@ -2,9 +2,9 @@ import { fakeAllowFault } from './contacts.mjs';
 // The settings file's keys, checked in one place for the gate (bin/spillproof.mjs) and the session hook (src/session.mjs).
 // Only the keys the README documents are allowed. Any other key (an internal option such as noRealWordlist, or a
 // misspelling such as patternfile) is an error instead of a silent change to a check. privateRepos is read by the session hook only.
-export const CONFIG_KEYS = new Set(['allowNoWordlist', 'patternFile', 'packageMode', 'privateRepos', 'wordlistSettings', 'allowedNames', 'allowedEmails', 'packageAllowDirs', 'ownRootBranches', 'publicContacts', 'fakeAllow', 'readCommand', 'askCommand', 'ticketTeams', 'titleList', 'privateRepoNames']);
+export const CONFIG_KEYS = new Set(['allowNoWordlist', 'privateListCommand', 'patternFile', 'packageMode', 'privateRepos', 'wordlistSettings', 'allowedNames', 'allowedEmails', 'packageAllowDirs', 'ownRootBranches', 'publicContacts', 'fakeAllow', 'ticketTeams', 'titleList', 'privateRepoNames']);
 // Lists of strings; a packageAllowDirs entry is one folder name at the root (no slash, no wildcard).
-const LIST_KEYS = ['allowedNames', 'allowedEmails', 'packageAllowDirs', 'privateRepos', 'ownRootBranches', 'publicContacts', 'readCommand', 'askCommand', 'ticketTeams', 'privateRepoNames'];
+const LIST_KEYS = ['allowedNames', 'allowedEmails', 'packageAllowDirs', 'privateRepos', 'ownRootBranches', 'publicContacts', 'ticketTeams', 'privateRepoNames'];
 
 // The fault of a parsed settings object as one line, or null when it is sound. `label` names the file in the line.
 export function settingsFault(opts, label) {
@@ -17,6 +17,7 @@ export function settingsFault(opts, label) {
       return `${label} key ${k} must be a list of ${k === 'packageAllowDirs' ? 'folder names' : 'strings'}`;
     }
   }
+  if (opts.privateListCommand !== undefined && (typeof opts.privateListCommand !== 'string' || !opts.privateListCommand)) return `${label} key privateListCommand must be a command`;
   if (opts.titleList !== undefined && (typeof opts.titleList !== 'string' || !opts.titleList)) return `${label} key titleList must be a file path`;
   if (opts.fakeAllow !== undefined) { const f = fakeAllowFault(opts.fakeAllow); if (f) return `${label} key ${f}`; }
   return null;

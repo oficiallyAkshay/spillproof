@@ -32,17 +32,6 @@ for (const a of policyJson.pathAllow) {
     for (const r of a.rules) assert.ok(pathAllowed(full, f, r) && !pathAllowed(policy, f, r), `${a.id} ${r}`);
   });
 }
-test('removing the hostname ignore brings back hostname', () => {
-  const dir = path.join(A2, 'pass', 'dotenv-name');
-  assert.deepEqual(lineRules(dir, loadPolicy()), []);
-  assert.ok(lineRules(dir, without('hostnameIgnore', () => true)).some((x) => x.startsWith('hostname@')));
-});
-test('the Claude Code settings file name passes, and removing its hostname ignore brings back hostname', () => {
-  const t = mk('host-'); fs.cpSync(CLEAN, t, { recursive: true });
-  fs.writeFileSync(path.join(t, 'settings.mjs'), 'export const file = join(repo, ".claude", "settings.local.json");\n');
-  assert.deepEqual(runGate(candidate([t]), gateOpts()).findings, []);
-  assert.deepEqual(lineRules(t, without('hostnameIgnore', (x) => x === 'settings.local')), [['hostname', 'settings.mjs:1'].join('@')]);
-});
 test('a PostHog project key passes gitleaks, and the same value without its phc_ prefix still fires', () => {
   const t = mk('phc-'); fs.cpSync(CLEAN, t, { recursive: true });
   fs.writeFileSync(path.join(t, 'metrics.mjs'), `export const KEY = "${['phc', PHC].join('_')}";\n`);
@@ -52,9 +41,6 @@ test('a PostHog project key passes gitleaks, and the same value without its phc_
 });
 test('policy.json lists every allowance with a reason', () => {
   for (const a of policyJson.pathAllow) assert.ok(a.id && a.glob && a.rules.length && a.reason.length > 8, a.id);
-  for (const a of policyJson.hostnameIgnore) assert.ok(a.reason.length > 8);
-  assert.deepEqual(policyJson.lineAllow.rules.sort(), ['hostname', 'private-ip', 'private-path']);
-  assert.deepEqual(policyJson.lineAllow.onlyUnder.sort(), ['docs/', 'test/', 'tests/']);
 });
 
 // ---- planted leaks near the allowances (fixtures/ is frozen and untouched)
@@ -104,7 +90,7 @@ const readmeBullet = (key) => {
 };
 const codeSpans = (line) => line.split(':').slice(1).join(':').match(/`[^`]+`/g).map((s) => s.slice(1, -1));
 
-for (const [key, field] of [['pathAllow', 'glob'], ['hostnameIgnore', 'name']]) {
+for (const [key, field] of [['pathAllow', 'glob']]) {
   test(`reference ${key} bullet lists exactly the entries in policy.json`, () => {
     assert.deepEqual([...new Set(codeSpans(readmeBullet(key)))].sort(), policyJson[key].map((e) => e[field]).sort());
   });

@@ -1,0 +1,21 @@
+#!/bin/sh
+# spillproof hook, written by `spillproof --setup` under the names pre-commit, commit-msg and pre-push. It runs the check for its
+# name, then any hook of the same name that was there before (the repository's own, and the folder core.hooksPath named before).
+name=$(basename "$0")
+node_bin="NODE_BIN"
+cli="CLI"
+chain="CHAIN"
+input=$(mktemp) || exit 1
+trap 'rm -f "$input"' EXIT
+cat > "$input"
+top=$(git rev-parse --show-toplevel 2>/dev/null) || top=$(pwd)
+case "$name" in
+  pre-commit) "$node_bin" "$cli" --pre-commit "$top" ;;
+  commit-msg) "$node_bin" "$cli" --commit-msg "$1" --repo "$top" ;;
+  pre-push) "$node_bin" "$cli" --push "$top" --remote "${1:-}" --url "${2:-}" < "$input" ;;
+  *) exit 0 ;;
+esac || exit 1
+for dir in "$(git rev-parse --git-path hooks 2>/dev/null)" "$chain"; do
+  [ -n "$dir" ] && [ -x "$dir/$name" ] && [ "$dir/$name" != "$0" ] && { "$dir/$name" "$@" < "$input" || exit $?; }
+done
+exit 0

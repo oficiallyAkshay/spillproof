@@ -183,16 +183,6 @@ test('a pattern line that does not compile fails the gate with its line number; 
   assert.ok(!JSON.stringify(res).includes('zqx(unclosed') && !JSON.stringify(res).includes(pf));
 });
 
-test('private-ip: addresses in the four private ranges hit; version strings, longer dotted numbers and the standard range names pass', () => {
-  const scan = makeTextScanner();
-  const hit = (t) => scan(t).includes('private-ip');
-  // Addresses are built from parts so that this file does not trip the gate it tests.
-  const ip = (...o) => o.join('.');
-  for (const t of [`host ${ip(10, 0, 4, 7)}`, `ip=${ip(10, 255, 255, 255)}.`, `(${ip(169, 254, 1, 1)})`, `x ${ip(172, 16, 0, 1)}`, `x ${ip(172, 31, 9, 9)}`, `ip ${ip(192, 168, 1, 20)}`, `net ${ip(10, 0, 0, 0)}/9`, `net ${ip(192, 168, 1, 0)}/24`]) assert.ok(hit(t), t);
-  for (const r of ['10.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16']) assert.ok(!hit(`ranges ${r}, more`), r);
-  for (const t of ['1.10.0.1', '1.10.0.1.5', '10.0.0.1.2', 'v10.0.0.1.2', '10.0.0.256', '10.0.0', '169.254.1', '1169.254.1.1', 'host 11.0.4.7', 'x 172.32.0.1']) assert.ok(!hit(t), t);
-});
-
 test('image metadata: png tEXt, jpg COM, svg metadata are flagged; exiftool absence is reported', () => {
   const dir = candidate([CLEAN], { git: false });
   const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xfe, 0x00, 0x08]), Buffer.from('FAKE12'), Buffer.from([0xff, 0xd9])]);

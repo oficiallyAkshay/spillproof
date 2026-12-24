@@ -1,6 +1,6 @@
 // The screen command's rules: one payload about to be published, one place, a verdict.
-// It wraps the general text rules (private word list, paths, hosts, personal emails), the file allowlist, key shapes
-// and a picture check by hash. Node only: no gitleaks, no network. Findings carry a rule id, the place and a line number,
+// It wraps the hashed word list, the file allowlist and a picture check by hash; the public rules, the keys and the private list
+// are gitleaks' (bin/screen.mjs). No network. Findings carry a rule id, the place and a line number,
 // never the matched text.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -10,20 +10,6 @@ import { checkPath, IMAGE_EXT } from './allowlist.mjs';
 
 export const PLACES = ['contents', 'filename', 'commit-message', 'branch-name', 'author-email', 'pr-text', 'pr-comment'];
 
-// Key shapes are built from pieces so no line of this file is itself key-shaped.
-const j = (...p) => new RegExp(p.join(''));
-const KEY_SHAPES = [
-  j('s', 'k-[A-Za-z0-9_-]{20,}'),
-  j('s', 'k_(?:live|test)_[A-Za-z0-9]{16,}'),
-  j('gh', '[pousr]_[A-Za-z0-9]{30,}'),
-  j('github', '_pat_[A-Za-z0-9_]{30,}'),
-  j('xo', 'x[abprs]-[A-Za-z0-9-]{10,}'),
-  j('AK', 'IA[0-9A-Z]{16}'),
-  j('AI', 'za[0-9A-Za-z_-]{35}'),
-  j('npm', '_[A-Za-z0-9]{30,}'),
-  j('-----BEGIN ', '[A-Z ]*PRIVATE KEY-----'),
-  j('eyJ', '[A-Za-z0-9_-]{8,}\\.eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}'),
-];
 const SIGNATURES = [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from([0xff, 0xd8, 0xff]), Buffer.from('GIF87a'), Buffer.from('GIF89a')];
 const DATA_URI = /data:image\/[a-z0-9.+-]+;base64,([A-Za-z0-9+/=]+)/gi;
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
@@ -88,7 +74,6 @@ export function screenPayload(place, buf, { screen, approved = new Set() }) {
     const em = /^(?:Author|Commit|From):\s.*<([^>@\s]+)@[^>\s]+>/.exec(l);
     if (em && isImageName(em[1])) add('unapproved-picture', n);
     for (const r of screen.scan(l)) add(r, n);
-    for (const re of KEY_SHAPES) if (re.test(l)) { add('key', n); break; }
   });
   closeBin();
   // A picture is allowed only when its whole bytes are on the approved list.

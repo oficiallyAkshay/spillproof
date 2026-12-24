@@ -7,7 +7,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../src/selfcheck.mjs';
-import { makeTextScanner } from '../src/content.mjs';
 import { mk } from './helpers.mjs';
 import { ipOf, homeOf, winHomeOf } from './plants.mjs';
 
@@ -23,7 +22,7 @@ const KINDS = {
   'personal-email': [[`mail ${['zed.fake', 'gmail.com'].join('@')}`, `mail ${['zedfake', 'icloud.com'].join('@')}`], [`mail ${['noreply', 'gmail.com'].join('@')}`, `mail ${['team', 'example.org'].join('@')}`]],
 };
 // What the old scan did that gitleaks plus the public rules does not (named in docs/comparison.md).
-const LOST = ['a line waived by its hash (policy lineAllow)', 'the allowed-users setting', 'the policy placeholder users and ignored host names', 'a code property named local, lan or internal in a code file'];
+const LOST = ['a line waived by its hash', 'the allowed-users setting', 'the policy placeholder users and ignored host names', 'a code property named local, lan or internal in a code file', 'a generic sk- key shape'];
 
 const gitleaks = (text) => {
   const dir = mk('pub-'); fs.writeFileSync(path.join(dir, 'f.txt'), `${text}\n`);
@@ -32,16 +31,13 @@ const gitleaks = (text) => {
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(fs.readFileSync(report, 'utf8') || '[]').map((e) => e.RuleID);
 };
-const oldScan = makeTextScanner({});
 
 for (const [kind, [bad, good]] of Object.entries(KINDS)) {
-  test(`${kind}: gitleaks with the public rules catches what the old scan caught, and passes what it passed`, () => {
+  test(`${kind}: gitleaks with the public rules catches its bad lines and passes its clean lines`, () => {
     for (const t of bad) {
-      assert.ok(oldScan(t).includes(kind), `old scan misses ${kind}`);
       assert.ok(gitleaks(t).includes(kind), `gitleaks misses ${kind}`);
     }
     for (const t of good) {
-      if (kind !== 'hostname') assert.ok(!oldScan(t).includes(kind), `old scan flags a clean line of ${kind}`); // hostname: its clean names come from policy.json
       assert.deepEqual(gitleaks(t).filter((r) => r === kind), [], `gitleaks flags a clean line of ${kind}`);
     }
   });
@@ -54,4 +50,4 @@ test('a finding of the public rules never holds the matched text', () => {
   assert.ok(!r.stdout.includes(secret));
 });
 
-test('the losses are named', () => { assert.equal(LOST.length, 4); });
+test('the losses are named', () => { assert.equal(LOST.length, 5); });

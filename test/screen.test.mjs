@@ -14,7 +14,7 @@ const WORD = 'zebrafinch';
 const LIST = path.join(tmp, 'list'); writeWordlist(LIST, '00112233445566778899aabbccddeeff', [WORD]);
 const rand = (n) => crypto.randomBytes(n);
 const PNG = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), rand(32)]);
-const KEY = ['s', 'k-', rand(12).toString('hex')].join('');
+const KEY = ['gh', 'p_', rand(18).toString('hex')].join('');
 const APPROVED = path.join(tmp, 'approved'); fs.writeFileSync(APPROVED, `# approved\n${crypto.createHash('sha256').update(PNG).digest('hex')}\n`);
 const run = (args, input, env = {}) => spawnSync(process.execPath, [BIN, ...args], { input, encoding: 'utf8', env: { PATH: process.env.PATH, SPILLPROOF_WORDLIST: LIST, ...env } });
 
