@@ -119,3 +119,17 @@ test('an exception needs a reason', () => {
   assert.deepEqual(parseConfig('aaa-term\n', 'aaa-term\tbecause\n').words, []);
   assert.deepEqual(parseConfig('aaa-term\n', 'aaa-term\t\n').words, ['aaa-term']);
 });
+
+test('a scan reads the list held in memory, and no entry of it is in the output', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { runGate } = await import('../src/gate.mjs');
+  const g = fakeGh({ repo: 'private', files: { 'words.txt': `${SECRET}\n` } });
+  const d = withDefaultList({ opts: {}, env: { HOME: '/nowhere' }, remoteUrl: `https://github.com/${OWNER}/app`, gh: g.gh });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-cfg-'));
+  fs.writeFileSync(path.join(dir, 'a.txt'), `hello ${SECRET} there\n`);
+  const res = runGate(dir, { ...d.opts, noGitleaks: true });
+  const out = JSON.stringify(res);
+  assert.ok(res.findings.length > 0);
+  assert.ok(!out.includes(SECRET));
+  fs.rmSync(dir, { recursive: true, force: true });
+});

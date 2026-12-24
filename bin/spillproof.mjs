@@ -132,6 +132,13 @@ if (flags.diff !== undefined) {
     usageFail(NAME, why, USAGE);
   }
 }
+// With nothing set, a scan of a repository reads the private list from its owner's config repository; a public one stops it.
+if (flags.diff === undefined) {
+  const g = spawnSync('git', ['-C', target, 'remote', 'get-url', 'origin'], { encoding: 'utf8' });
+  const dl = withDefaultList({ opts, dir: target, remoteUrl: g.status === 0 ? g.stdout.trim() : '', exists: fs.existsSync });
+  if (dl.fault) { console.error(`${NAME}: refused: ${dl.fault}`); process.exit(2); }
+  opts = dl.opts;
+}
 const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, wordlistSettings: opts.wordlistSettings, classes: { titleList: opts.titleList, ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } }) : runGate(target, opts);
 // A tool fault (gitleaks missing) is not a finding: its line goes to standard error, and the findings found anyway are still
 // reported. Exit 1 when there are findings, 2 when the fault is the only problem.
