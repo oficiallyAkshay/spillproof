@@ -51,7 +51,7 @@ export function runGate(target, opts = {}) {
   // A gate that silently skips the private word check is not a gate: a missing, empty or stale list is a finding.
   // Only a missing list may be skipped, and only when the operator says so.
   if (!opts.noRealWordlist) {
-    const real = openPrivateList(opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings));
+    const real = openPrivateList(opts.wordlistText !== undefined ? { text: opts.wordlistText } : opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings));
     if (real.list) lists.push(real.list);
     else if (real.rule === 'wordlist-missing' && opts.allowNoWordlist) notes.push(`no private word list found: word check skipped (--allow-no-wordlist; ${real.why})`);
     else { add(real.rule, 'wordlist', 0); notes.push(real.why); }
@@ -66,7 +66,7 @@ export function runGate(target, opts = {}) {
   const policy = packPolicy && repo.pathAllow.length ? { ...packPolicy, pathAllow: [...packPolicy.pathAllow, ...repo.pathAllow] } : packPolicy;
   if (opts.packageMode) notes.push('package mode: package allow list applied (path rules only)');
   // A configured pattern file that cannot be read, or a line of it that does not compile, is a finding named by role, never by path.
-  const pat = loadPatterns(opts.patternFile);
+  const pat = loadPatterns(opts.patternFile, opts.patternText);
   for (const p of pat.problems) add(p.rule, 'pattern-file', p.line);
   const scan = makeTextScanner({ lists, patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, titleList: opts.titleList, privateRepoNames: opts.privateRepoNames } });
   for (const p of scan.problems) add(p.rule, 'settings', p.line);
