@@ -1,7 +1,7 @@
 // The default place of the private list: the GitHub repository <owner>/<owner>-spillproof-config, private, owned by the
 // user or organization that owns the repository being checked. Setup makes it; every check reads it.
 //   words.txt       one word or pattern a line (a line that starts with re: is a pattern); lines that start with # are comments
-//   exceptions.txt  one `term | reason` a line; a listed term is taken out of words.txt, and a reason is required
+//   exceptions.txt  one term, a tab, then its reason, a line (a `|` also parts them); a listed term is taken out of words.txt, and a reason is required
 //   README.md       what goes where
 // GitHub is reached only through the user's own `gh` program, never by this package. A public config repository is never read,
 // and nothing here prints an entry of a list: output holds rules, counts and kinds only.
@@ -47,8 +47,9 @@ export function parseConfig(wordsText, exceptionsText = '') {
   const words = []; const patterns = []; const skipped = new Set();
   for (const raw of String(exceptionsText).split('\n')) {
     const l = raw.trim(); if (!l || l.startsWith('#')) continue;
-    const [term, ...why] = l.split('|');
-    if (term.trim() && why.join('|').trim()) skipped.add(normalizeText(term.trim()));
+    const cut = l.search(/\t|\|/);
+    const term = cut < 0 ? l : l.slice(0, cut); const why = cut < 0 ? '' : l.slice(cut + 1);
+    if (term.trim() && why.trim()) skipped.add(normalizeText(term.trim()));
   }
   for (const raw of String(wordsText).split('\n')) {
     const l = raw.trim(); if (!l || l.startsWith('#')) continue;
@@ -110,16 +111,16 @@ const WORDS_HEAD = `# One word or pattern a line. Lines that start with # are co
 # A plain line is a word, name or path that must never reach a public place.
 # A line that starts with re: is a regular expression (case-insensitive).
 `;
-const EXCEPTIONS_TEXT = `# One term a line, then | and the reason it is allowed. A term listed here is taken out of words.txt.
+const EXCEPTIONS_TEXT = `# One term a line, then a tab and the reason it is allowed. A term listed here is taken out of words.txt.
 # A line with no reason is ignored.
-# example-term | the reason it is safe to publish
+# example-term<TAB>the reason it is safe to publish
 `;
 const README_TEXT = `# Spillproof config
 
 This repository is private and holds your private list. Never make it public: Spillproof refuses to read a public one.
 
 - words.txt: one word or pattern a line, with short comments. A line that starts with re: is a pattern.
-- exceptions.txt: a term, then |, then the reason it is allowed. A listed term is taken out of words.txt.
+- exceptions.txt: a term, a tab, then the reason it is allowed. A listed term is taken out of words.txt.
 - Keep no key or password here.
 
 Setup made this repository once. Run it again on another machine: it changes nothing here.

@@ -116,4 +116,6 @@ test('with nothing set the list is read from the default repository, in memory; 
 test('an exception needs a reason', () => {
   assert.deepEqual(parseConfig('aaa-term\n', 'aaa-term\n').words, ['aaa-term']);
   assert.deepEqual(parseConfig('aaa-term\n', 'aaa-term | because\n').words, []);
+  assert.deepEqual(parseConfig('aaa-term\n', 'aaa-term\tbecause\n').words, []);
+  assert.deepEqual(parseConfig('aaa-term\n', 'aaa-term\t\n').words, ['aaa-term']);
 });
