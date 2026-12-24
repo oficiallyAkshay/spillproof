@@ -109,7 +109,7 @@ export function runStep(name, { cli = DEFAULT_CLI } = {}) {
     if (r.status !== 1) return { ok: false, why: `the scanner stopped with exit ${r.status}, not a refusal` };
     if (!new RegExp(`refused: ${step.rule}\\b`).test(r.text)) return { ok: false, why: `the scanner refused, but not with the rule ${step.rule}` };
     return { ok: true, why: `the scanner refused the made-up leak with ${step.rule}` };
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
