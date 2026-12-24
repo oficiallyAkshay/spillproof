@@ -9,9 +9,7 @@
   "files": ["bin", "src", "hooks", "policy.json", "README.md", "LICENSE"],
   "scripts": {
     "test": "node --test --test-concurrency=2 test/*.test.mjs",
-    "selfcheck": "node bin/spillproof.mjs --selfcheck",
-    "site": "node site/build.mjs",
-    "preview": "node site/serve.mjs"
+    "selfcheck": "node bin/spillproof.mjs --selfcheck"
   },
   "engines": { "node": ">=20" }
 }
