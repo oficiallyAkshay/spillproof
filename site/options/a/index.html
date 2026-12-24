@@ -1,35 +1,34 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>spillproof: say what is private once</title>
 <meta name="description" content="Define what is private once. Spillproof checks every push in every repository you run, and stops the one that would leak.">
 <style>
-:root{--bg:#0d1110;--bg2:#121816;--panel:#161d1b;--line:#27312e;--ink:#eaf0ea;--soft:#93a39d;--ok:#62c496;--hold:#ffb347;--ser:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+:root{--bg:#0d1110;--bg2:#121816;--panel:#161d1b;--line:#27312e;--ink:#eaf0ea;--soft:#93a39d;--ok:#d7e0da;--hold:#ffb347;--ser:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:400 18px/1.55 var(--ser);overflow-x:hidden}
 a{color:inherit}
 header{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;align-items:center;gap:.7rem;padding:.8rem 1.5rem;background:rgba(13,17,16,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.05)}
-.mark{display:inline-grid;place-items:center;width:28px;height:28px;border:1.5px dashed #6b7c75;border-radius:5px;color:#6b7c75;font:600 8px var(--mono)}
+.mark{display:inline-grid;place-items:center;width:28px;height:28px;border:1.5px dashed #6b7c75;border-radius:5px;color:#6b7c75;font:600 0/0 var(--mono)}
 header b{font:600 1rem var(--mono)}header .r{margin-left:auto;display:flex;gap:1.2rem;align-items:center;font-size:.9rem;color:var(--soft)}
 .btn{display:inline-block;background:var(--hold);color:#1b1305;font:600 .9rem var(--mono);padding:.6rem 1rem;border-radius:4px;text-decoration:none;border:0;cursor:pointer}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .hero{min-height:100vh;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3rem;align-items:center;padding:6rem 1.5rem 4rem;max-width:76rem;margin:0 auto;position:relative}
-.hero:before{content:"";position:absolute;left:50%;top:50%;width:60vw;height:60vw;transform:translate(-30%,-50%);background:radial-gradient(closest-side,rgba(98,196,150,.10),transparent);pointer-events:none}
 h1{font-size:clamp(2.3rem,5vw,4rem);line-height:1.03;margin:0 0 1.2rem;font-weight:600;letter-spacing:-.015em}h1 em{font-style:normal;color:var(--hold)}
 .sub{color:var(--soft);max-width:27rem;margin:0 0 1.6rem}.cta{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center}.cta small{color:var(--soft);font:.8rem var(--mono)}
-.stage{perspective:1400px}.board{transform:rotateX(var(--rx,6deg)) rotateY(var(--ry,-10deg));transform-style:preserve-3d;transition:transform .15s ease-out;position:relative}
+.stage{perspective:1400px}.board{transform:rotateX(var(--rx,6deg)) rotateY(var(--ry,-10deg));transform-style:preserve-3d;position:relative}
 .layer{border:1px solid var(--line);border-radius:6px;background:var(--panel);box-shadow:0 30px 60px -20px rgba(0,0,0,.7)}
 .layer.back{position:absolute;inset:-18px 18px 18px -18px;background:#10150f;opacity:.55;transform:translateZ(-60px)}
 .layer.main{position:relative}
 .bh{display:flex;justify-content:space-between;padding:.7rem 1rem;border-bottom:1px solid var(--line);font:.78rem var(--mono);color:var(--soft)}
 .row{display:flex;align-items:center;gap:.7rem;padding:.38rem 1rem;font:.85rem var(--mono);border-left:3px solid transparent}
 .row i{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}.row s{margin-left:auto;color:var(--soft);text-decoration:none}
-.row.held{background:rgba(255,179,71,.1);border-left-color:var(--hold)}.row.held i{background:var(--hold);box-shadow:0 0 0 4px rgba(255,179,71,.18)}.row.held s{color:var(--hold)}
+.row.flash{outline:1px solid var(--hold);outline-offset:-1px}.row.held{background:rgba(255,179,71,.1);border-left-color:var(--hold)}.row.held i{background:var(--hold);}.row.held s{color:var(--hold)}
 .float{position:absolute;right:-30px;top:-74px;width:min(340px,80%);transform:translateZ(70px);border:1px solid #4a3a1c;background:#1c1710;border-radius:6px;padding:.8rem 1rem;font:.78rem/1.5 var(--mono);box-shadow:0 24px 50px -12px #000;white-space:pre-wrap}
 .float b{color:var(--hold)}
 .wrap{max-width:76rem;margin:0 auto;padding:0 1.5rem}
-.beat{min-height:72vh;padding:5rem 0;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:3rem;align-items:center}
+.beat{min-height:100vh;padding-block:5rem;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:3rem;align-items:center}
 .beat .k{font:.75rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
 .beat h2{font-size:clamp(1.8rem,3.6vw,2.9rem);line-height:1.08;margin:.6rem 0 1rem;font-weight:600}.beat p{color:var(--soft);max-width:26rem}
-.beat .vis{opacity:.15;transform:translateY(40px) scale(.97);transition:opacity .8s,transform .8s}.beat.on .vis{opacity:1;transform:none}
-.dots{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:1.4rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
-.dots span{aspect-ratio:1;border-radius:3px;background:#22302b;transition:background .4s}.dots.lit span{background:#2b5a47}.dots.lit span.pub{background:#6f86b4}
+.js .beat .vis{opacity:.15;transform:translateY(40px) scale(.97);transition:opacity .8s cubic-bezier(.23,1,.32,1),transform .8s cubic-bezier(.23,1,.32,1)}.js .beat.on .vis{opacity:1;transform:none}
+.dots em{font:normal .62rem var(--mono);color:#eaf0ea;padding:.3rem;display:block;overflow:hidden;text-overflow:ellipsis}.dots.lit span.hit em{color:#1b1305}.dots{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:1.4rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.dots span{aspect-ratio:1.6;display:flex;align-items:flex-end;border-radius:3px;background:#22302b;transition:background .4s}.dots.lit span{background:#3a4743}.dots.lit span.pub{background:transparent;box-shadow:inset 0 0 0 2px #93a39d}.dots span.hit{background:var(--hold)!important;box-shadow:none!important}
 .count{font:600 clamp(3rem,8vw,6rem)/1 var(--mono);margin-bottom:.4rem}.count small{font-size:.3em;color:var(--soft);font-weight:400}
 .list{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:1.2rem 1.4rem;font:.95rem/2 var(--mono)}.list div{border-bottom:1px dashed var(--line)}.list div:last-child{border:0}
 .list em{font-style:normal;color:var(--hold)}.list small{color:var(--soft);float:right}
@@ -47,59 +46,56 @@ h1{font-size:clamp(2.3rem,5vw,4rem);line-height:1.03;margin:0 0 1.2rem;font-weig
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;counter-reset:s}
 .step{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:1.1rem 1.2rem;counter-increment:s}
 .step:before{content:counter(s);font:600 .8rem var(--mono);color:var(--hold)}.step p{margin:.4rem 0 .8rem;color:var(--soft);font-size:.95rem}
-.step code{display:block;background:#0a0e0d;border:1px solid var(--line);border-radius:4px;padding:.6rem .8rem;font:.78rem/1.5 var(--mono);word-break:break-all;cursor:pointer}
+.step code[data-done]:after{content:"  Copied";color:var(--hold)}.step code:before{content:"Copy  ";color:var(--soft)}.step code{display:block;background:#0a0e0d;border:1px solid var(--line);border-radius:4px;padding:.6rem .8rem;font:.78rem/1.5 var(--mono);word-break:break-all;cursor:pointer}
+
+.close{padding:7rem 0;text-align:center;background:var(--bg2)}.close h2{font-size:clamp(2rem,4.5vw,3.4rem);margin:0 0 1.5rem;font-weight:600}.close .cta{justify-content:center}
 footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;color:var(--soft);font:.82rem var(--mono)}
-@media(max-width:860px){.hero,.beat,.try{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.beat{min-height:auto;padding:4rem 0}.board{transform:none!important}.float{position:relative;right:0;bottom:0;margin-top:1rem;width:100%;transform:none}.layer.back{display:none}header .r a:not(.btn){display:none}}
+@media(max-width:860px){.hero,.beat,.try{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.beat{min-height:auto;padding-block:4rem}.row small,.list small{float:none;display:block}.list div{line-height:1.5;padding:.5rem 0}.board{transform:none!important}.float{position:relative;right:0;bottom:0;margin-top:1rem;width:100%;transform:none}.layer.back{display:none}header .r a:not(.btn){display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}.board{transform:none!important}}
 </style></head><body>
-<header><span class="mark" data-mark-slot title="The mark goes here">mark</span><b>spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
+<header><span class="mark" data-mark-slot title="The mark goes here" aria-label="Place for the mark"></span><b>Spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
 
 <div class="hero"><div>
 <h1>Say what is private <em>once.</em> Push everywhere.</h1>
-<p class="sub">You build across dozens of repositories, some private, some public. Spillproof reads every push against your own private list and stops the one that would leak.</p>
-<div class="cta"><a class="btn" href="#install">Install</a><a class="btn ghost" href="#try">Try it on a fleet</a><small>MIT · runs on your machine</small></div></div>
+<p class="sub">You build across many repositories, some private, some public. Spillproof reads every push against your own private list and stops the one that would leak.</p>
+<div class="cta"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">View on GitHub</a><a class="btn ghost" href="#install">Install</a><a class="btn ghost" href="#try">Try it on a fleet</a><small>MIT · Runs on your machine</small></div></div>
 <div class="stage"><div class="board" id="board"><div class="layer back"></div>
-<div class="layer main"><div class="bh"><span>fleet · 12 repositories</span><span>3 held</span></div><div id="rows"></div></div>
+<div class="layer main"><div class="bh"><span>Fleet · 12 repositories</span><span>3 held</span></div><div id="rows"></div></div>
 <div class="float" id="fl"></div></div></div></div>
 
 <section data-beat><div class="wrap beat"><div><div class="k">1 · The fleet</div><h2>Twelve repositories. One head to remember what is private.</h2><p>Some stay private. Some go public tomorrow. Every one is a place a private name can slip out.</p></div>
-<div class="vis"><div class="count" id="cnt">0<small> repos</small></div><div class="dots" id="dots"></div><p class="note"><span style="color:#62c496">■</span> private &nbsp; <span style="color:#6f86b4">■</span> public. Same list guards both.</p></div></div></section>
+<div class="vis"><div class="count" id="cnt">0<small> Repos</small></div><div class="dots" id="dots"></div><p class="note"><span style="color:#93a39d">■</span> Private &nbsp; <span style="color:#93a39d">□</span> Public. Amber marks a repository that holds a leak. One list guards both.</p></div></div></section>
 
-<section data-beat><div class="wrap beat"><div><div class="k">2 · The verdicts</div><h2>Every push gets a verdict before it leaves.</h2><p>Your private list is the only rule. Names, folders, addresses, patterns: read by a command you choose, held in memory, never written to disk.</p></div>
-<div class="vis"><div class="list"><div>09:12 api-gateway <small>pushed</small></div><div>09:40 mobile-app <small>pushed</small></div><div>10:03 notes <small><em>held</em> · private-word</small></div><div>11:26 site <small>pushed</small></div><div>13:51 billing <small><em>held</em> · private-word</small></div><div>15:08 infra <small><em>held</em> · private-ip, private-path</small></div><div>16:30 cli <small>pushed</small></div></div><p class="note">Held pushes name the rule, the file and the line. Never the word.</p></div></div></section>
+<section data-beat><div class="wrap beat"><div><div class="k">2 · The verdicts</div><h2>Every push gets a verdict. The leaking one stops.</h2><p>Your private list is the only rule. It reads the files, the full history and what npm would ship, then names the rule, the file and the line. It never prints the word it found.</p></div>
+<div class="vis"><div class="list"><div>09:12 api-gateway <small>Pushed</small></div><div>09:40 mobile-app <small>Pushed</small></div><div>10:03 notes <small><em>Held</em> · private-word</small></div><div>11:26 site <small>Pushed</small></div><div>13:51 billing <small><em>Held</em> · private-word</small></div><div>15:08 infra <small><em>Held</em> · private-ip, private-path</small></div><div>16:30 cli <small>Pushed</small></div></div><p class="note">Held pushes name the rule, the file and the line. Never the word. The list is read from a command you choose and held in memory.</p></div></div></section>
 
-<section data-beat id="stop"><div class="wrap beat"><div><div class="k">3 · The held push</div><h2>The push that would have leaked stops. Nothing else does.</h2><p>It reads the files, the full history and what npm would ship. It names the rule, the file and the line. It never prints the word it found.</p></div>
-<div class="vis"><div class="term" id="term"></div></div></div></section>
+<section class="value" id="try"><div class="wrap"><h2>Try a day across the fleet.</h2><p class="lead">Pick a repository and push it. A held push lights its row on the fleet board above.</p>
+<div class="try"><div class="pick" id="pick"><h3>Repository</h3></div><div class="out" id="out" aria-live="polite"></div></div></div></section>
 
-<section class="value" id="try"><div class="wrap"><h2>Try a day across the fleet.</h2><p class="lead">Pick a repository and see what a push does. The private list holds three made-up names. These repositories are made up too.</p>
-<div class="try"><div class="pick" id="pick"><h3>Repository</h3></div><div class="out" id="out">Choose a repository.</div></div></div></section>
-
-<section class="install" id="install"><div class="wrap"><h2>Three steps. Then forget it.</h2><div class="steps">
+<section class="install" id="install"><div class="wrap"><h2>Three steps. Every repository on this machine is covered.</h2><div class="steps">
 <div class="step"><p>Install it globally.</p><code data-copy>npm install -g spillproof</code></div>
 <div class="step"><p>Point it at your private list: any command that prints one word or pattern a line.</p><code data-copy>spillproof --setup --private-list-command 'cat ~/.spillproof/private.txt'</code></div>
 <div class="step"><p>Push as you always do. The hooks cover every repository on the machine.</p><code data-copy>git push</code></div></div>
 <p class="note">Needs Node 20 and gitleaks on your PATH. Checks run on your machine; nothing is sent anywhere.</p></div></section>
-<footer>spillproof · MIT · <a href="https://github.com/oficiallyAkshay/spillproof">open source on GitHub</a></footer>
+<section class="close"><div class="wrap"><h2>Say it once. Push everywhere.</h2><div class="cta"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">Star on GitHub</a><a class="btn ghost" href="#install">Install</a></div></div></section>
+<footer>Spillproof · MIT · <a href="https://github.com/oficiallyAkshay/spillproof">Open source on GitHub</a></footer>
 
 <script>
-const R=[["api-gateway","ready"],["mobile-app","ready"],["notes","held"],["dotfiles","ready"],["billing","held"],["site","ready"],["infra","held"],["scripts","ready"],["research","ready"],["cli","ready"],["docs","ready"],["sandbox","ready"]];
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentElement.classList.add('js');
+const R=[["api-gateway","Ready"],["mobile-app","Ready"],["notes","Held"],["dotfiles","Ready"],["billing","Held"],["site","Ready"],["infra","Held"],["scripts","Ready"],["research","Ready"],["cli","Ready"],["docs","Ready"],["sandbox","Ready"]];
 const rows=document.getElementById('rows');
-R.forEach(([n,s])=>{const d=document.createElement('div');d.className='row'+(s=='held'?' held':'');d.innerHTML='<i></i>'+n+'<s>'+s+'</s>';rows.appendChild(d)});
+R.forEach(([n,s])=>{const d=document.createElement('div');d.className='row'+(s=='Held'?' held':'');d.innerHTML='<i></i>'+n+'<s>'+s+'</s>';rows.appendChild(d)});
 document.getElementById('fl').innerHTML='<b>push to infra stopped</b>\nprivate-ip    infra/hosts.txt:9\nprivate-path  infra/deploy.sh:2';
-const b=document.getElementById('board');
-addEventListener('pointermove',e=>{if(innerWidth<860)return;b.style.setProperty('--ry',(-10+(e.clientX/innerWidth-.5)*8)+'deg');b.style.setProperty('--rx',(6-(e.clientY/innerHeight-.5)*6)+'deg')});
-const dots=document.getElementById('dots');for(let i=0;i<12;i++){const s=document.createElement('span');if(i%3==2)s.className='pub';dots.appendChild(s)}
-function count(el,to){let n=0;const t=setInterval(()=>{n+=1;if(n>=to){n=to;clearInterval(t)}el.innerHTML=n+'<small> repos</small>'},70)}
-const T=[["$ git push origin main",'d'],["spillproof: reading 214 files and 1,309 commits",'d'],["private-ip   infra/hosts.txt:9",'o'],["private-word infra/README.md:4",'o'],["FAIL (2 findings). Push stopped.",'o'],["",'d'],["$ git push origin main   # in cli",'d'],["spillproof: clean. Pushed.",'g']];
-function type(){const t=document.getElementById('term');t.innerHTML='';let i=0;(function nx(){if(i>=T.length)return;const l=document.createElement('div');l.className=T[i][1];l.textContent=T[i][0]||' ';t.appendChild(l);i++;setTimeout(nx,650)})()}
+const dots=document.getElementById('dots');R.forEach(([n,st],i)=>{const s=document.createElement('span');s.className=(i%3==2?'pub ':'')+(st=='Held'?'hit':'');s.title=n;s.innerHTML='<em>'+n+'</em>';dots.appendChild(s)});
+function count(el,to){let n=0;const t=setInterval(()=>{n+=1;if(n>=to){n=to;clearInterval(t)}el.innerHTML=n+'<small> Repos</small>'},70)}
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!e.target.dataset.d){e.target.dataset.d=1;e.target.classList.add('on');
  if(e.target.querySelector('#dots')){count(document.getElementById('cnt'),12);setTimeout(()=>dots.classList.add('lit'),900)}
- if(e.target.querySelector('#term'))type()}}),{threshold:.35});
+ }}),{threshold:.35});
 document.querySelectorAll('[data-beat] .beat').forEach(x=>io.observe(x));
-const V=[...document.querySelectorAll('.beat .vis')];addEventListener('scroll',()=>{if(innerWidth<860)return;V.forEach(v=>{const r=v.getBoundingClientRect();v.style.translate='0 '+((r.top+r.height/2-innerHeight/2)*-.12)+'px'})},{passive:true});
 const F={"api-gateway":[],"notes":["private-word  notes/2024-q3.md:12","private-word  history:3fa91c2:notes/2024-q3.md:12"],"billing":["private-word  billing/config.yml:3"],"mobile-app":[],"infra":["private-ip  infra/hosts.txt:9","private-path  infra/deploy.sh:2"],"cli":[]};
 const pick=document.getElementById('pick'),out=document.getElementById('out');
-Object.keys(F).forEach(k=>{const bt=document.createElement('button');bt.innerHTML=k+'<span>'+(F[k].length?'has a leak':'clean')+'</span>';bt.onclick=()=>{pick.querySelectorAll('button').forEach(x=>x.classList.remove('sel'));bt.classList.add('sel');run(k)};pick.appendChild(bt)});
-function run(k){const f=F[k];out.textContent='$ git push origin main\nspillproof: reading '+k+', its full history and what npm would ship\n';setTimeout(()=>{out.textContent+=f.length?f.join('\n')+'\nFAIL ('+f.length+' finding'+(f.length>1?'s':'')+'). Push stopped.\nThe private word is never shown.':'clean. Pushed.\nThe other repositories are untouched.'},700)}
-document.querySelectorAll('[data-copy]').forEach(c=>c.onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(c.textContent));
+Object.keys(F).forEach(k=>{const bt=document.createElement('button');bt.innerHTML=k;bt.onclick=()=>{pick.querySelectorAll('button').forEach(x=>x.classList.remove('sel'));bt.classList.add('sel');run(k)};pick.appendChild(bt)});
+function run(k){const f=F[k];document.querySelectorAll('#rows .row').forEach(x=>x.classList.remove('flash'));document.querySelectorAll('#rows .row').forEach(x=>{if(x.textContent.startsWith(k))x.classList.add('flash')});out.textContent='$ git push origin main\nspillproof: reading '+k+', its full history and what npm would ship\n';setTimeout(()=>{out.innerHTML=out.innerHTML+(f.length?'<span class="o">'+f.join('\n')+'\nFAIL ('+f.length+' finding'+(f.length>1?'s':'')+'). Push stopped.</span>\nThe private word is never shown.':'<span class="g">Clean. Pushed.</span>\nThe other repositories are untouched.');document.getElementById('fl').textContent='push to '+k+(f.length?' stopped\n'+f.join('\n'):' went out\nNo findings')},700)}
+document.querySelectorAll('[data-copy]').forEach(c=>{c.tabIndex=0;c.setAttribute('role','button');c.title='Click to copy';const go=()=>{navigator.clipboard&&navigator.clipboard.writeText(c.textContent);c.dataset.done=1;setTimeout(()=>delete c.dataset.done,1400)};c.onclick=go;c.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();go()}}});
+const pb=pick.querySelector('button:nth-of-type(5)');pb&&pb.click();
 </script></body></html>

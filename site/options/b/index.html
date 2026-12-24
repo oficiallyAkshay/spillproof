@@ -5,84 +5,86 @@
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.55 var(--sans);overflow-x:hidden}
 a{color:inherit}
 header{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;align-items:center;gap:.7rem;padding:.9rem 1.6rem;background:rgba(245,241,232,.7);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.mark{display:inline-grid;place-items:center;width:30px;height:30px;border:1.5px dashed #8a8f9c;border-radius:50%;color:#8a8f9c;font:600 8px var(--mono)}
+.mark{display:inline-grid;place-items:center;width:30px;height:30px;border:1.5px dashed #8a8f9c;border-radius:50%;color:#8a8f9c;font:600 0/0 var(--mono)}
 header b{font:600 1.05rem var(--sans);letter-spacing:.01em}header .r{margin-left:auto;display:flex;gap:1.3rem;align-items:center;font-size:.92rem}
 .btn{display:inline-block;background:var(--ink);color:var(--paper);font:600 .92rem var(--sans);padding:.65rem 1.2rem;border-radius:999px;text-decoration:none;border:0;cursor:pointer}
 .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
-.hero{position:relative;min-height:100vh;display:grid;place-items:center;text-align:center;padding:6rem 1.5rem 3rem;overflow:hidden}
-#sky{position:absolute;inset:0;width:100%;height:100%}
-.hero .c{position:relative;max-width:46rem;pointer-events:none}.hero .c *{pointer-events:auto}
-h1{font:600 clamp(2.5rem,6.2vw,5rem)/1 var(--ser);letter-spacing:-.02em;margin:0 0 1.2rem}h1 em{font-style:italic;color:var(--red)}
-.sub{font-size:1.15rem;color:var(--soft);max-width:34rem;margin:0 auto 1.8rem;background:rgba(245,241,232,.8)}
-.cta{display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap}
-.stopcard{position:absolute;right:6%;bottom:9%;background:#fff;border:1.5px solid var(--red);border-radius:10px;padding:.8rem 1rem;font:.8rem/1.6 var(--mono);box-shadow:0 20px 40px -18px rgba(20,33,61,.4);transform:rotate(-1.5deg)}.stopcard b{color:var(--red)}
+.hero{position:relative;min-height:100vh;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:3rem;align-items:center;max-width:74rem;margin:0 auto;padding:6rem 1.6rem 3rem}
+.hero .c{position:relative}
+.scene{position:relative;height:30rem}.win{position:absolute;border-radius:12px;border:1px solid #cfc8b4;background:#fffdf7;box-shadow:0 40px 70px -30px rgba(20,33,61,.45),0 2px 0 rgba(255,255,255,.9) inset;overflow:hidden}
+.win.back{left:0;top:0;width:78%;transform:translateY(0)}.win.front{right:0;bottom:0;width:86%;background:#14213d;color:#e9e4d6;border-color:#14213d;box-shadow:0 50px 80px -30px rgba(20,33,61,.7),0 1px 0 rgba(255,255,255,.18) inset}
+.wb{display:flex;gap:6px;padding:.6rem .8rem;border-bottom:1px solid rgba(128,128,128,.25);font:.72rem var(--mono);color:#7b8294;align-items:center}.wb i{width:9px;height:9px;border-radius:50%;background:#cfc8b4}.win.front .wb{color:#9aa3b8}.win.front .wb i{background:#3a4868}
+.rl{padding:.4rem 0;font:.8rem var(--mono)}.rl div{display:flex;justify-content:space-between;padding:.28rem 1rem}.rl div span{color:#7b8294}.rl .x{background:#fff2ec;color:var(--red)}.rl .x span{color:var(--red)}
+.tm{padding:1rem 1.1rem;font:.8rem/1.7 var(--mono)}.tm .r{color:#ff8a66}.tm .d{color:#9aa3b8}
+h1{text-wrap:balance;font:600 clamp(2.4rem,5.2vw,4.4rem)/1.02 var(--ser);letter-spacing:-.02em;margin:0 0 1.2rem}h1 em{font-style:italic;color:var(--red)}
+.sub{font-size:1.15rem;color:var(--soft);max-width:34rem;margin:0 0 1.8rem}
+.cta{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}.cta small{font:.8rem var(--mono);color:var(--soft)}
 .wrap{max-width:70rem;margin:0 auto;padding:0 1.6rem}
 .story{height:380vh;position:relative}.pin{position:sticky;top:0;height:100vh;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:2rem;align-items:center;max-width:72rem;margin:0 auto;padding:0 1.6rem}
-.cap{position:relative;height:16rem}.cap div{position:absolute;inset:0;opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}.cap div.on{opacity:1;transform:none}
+.cap{position:relative;height:16rem}.cap div{position:absolute;inset:0;opacity:0;transform:translateY(12px);transition:opacity .5s cubic-bezier(.23,1,.32,1),transform .5s cubic-bezier(.23,1,.32,1)}.cap div.on{opacity:1;transform:none}
 .cap .k{font:600 .75rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--red)}.cap h2{font:600 clamp(1.8rem,3.4vw,2.8rem)/1.08 var(--ser);margin:.5rem 0 .8rem}.cap p{color:var(--soft);max-width:24rem;margin:0}
 .fig{position:relative;aspect-ratio:1;max-height:80vh;width:100%}.fig svg{width:100%;height:100%;overflow:visible}
 .ring{fill:none;stroke:var(--line);stroke-width:1}
-.node{fill:var(--paper);stroke:var(--ink);stroke-width:1.5;transition:fill .4s,stroke .4s}.node.pub{stroke:#8a8f9c}.node.hit{fill:var(--red);stroke:var(--red)}
+.node{fill:var(--paper);stroke:var(--ink);stroke-width:1.5;transition:fill .4s,stroke .4s}.node.pub{stroke:#8a8f9c;stroke-dasharray:3 2}.node.hit{fill:var(--red);stroke:var(--red)}
 .spoke{stroke:var(--ink);stroke-width:1;opacity:0;transition:opacity .6s}.fig[data-s="1"] .spoke,.fig[data-s="2"] .spoke{opacity:.3}
-.lab{font:600 16px var(--mono);fill:var(--soft)}
+.lab{font:600 20px var(--mono);fill:var(--red)}.lst{font:600 17px var(--mono);fill:var(--ink);opacity:0;transition:opacity .6s}.fig[data-s="0"] .lst{opacity:1}.leg{font:.78rem var(--mono);color:var(--soft);text-align:center;margin:.4rem 0 0}.leg span{display:inline-block;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--ink);vertical-align:-1px}.leg .lq{border-color:#8a8f9c;border-style:dashed}
 #hub{fill:var(--ink)}#hubt{fill:var(--paper);font:600 12px var(--mono);text-anchor:middle}
 .pulse{fill:var(--red);opacity:0}.fig[data-s="2"] .pulse{opacity:1}
 .blocked{opacity:0;transition:opacity .4s}.fig[data-s="2"] .blocked{opacity:1}
 .value{padding:7rem 0;background:#ebe5d6;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .value h2{font:600 clamp(1.9rem,3.8vw,3rem)/1.08 var(--ser);margin:0 0 .6rem}.value .lead{color:var(--soft);max-width:36rem;margin:0 0 1.8rem}
-.chips{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.4rem}.chips button{all:unset;cursor:pointer;font:600 .85rem var(--mono);padding:.5rem .9rem;border:1.5px solid var(--ink);border-radius:999px}
+.chips{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.4rem}.chips button{all:unset;cursor:pointer;font:600 .85rem var(--mono);min-height:44px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:.3rem 1rem;border:1.5px solid var(--ink);border-radius:999px}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--paper)}.chips button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem}
 .card{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:.8rem .9rem;min-height:5.2rem;transition:border-color .3s,background .3s,transform .3s}
 .card b{display:block;font:600 .85rem var(--mono)}.card small{display:block;font:.78rem/1.5 var(--mono);color:var(--soft);margin-top:.3rem}
 .card.hit{border-color:var(--red);background:#fff2ec;transform:translateY(-4px)}.card.hit small{color:var(--red)}
-.tally{margin-top:1.2rem;font:600 1rem var(--mono)}
+.bar{position:sticky;top:3.6rem;z-index:5;background:#ebe5d6;padding:.6rem 0;margin-bottom:.8rem}.tally{margin-top:.6rem;font:600 1rem var(--mono)}
 .install{padding:6rem 0 4rem}.install h2{font:600 clamp(1.9rem,3.6vw,2.7rem) var(--ser);margin:0 0 1.5rem}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
 .step{border-top:2px solid var(--ink);padding-top:.8rem}.step p{margin:.2rem 0 .8rem;color:var(--soft);font-size:.95rem}
-.step code{display:block;background:#fff;border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem;font:.78rem/1.5 var(--mono);word-break:break-all;cursor:pointer}
+.step code[data-done]:after{content:"  Copied";color:var(--red)}.step code:before{content:"Copy  ";color:var(--soft)}.step code{display:block;background:#fff;border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem;font:.78rem/1.5 var(--mono);word-break:break-all;cursor:pointer}
 .note{margin-top:1rem;color:var(--soft);font:.82rem var(--mono)}
+.close{padding:6rem 0;text-align:center;background:#ebe5d6;border-top:1px solid var(--line)}.close h2{font:600 clamp(2rem,4.4vw,3.4rem) var(--ser);margin:0 0 1.5rem}
 footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;color:var(--soft);font:.82rem var(--mono)}
-@media(max-width:860px){.stopcard{position:relative;right:auto;bottom:auto;margin-top:1.5rem;transform:none;text-align:left}.hero{flex-direction:column}.pin{padding-top:4.5rem;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);align-content:center;gap:.5rem}.cap{height:11rem}.fig{max-height:48vh;margin:0 auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:1fr}header .r a:not(.btn){display:none}.story{height:330vh}}
+@media(max-width:860px){.hero{grid-template-columns:1fr}.scene{height:24rem}.lab{font-size:26px}.lst{font-size:22px}.pin{padding-top:4.5rem;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);align-content:center;gap:.5rem}.cap{height:11rem}.fig{max-height:56vh;margin:0 auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:1fr}header .r a:not(.btn){display:none}.story{height:330vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
 </style></head><body>
-<header><span class="mark" data-mark-slot title="The mark goes here">mark</span><b>spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
+<header><span class="mark" data-mark-slot title="The mark goes here" aria-label="Place for the mark"></span><b>Spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
 
-<div class="hero"><svg id="sky" aria-hidden="true"></svg><div class="c">
-<h1>One list. <em>Every</em> push read.</h1>
-<p class="sub">You build in public and in private, across dozens of repositories. Write what is private once. Spillproof reads every push against it and stops the one that would leak.</p>
-<div class="cta"><a class="btn" href="#install">Install</a><a class="btn ghost" href="#try">Try it on a fleet</a></div></div><div class="stopcard"><b>push to billing stopped</b><br>private-word  config/deploy.yml:3<br>29 other repositories keep shipping.</div></div>
+<div class="hero"><div class="c">
+<h1>Define private once. <em>No</em> repository leaks it.</h1>
+<p class="sub">You build in public and in private, across many repositories. Write what is private once. Spillproof reads every push against it and stops the one that would leak.</p>
+<div class="cta"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">View on GitHub</a><a class="btn ghost" href="#install">Install</a><a class="btn ghost" href="#try">Try it on a fleet</a><small>MIT · Runs on your machine</small></div></div>
+<div class="scene"><div class="win back"><div class="wb"><i></i><i></i><i></i>&nbsp;Fleet · 30 repositories</div><div class="rl"><div>api<span>Pushed</span></div><div class="x">web<span>Held</span></div><div>cli<span>Pushed</span></div><div>docs<span>Pushed</span></div><div>infra<span>Pushed</span></div><div>notes<span>Pushed</span></div></div></div>
+<div class="win front"><div class="wb"><i></i><i></i><i></i>&nbsp;web</div><div class="tm"><span class="d">$ git push origin main</span><br><span class="d">Reading 41 files and 612 commits</span><br><span class="r">Private name  README.md:4</span><br><span class="r">Push stopped.</span><br><span class="d">The other repositories keep shipping.</span></div></div></div></div>
 
 <section class="story" id="story"><div class="pin"><div class="cap" id="cap">
-<div class="on"><span class="k">1 · The list</span><h2>You define private. Once.</h2><p>Names of folders, packages and addresses. One list in your own command. Never written to disk.</p></div>
-<div><span class="k">2 · The fleet</span><h2>Every repository answers to it.</h2><p>Private ones and public ones, thirty today, three hundred next year. No per-repository setup.</p></div>
+<div class="on"><span class="k">1 · The list</span><h2>You define private. Once.</h2><p>Names of folders, packages and addresses. One list, read from a command you choose. Spillproof never stores it.</p></div>
+<div><span class="k">2 · The fleet</span><h2>Every repository answers to it.</h2><p>Private ones and public ones, thirty today, more next year. No per-repository setup.</p></div>
 <div><span class="k">3 · The slip</span><h2>One push is about to leak. It stops there.</h2><p>The rest of the fleet keeps shipping. You get the rule, the file and the line.</p></div></div>
-<div class="fig" id="fig" data-s="0"><svg viewBox="-300 -300 600 600" id="fsvg"></svg></div></div></section>
+<div class="fig" id="fig" data-s="0"><svg viewBox="-300 -300 600 600" id="fsvg"></svg><p class="leg"><span class="lp"></span> Private repository &nbsp; <span class="lq"></span> Public repository</p></div></div></section>
 
-<section class="value" id="try"><div class="wrap"><h2>What would leak, across thirty repositories?</h2><p class="lead">Switch a private name on. Every repository that holds it lights up, with the file and line. The names and repositories are made up.</p>
-<div class="chips" id="chips"></div><div class="grid" id="grid"></div><div class="tally" id="tally"></div></div></section>
+<section class="value" id="try"><div class="wrap"><h2>What would leak, across thirty repositories?</h2><p class="lead">Switch a private name on. Every repository that holds it lights up, with the file and line.</p>
+<div class="bar"><div class="chips" id="chips"></div><div class="tally" id="tally" aria-live="polite"></div></div><div class="grid" id="grid"></div></div></section>
 
-<section class="install" id="install"><div class="wrap"><h2>Three steps. Then forget it.</h2><div class="steps">
+<section class="install" id="install"><div class="wrap"><h2>Three steps. Every repository on this machine is covered.</h2><div class="steps">
 <div class="step"><p>Install it globally.</p><code data-copy>npm install -g spillproof</code></div>
-<div class="step"><p>Point it at your list: any command that prints one word or pattern a line.</p><code data-copy>spillproof --setup --private-list-command 'cat ~/.spillproof/private.txt'</code></div>
+<div class="step"><p>Point it at your list: any command that prints one word or pattern a line.</p><code data-copy>spillproof --setup --private-list-command 'pass show spillproof/private'</code></div>
 <div class="step"><p>Push as you always do. The hooks cover every repository on the machine.</p><code data-copy>git push</code></div></div>
 <p class="note">Needs Node 20 and gitleaks on your PATH. Runs on your machine. Sends nothing anywhere.</p></div></section>
-<footer>spillproof · MIT · <a href="https://github.com/oficiallyAkshay/spillproof">open source on GitHub</a></footer>
+<section class="close"><div class="wrap"><h2>Define private once.</h2><div class="cta" style="justify-content:center"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">Star on GitHub</a><a class="btn ghost" href="#install">Install</a></div></div></section>
+<footer>Spillproof · MIT · <a href="https://github.com/oficiallyAkshay/spillproof">Open source on GitHub</a></footer>
 
 <script>
 const NS='http://www.w3.org/2000/svg';function E(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
-// hero sky: three depth layers of drifting nodes
-const sky=document.getElementById('sky'),L=[];
-function drawSky(){sky.innerHTML='';sky.setAttribute('viewBox','0 0 1000 700');sky.setAttribute('preserveAspectRatio','xMidYMid slice');L.length=0;
- [[.25,60,1],[.55,36,1.6],[1,22,2.4]].forEach(([d,n,r],li)=>{const g=E('g',{opacity:.25+li*.25},sky);for(let i=0;i<n;i++){const x=Math.random()*1000,y=Math.random()*700;E('circle',{cx:x,cy:y,r,fill:i%9==0&&li==2?'#d9421c':'#14213d'},g)}L.push([g,d])})}
-drawSky();addEventListener('pointermove',e=>{const x=(e.clientX/innerWidth-.5),y=(e.clientY/innerHeight-.5);L.forEach(([g,d])=>g.style.transform='translate('+(-x*40*d)+'px,'+(-y*30*d)+'px)')});
 // story figure
 const f=document.getElementById('fsvg');const gst=document.createElement('style');gst.textContent='#fsvg g{transform-box:view-box;transform-origin:0 0}';document.head.appendChild(gst);[90,170,250].forEach(r=>E('circle',{class:'ring',r},f));
 const N=[];let k=0;const G=[E('g',{},f),E('g',{},f),E('g',{},f)];[[90,4],[170,10],[250,16]].forEach(([r,n],ri)=>{for(let i=0;i<n;i++){const a=i/n*Math.PI*2+ri*.3,x=Math.cos(a)*r,y=Math.sin(a)*r;E('line',{class:'spoke',x1:0,y1:0,x2:x,y2:y},G[ri]);N.push([x,y,k++,ri])}});
 N.forEach(([x,y,i,ri])=>{const c=E('circle',{cx:x,cy:y,r:7,class:'node'+(i%3==2?' pub':'')},G[ri]);c.dataset.i=i});
-E('circle',{id:'hub',r:46},f);const t=E('text',{id:'hubt',y:4},f);t.textContent='private list';
+E('circle',{id:'hub',r:46},f);const t=E('text',{id:'hubt',y:4},f);t.textContent='Private list';[['kestrel-ledger',-290],['acme-prod',-266],['10.4.*',-242]].forEach(([w,y])=>{const q=E('text',{class:'lst',x:-290,y:y+8},f);q.textContent=w});
 const tgt=N[26];const bl=E('g',{class:'blocked'},f);E('circle',{cx:tgt[0],cy:tgt[1],r:15,fill:'none',stroke:'#d9421c','stroke-width':3},bl);E('line',{x1:tgt[0]-10,y1:tgt[1]-10,x2:tgt[0]+10,y2:tgt[1]+10,stroke:'#d9421c','stroke-width':3},bl);
-const lb=E('text',{class:'lab',x:tgt[0],y:tgt[1]-24,'text-anchor':'middle'},bl);lb.textContent='push stopped';
+const lb=E('text',{class:'lab',x:tgt[0],y:tgt[1]-24,'text-anchor':'middle'},bl);lb.textContent='Push stopped · README.md:4';lb.setAttribute('x',tgt[0]-60);
 const pul=E('circle',{class:'pulse',r:5},f);pul.id='pulse';
 const fig=document.getElementById('fig'),caps=[...document.querySelectorAll('#cap div')],st=document.getElementById('story');
 function onScroll(){const r=st.getBoundingClientRect(),p=Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)));const s=p<.33?0:p<.66?1:2;fig.dataset.s=s;caps.forEach((c,i)=>c.classList.toggle('on',i==s));
@@ -94,7 +96,7 @@ const WORDS={"kestrel-ledger":"a private repository name","acme-prod":"a custome
 const names="api web app cli docs site infra notes billing sdk gateway worker queue auth search mailer cron etl admin mobile dotfiles scripts labs sandbox demo kit core bench lint theme edge".split(' ');
 const fleet=names.map((n,i)=>{const h=[];if(i%5==1)h.push(['kestrel-ledger','README.md:'+(3+i)]);if(i%7==2)h.push(['acme-prod','config/deploy.yml:'+(2+i)]);if(i%8==3)h.push(['/Users/you','scripts/build.sh:'+(1+i)]);if(i%11==4)h.push(['10.4.*','hosts.txt:'+(5+i)]);return{n,h,pub:i%3==2}});
 const on=new Set(["kestrel-ledger"]);const chips=document.getElementById('chips'),grid=document.getElementById('grid'),tally=document.getElementById('tally');
-Object.keys(WORDS).forEach(w=>{const b=document.createElement('button');b.textContent=w;b.title=WORDS[w];b.setAttribute('aria-pressed',on.has(w));b.onclick=()=>{on.has(w)?on.delete(w):on.add(w);b.setAttribute('aria-pressed',on.has(w));draw()};chips.appendChild(b)});
-function draw(){grid.innerHTML='';let held=0;fleet.forEach(r=>{const hits=r.h.filter(x=>on.has(x[0]));const c=document.createElement('div');c.className='card'+(hits.length?' hit':'');if(hits.length)held++;c.innerHTML='<b>'+r.n+'</b><small>'+(hits.length?'push stopped<br>'+hits.map(x=>x[1]).join('<br>'):(r.pub?'public · clean':'private · clean'))+'</small>';grid.appendChild(c)});tally.textContent=held+' of '+fleet.length+' repositories stopped. '+(fleet.length-held)+' keep shipping.'}
-draw();document.querySelectorAll('[data-copy]').forEach(c=>c.onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(c.textContent));
+Object.keys(WORDS).forEach(w=>{const b=document.createElement('button');b.innerHTML=w+'<small style="font-weight:400;font-size:.7rem;opacity:.8">'+WORDS[w]+'</small>';b.setAttribute('aria-pressed',on.has(w));b.onclick=()=>{on.has(w)?on.delete(w):on.add(w);b.setAttribute('aria-pressed',on.has(w));draw()};chips.appendChild(b)});
+function draw(){grid.innerHTML='';let held=0;fleet.forEach(r=>{const hits=r.h.filter(x=>on.has(x[0]));const c=document.createElement('div');c.className='card'+(hits.length?' hit':'');if(hits.length)held++;c.innerHTML='<b>'+r.n+'</b><small>'+(hits.length?'Push stopped<br>'+hits.map(x=>x[1]).join('<br>'):(r.pub?'Public · clean':'Private · clean'))+'</small>';grid.appendChild(c)});tally.textContent=held+' of '+fleet.length+' repositories stopped. '+(fleet.length-held)+' keep shipping.'}
+draw();document.querySelectorAll('[data-copy]').forEach(c=>{c.tabIndex=0;c.setAttribute('role','button');const go=()=>{navigator.clipboard&&navigator.clipboard.writeText(c.textContent);c.dataset.done=1;setTimeout(()=>delete c.dataset.done,1400)};c.onclick=go;c.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();go()}}});
 </script></body></html>
