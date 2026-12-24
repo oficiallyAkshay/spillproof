@@ -1,0 +1,93 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>spillproof: a day of building, nothing leaks</title>
+<meta name="description" content="Ship all day across your repositories. Spillproof reads every push against your private list and holds the one that would leak.">
+<style>
+:root{--bg:#0a0f1e;--bg2:#10172e;--ink:#e8ecf8;--soft:#8c97b8;--line:#232c4a;--lime:#c8f169;--red:#ff6b5b;--sans:"SF Pro Display","Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:400 18px/1.55 var(--sans);overflow-x:hidden}a{color:inherit}
+header{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;align-items:center;gap:.7rem;padding:.85rem 1.6rem;background:rgba(10,15,30,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.mark{display:inline-grid;place-items:center;width:30px;height:30px;border:1.5px dashed #5d688c;border-radius:8px;color:#5d688c;font:600 8px var(--mono)}
+header b{font:700 1.05rem var(--sans)}header .r{margin-left:auto;display:flex;gap:1.3rem;align-items:center;font-size:.92rem;color:var(--soft)}
+.btn{display:inline-block;background:var(--lime);color:#14200a;font:700 .92rem var(--sans);padding:.65rem 1.2rem;border-radius:8px;text-decoration:none;border:0;cursor:pointer}.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.hero{position:relative;min-height:100vh;overflow:hidden;display:flex;align-items:center;padding:6rem 1.6rem 3rem}
+.streams{position:absolute;inset:0;perspective:900px;overflow:hidden}.streams .pl{position:absolute;left:-10%;right:-10%;top:0;bottom:0;transform:rotateX(58deg) translateY(10%);transform-origin:50% 100%;opacity:.9}
+.lane{position:absolute;left:0;right:0;height:1.6rem;font:.8rem/1.6rem var(--mono);color:#6674a0;white-space:nowrap;overflow:hidden}.lane span{display:inline-block;animation:sl linear infinite}.lane.l2{color:#9aa8d4}
+@keyframes sl{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.streams:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 20% 75%,var(--bg) 25%,rgba(10,15,30,.1) 75%),linear-gradient(var(--bg),transparent 25%,transparent 75%,var(--bg))}
+.hero .c{position:relative;max-width:42rem}
+h1{font:700 clamp(2.6rem,6.4vw,5.2rem)/1 var(--sans);letter-spacing:-.035em;margin:0 0 1.2rem}h1 em{font-style:normal;color:var(--lime)}
+.sub{color:var(--soft);font-size:1.15rem;max-width:32rem;margin:0 0 1.8rem}.cta{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center}.cta small{font:.8rem var(--mono);color:var(--soft)}
+.held{position:absolute;left:62%;top:50%;border:1px solid #5b2a2a;background:rgba(40,16,20,.85);border-radius:10px;padding:.9rem 1.1rem;font:.8rem/1.6 var(--mono);transform:perspective(800px) rotateY(-14deg);box-shadow:0 30px 60px -20px #000;animation:fl 6s ease-in-out infinite}.held b{color:var(--red)}
+@keyframes fl{50%{transform:perspective(800px) rotateY(-10deg) translateY(-8px)}}
+.day{height:420vh;position:relative}.dpin{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:center;max-width:72rem;margin:0 auto;padding:0 1.6rem;gap:2rem}
+.clock{font:700 clamp(3.4rem,12vw,9rem)/1 var(--mono);letter-spacing:-.04em;color:var(--ink)}.clock small{font-size:.22em;color:var(--soft);font-weight:400;letter-spacing:0;margin-left:.6rem}
+.cap{position:relative;height:9rem}.cap h2,.cap p{text-shadow:0 0 12px var(--bg)}.cap div{position:absolute;inset:0;opacity:0;transition:opacity .5s}.cap div.on{opacity:1}
+.cap h2{font:700 clamp(1.6rem,3.2vw,2.6rem)/1.1 var(--sans);margin:0 0 .5rem;letter-spacing:-.02em}.cap p{color:var(--soft);margin:0;max-width:34rem}
+.track{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--bg2);padding:1.2rem;display:grid;gap:.7rem}
+.tl{display:grid;grid-template-columns:7rem 1fr;align-items:center;gap:1rem;font:.78rem var(--mono);color:var(--soft)}.bar{position:relative;height:2.1rem;background:#0c1226;border-radius:6px;overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(90deg,#2a3a6c 0 6px,#1d2850 6px 9px)}.fill.ok{background:repeating-linear-gradient(90deg,#4f7a1d 0 6px,#33521a 6px 9px)}
+.mk{position:absolute;top:0;bottom:0;width:3px;background:var(--red);opacity:0}.mk.on{opacity:1}
+.cnt{display:flex;gap:2rem;font:.82rem var(--mono);color:var(--soft)}.cnt b{color:var(--ink);font-size:1.3rem;display:block}.cnt .h b{color:var(--red)}
+.value{padding:7rem 0;background:var(--bg2)}.wrap{max-width:72rem;margin:0 auto;padding:0 1.6rem}
+.value h2{font:700 clamp(1.9rem,3.8vw,3rem)/1.08 var(--sans);letter-spacing:-.025em;margin:0 0 .6rem}.value .lead{color:var(--soft);max-width:36rem;margin:0 0 1.8rem}
+.sw{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:1.4rem}.sw button{all:unset;cursor:pointer;padding:.7rem 1.3rem;font:700 .9rem var(--sans);color:var(--soft)}.sw button[aria-pressed=true]{background:var(--lime);color:#14200a}.sw button:focus-visible{outline:2px solid var(--lime);outline-offset:-2px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem}
+.pane{border:1px solid var(--line);border-radius:10px;background:#0a0f1e;padding:1rem 1.2rem;font:.84rem/1.7 var(--mono);min-height:15rem}.pane h3{margin:0 0 .6rem;font:600 .75rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+.pane .bad{color:var(--red)}.pane .good{color:var(--lime)}.pane .d{color:var(--soft)}
+.install{padding:6rem 0 4rem}.install h2{font:700 clamp(1.9rem,3.6vw,2.7rem) var(--sans);letter-spacing:-.025em;margin:0 0 1.5rem}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.step{border:1px solid var(--line);border-radius:10px;background:var(--bg2);padding:1.1rem 1.2rem}.step p{margin:0 0 .8rem;color:var(--soft);font-size:.95rem}
+.step code{display:block;background:#0a0f1e;border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem;font:.78rem/1.5 var(--mono);word-break:break-all;cursor:pointer;color:var(--lime)}
+.note{margin-top:1rem;color:var(--soft);font:.82rem var(--mono)}
+footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;color:var(--soft);font:.82rem var(--mono)}
+@media(max-width:860px){.held{position:relative;left:0;top:auto;width:100%;transform:none;animation:none;margin-top:1.5rem}.hero{flex-direction:column;align-items:flex-start;justify-content:center}.split,.steps{grid-template-columns:1fr}.tl{grid-template-columns:4.5rem 1fr}.cap{height:11rem}header .r a:not(.btn){display:none}.day{height:360vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+<header><span class="mark" data-mark-slot title="The mark goes here">mark</span><b>spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
+
+<div class="hero"><div class="streams" aria-hidden="true"><div class="pl" id="pl"></div></div>
+<div class="c"><h1>Ship all day. <em>Nothing private</em> gets out.</h1>
+<p class="sub">You push across a fleet of repositories, private and public, with agents writing half of it. Spillproof reads every push against your own private list and holds the one that would leak.</p>
+<div class="cta"><a class="btn" href="#install">Install</a><a class="btn ghost" href="#try">Replay a day</a><small>MIT · runs on your machine</small></div></div>
+<div class="held"><b>push to billing held</b><br>private-word  config/deploy.yml:3<br><span style="color:#8c97b8">The word is not shown.</span></div></div>
+
+<section class="day" id="day"><div class="dpin"><div class="clock" id="clock">09:00<small>a day of building</small></div>
+<div class="cap" id="cap">
+<div class="on"><h2>Morning: five repositories, forty pushes.</h2><p>Agents write, you review, you push. Nobody checks names by hand at this speed.</p></div>
+<div><h2>Midday: the pace doubles.</h2><p>Public and private repositories side by side. The private list is the only thing you maintain.</p></div>
+<div><h2>4:42 pm: one push carries a private path.</h2><p>It is held before it leaves. The rule, the file and the line are named. Nothing else slows down.</p></div>
+<div><h2>6 pm: 312 pushes read, 1 held.</h2><p>You did not look at it once.</p></div></div>
+<div class="track" id="track"></div>
+<div class="cnt"><div>pushes read<b id="n1">0</b></div><div class="h">held<b id="n2">0</b></div><div>left public<b>0</b></div></div></div></section>
+
+<section class="value" id="try"><div class="wrap"><h2>Replay the same push. With and without.</h2><p class="lead">One push to a public repository, carrying a made-up private path. Switch the guard and watch.</p>
+<div class="sw" role="group" aria-label="Guard"><button id="b0" aria-pressed="true">Without spillproof</button><button id="b1" aria-pressed="false">With spillproof</button></div>
+<div class="split"><div class="pane" id="p1"></div><div class="pane" id="p2"></div></div></div></section>
+
+<section class="install" id="install"><div class="wrap"><h2>Three steps. Then forget it.</h2><div class="steps">
+<div class="step"><p>Install it globally.</p><code data-copy>npm install -g spillproof</code></div>
+<div class="step"><p>Point it at your list: any command that prints one word or pattern a line.</p><code data-copy>spillproof --setup --private-list-command 'cat ~/.spillproof/private.txt'</code></div>
+<div class="step"><p>Push as you always do. The hooks cover every repository on the machine.</p><code data-copy>git push</code></div></div>
+<p class="note">Needs Node 20 and gitleaks on your PATH. Runs on your machine. Sends nothing anywhere.</p></div></section>
+<footer>spillproof · MIT · <a href="https://github.com/oficiallyAkshay/spillproof">open source on GitHub</a></footer>
+
+<script>
+// hero depth: perspective lanes of pushes
+const pl=document.getElementById('pl'),rp="api web app cli docs infra notes billing sdk worker queue auth mailer cron admin mobile".split(' ');
+for(let i=0;i<22;i++){const d=document.createElement('div');d.className='lane'+(i%3==0?' l2':'');d.style.top=(i*4.4)+'%';let s='';for(let j=0;j<40;j++)s+='push '+rp[(i*5+j*3)%rp.length]+' ok   ';const sp=document.createElement('span');sp.textContent=s+s;sp.style.animationDuration=(40+i*4)+'s';if(i%2)sp.style.animationDirection='reverse';d.appendChild(sp);pl.appendChild(d)}
+// day scroll
+const R=[["api",[.04,.4]],["web",[.1,.55]],["cli",[.2,.7]],["billing",[.3,1.05],.74],["docs",[.45,.95]]];const tr=document.getElementById('track'),F=[];
+R.forEach(([n,[a,b],m])=>{const l=document.createElement('div');l.className='tl';l.innerHTML='<span>'+n+'</span><div class="bar"><div class="fill'+(m?'':' ok')+'"></div>'+(m?'<div class="mk"></div>':'')+'</div>';tr.appendChild(l);F.push([l.querySelector('.fill'),a,b,m?l.querySelector('.mk'):null,m])});
+const day=document.getElementById('day'),ck=document.getElementById('clock'),caps=[...document.querySelectorAll('#cap div')],n1=document.getElementById('n1'),n2=document.getElementById('n2');
+function sc(){const r=day.getBoundingClientRect(),p=Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)));const mins=540+p*540,h=Math.floor(mins/60),m=Math.floor(mins%60);ck.firstChild.textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+ caps.forEach((c,i)=>c.classList.toggle('on',i==(p<.3?0:p<.6?1:p<.855?2:p<.93?3:4)));
+ F.forEach(([f,a,b,mk,at])=>{const w=Math.min(1,Math.max(0,(p-a)/(b-a)));f.style.width=(mk?Math.min(w,at)/1:w)*100+'%';if(mk)mk.style.left=(at*100)+'%',mk.classList.toggle('on',p>(a+(at*(b-a))))});
+ n1.textContent=Math.round(p*312);n2.textContent=p>.855?1:0}
+addEventListener('scroll',sc,{passive:true});sc();
+// with / without
+const p1=document.getElementById('p1'),p2=document.getElementById('p2'),b0=document.getElementById('b0'),b1=document.getElementById('b1');let tm=[];
+function play(g){tm.forEach(clearTimeout);tm=[];b0.setAttribute('aria-pressed',!g);b1.setAttribute('aria-pressed',g);
+ p1.innerHTML='<h3>Your machine</h3><div class="d">$ git push origin main</div>';p2.innerHTML='<h3>The public repository</h3><div class="d">waiting for a push</div>';
+ const S=(t,f)=>tm.push(setTimeout(f,t));
+ if(!g){S(600,()=>p1.innerHTML+='<div>Writing objects: 100% (14/14)</div>');S(1300,()=>p1.innerHTML+='<div class="bad">pushed.</div>');S(1800,()=>p2.innerHTML='<h3>The public repository</h3><div>deploy.sh:2</div><div class="bad">path /Users/you/... is now public</div><div class="bad">in history, forks and caches</div>')}
+ else{S(500,()=>p1.innerHTML+='<div class="d">spillproof: reading 14 files and the full history</div>');S(1200,()=>p1.innerHTML+='<div class="bad">private-path  deploy.sh:2</div><div class="bad">FAIL (1 finding). Push stopped.</div><div class="good">Rule, file and line. The path itself is never shown.</div>');S(1700,()=>p2.innerHTML='<h3>The public repository</h3><div class="good">unchanged. Nothing arrived.</div>')}}
+b0.onclick=()=>play(false);b1.onclick=()=>play(true);play(false);
+document.querySelectorAll('[data-copy]').forEach(c=>c.onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(c.textContent));
+</script></body></html>
