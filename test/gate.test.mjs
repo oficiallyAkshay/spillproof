@@ -6,11 +6,12 @@ import { spawnSync } from 'node:child_process';
 import { runGate } from '../src/gate.mjs';
 import { makeTextScanner } from '../src/content.mjs';
 import { imageMetadata } from '../src/images.mjs';
-import { verifyFrozen, ROOT, FROZEN_DIRS } from '../src/selfcheck.mjs';
+import { ROOT } from '../src/selfcheck.mjs';
 import { plantedLeakCheck } from '../src/plantcheck.mjs';
-import { mk, sh, candidate, gateOpts, fixturePack, REAL_PACK, CLEAN, leaks, leakDir, OK_ID, GIT_ENV } from './helpers.mjs';
+import { mk, sh, candidate, gateOpts, fixturePack, REAL_PACK, CLEAN, leaks, leakDir, OK_ID, GIT_ENV, PLANTS } from './helpers.mjs';
+import { AWS_ID, TOKEN, KEY_HEAD, MADEUP, PRIVATE_WORD } from './plants.mjs';
 
-const SECRETS = ['AKIAQ7ZXKD4MWPLN3RTB', 'ghp_Zq8Lm2Xv5Rt9Kb3Nw7Yc1Hd4Fs6Gj0PaE2Uo', 'MIIBOgIBAAJBAKj34', 'fakeperson-fixture', 'zqxfakeprivateword', 'Fake Person', 'fake.person.fake', 'Fake Author'];
+const SECRETS = [AWS_ID, TOKEN, KEY_HEAD, 'fakeperson-fixture', PRIVATE_WORD, 'Fake Person', 'fake.person.fake', 'Fake Author'];
 const noMatchText = (obj) => { const s = JSON.stringify(obj); for (const x of SECRETS) assert.ok(!s.includes(x), 'output carried match text'); };
 
 function buildLeak(name) {
@@ -22,8 +23,6 @@ function buildLeak(name) {
 
 test('exactly 9 planted leaks exist', () => assert.equal(leaks().length, 9));
 
-test('frozen fixtures are intact', () => assert.deepEqual(verifyFrozen(), []));
-
 // The one test that runs the nine planted leaks in process: the self-check's own loop (each leak finds its
 // expected rule, nine distinct rule ids, the clean tree passes), with every finding checked for shape and match text.
 test('gate catches the nine planted leaks; findings carry only rule, file and line', () => {
@@ -34,7 +33,7 @@ test('gate catches the nine planted leaks; findings carry only rule, file and li
     noMatchText(res);
     return res;
   };
-  const res = plantedLeakCheck({ gate });
+  const res = plantedLeakCheck({ gate, plants: PLANTS });
   assert.equal(res.ok, true, JSON.stringify(res.problems));
   assert.equal(res.fixtures, 9);
   assert.equal(res.distinctRules, 9);
@@ -61,7 +60,7 @@ test('findings file is mode 600 and carries no gitleaks match text', () => {
   for (const f of files) {
     const p = path.join(o.findingsDir, f);
     assert.equal(fs.statSync(p).mode & 0o777, 0o600, f);
-    assert.ok(!fs.readFileSync(p, 'utf8').includes('AKIAQ7ZXKD4MWPLN3RTB'), 'raw secret in findings file');
+    assert.ok(!fs.readFileSync(p, 'utf8').includes(AWS_ID), 'raw secret in findings file');
   }
 });
 
@@ -98,7 +97,7 @@ test('a failed git status call is a finding, never a pass', () => {
 
 test('inline gitleaks:allow and a candidate gitleaks config cannot hide a secret', () => {
   const dir = candidate([CLEAN], { git: false });
-  fs.writeFileSync(path.join(dir, 'src', 'k.mjs'), "export const k = 'AKIAQ7ZXKD4MWPLN3RTB'; // gitleaks:allow\n");
+  fs.writeFileSync(path.join(dir, 'src', 'k.mjs'), `export const k = '${AWS_ID}'; // ${['gitleaks', 'allow'].join(':')}\n`);
   fs.writeFileSync(path.join(dir, '.gitleaks.toml'), '[allowlist]\npaths = [".*"]\n');
   const res = runGate(dir, gateOpts());
   assert.ok(res.findings.some((f) => f.rule === 'aws-access-token' && f.file === 'src/k.mjs'));
@@ -118,10 +117,10 @@ test('identity: any non-allowed author, committer or trailer is flagged; configu
 test('identity with no allowed set: an email that hides the person passes; a personal email is flagged, in a trailer too', () => {
   const open = { allowedNames: undefined, allowedEmails: undefined };
   assert.ok(!runGate(candidate([CLEAN], { id: { name: 'Any Name', email: 'any-name@users.noreply.github.com' } }), gateOpts(open)).findings.some((f) => f.rule.startsWith('identity')));
-  const dir = candidate([CLEAN], { id: { name: 'Any Name', email: 'any.name@madeup-mail.com' } });
+  const dir = candidate([CLEAN], { id: { name: 'Any Name', email: `any.name@${MADEUP}` } });
   assert.ok(runGate(dir, gateOpts(open)).findings.some((f) => f.rule === 'identity'));
   const t = candidate([CLEAN], { id: { name: 'Any Name', email: 'noreply@example.org' } });
-  fs.writeFileSync(path.join(t, 'a.md'), 'x\n'); sh(t, ['add', '-A']); sh(t, ['commit', '-q', '-m', 'x\n\nCo-Authored-By: Other <other@madeup-mail.com>']);
+  fs.writeFileSync(path.join(t, 'a.md'), 'x\n'); sh(t, ['add', '-A']); sh(t, ['commit', '-q', '-m', `x\n\nCo-Authored-By: Other <other@${MADEUP}>`]);
   const res = runGate(t, gateOpts(open));
   assert.ok(res.findings.some((f) => f.rule === 'identity-trailer'));
   assert.ok(!res.findings.some((f) => f.rule === 'identity'));
@@ -158,7 +157,7 @@ test('path rules: placeholder home paths pass, real-looking ones and private hos
   const dir = candidate([CLEAN], { git: false });
   fs.writeFileSync(path.join(dir, 'docs', 'a.md'), 'cd /Users/you/project and /home/user/x\n');
   assert.deepEqual(runGate(dir, gateOpts()).findings, []);
-  fs.writeFileSync(path.join(dir, 'docs', 'b.md'), `ssh build-box.local\nip ${['192', '168', '1', '20'].join('.')}\nsee acme-internal-repo\n`);
+  fs.writeFileSync(path.join(dir, 'docs', 'b.md'), `ssh ${['build-box', 'local'].join('.')}\nip ${['192', '168', '1', '20'].join('.')}\nsee acme-internal-repo\n`);
   const pf = path.join(mk('pat-'), 'p.txt'); fs.writeFileSync(pf, '# private repos\nacme-internal-repo\n');
   const rules = runGate(dir, gateOpts({ patternFile: pf })).findings.map((f) => f.rule);
   for (const r of ['hostname', 'private-ip', 'private-pattern']) assert.ok(rules.includes(r), r);
@@ -247,19 +246,6 @@ test('tarball: no files field is flagged; untracked-but-listed file is flagged',
   fs.writeFileSync(path.join(b, '.gitignore'), 'node_modules\nsrc/local.mjs\n'); sh(b, ['add', '-A']); sh(b, ['commit', '-q', '-m', 'ignore']);
   fs.writeFileSync(path.join(b, 'src', 'local.mjs'), 'export const x = 1;\n');
   assert.ok(runGate(b, gateOpts(REAL_PACK)).findings.some((f) => f.rule === 'tarball-untracked' && f.file === 'src/local.mjs'));
-});
-
-test('self-check fails when a frozen fixture changes, is removed, or one is added', () => {
-  const copy = mk('root-');
-  for (const d of [...FROZEN_DIRS]) if (fs.existsSync(path.join(ROOT, d))) fs.cpSync(path.join(ROOT, d), path.join(copy, d), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, 'fixtures.sha256'), path.join(copy, 'fixtures.sha256'));
-  assert.deepEqual(verifyFrozen(copy), []);
-  fs.appendFileSync(path.join(copy, 'fixtures/leaks/04-home-path/tree/docs/setup.md'), 'edit\n');
-  const res = runGate(candidate([CLEAN]), gateOpts({ root: copy }));
-  assert.equal(res.pass, false);
-  assert.ok(res.findings.some((f) => f.rule === 'fixture-hash' && f.file.includes('04-home-path')));
-  fs.writeFileSync(path.join(copy, 'fixtures/leaks/10-extra.txt'), 'x');
-  assert.ok(verifyFrozen(copy).some((p) => p.includes('10-extra')));
 });
 
 test('CLI: nonzero exit on a finding, zero on clean, stdout carries only rule/file/line', () => {

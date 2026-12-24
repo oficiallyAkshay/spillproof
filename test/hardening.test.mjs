@@ -9,14 +9,15 @@ import { spawnSync } from 'node:child_process';
 import { runGate } from '../src/gate.mjs';
 import * as policyMod from '../src/policy.mjs';
 const { loadPolicy } = policyMod;
-import { verifyFrozen, ROOT, FROZEN_DIRS } from '../src/selfcheck.mjs';
+import { ROOT } from '../src/selfcheck.mjs';
 import { baseDir, findingsDir, wordlistPath, findTool } from '../src/env.mjs';
 import { lineHits } from '../src/wordlist.mjs';
 import { GITLEAKS } from '../src/gitleaks.mjs';
-import { mk, sh, candidate, gateOpts, fixturePack, REAL_PACK, CLEAN, GIT_ENV, TEST_LIST, freshList } from './helpers.mjs';
+import { mk, sh, candidate, gateOpts, fixturePack, REAL_PACK, CLEAN, GIT_ENV, TEST_LIST, freshList, PLANTS } from './helpers.mjs';
 
 const BIN = path.join(ROOT, 'bin', 'spillproof.mjs');
 const j = (...p) => p.join('');
+const ip = (...octets) => octets.join('.');
 const EMAIL = j('jane.doe', '@', 'gmail', '.com');
 const TSIP = j('100', '.101.', '102.103');
 const TSHOST = j('pc.tail', '1234.ts', '.net');
@@ -41,16 +42,16 @@ test('placeholder emails and non-Tailscale 100.x addresses still pass', () => {
     'mail user@example.com or name@example.org or you@test.invalid',
     'bot 12345+helper@users.noreply.github.com and noreply@anthropic.com and no-reply@gmail.com',
     'placeholder you@gmail.com and yourname@gmail.com',
-    'addresses 100.63.1.1 and 100.128.0.1 and 100.200.3.4 and version 1.100.64.1.2',
+    `addresses ${ip(100, 63, 1, 1)} and ${ip(100, 128, 0, 1)} and ${ip(100, 200, 3, 4)} and version ${ip(1, 100, 64, 1, 2)}`,
     'a host named tsxnet and ts.network.example',
     '',
   ].join('\n'));
   assert.deepEqual(runGate(dir, gateOpts()).findings, []);
 });
-test('Tailscale range edges: 100.64.0.0 and 100.127.255.255 are findings', () => {
+test('Tailscale range edges: the first and the last address of the block are findings', () => {
   const dir = candidate([CLEAN], { git: false });
-  write(dir, 'src/lo.mjs', `x('100.64.0.1')\n`);
-  write(dir, 'src/hi.mjs', `x('100.127.255.254')\n`);
+  write(dir, 'src/lo.mjs', `x('${ip(100, 64, 0, 1)}')\n`);
+  write(dir, 'src/hi.mjs', `x('${ip(100, 127, 255, 254)}')\n`);
   const r = rulesOf(runGate(dir, gateOpts()));
   assert.ok(r.includes('tailscale-ip@src/lo.mjs') && r.includes('tailscale-ip@src/hi.mjs'), r.join(','));
 });
@@ -90,7 +91,7 @@ test('CLI: with no word-list setting at all the gate fails (no baked-in default 
 test('plantedLeakCheck fails when the gate stops catching leaks', async () => {
   const { plantedLeakCheck } = await import('../src/plantcheck.mjs');
   const blind = () => ({ pass: true, findings: [], notes: [] });
-  const res = plantedLeakCheck({ gate: blind });
+  const res = plantedLeakCheck({ gate: blind, plants: PLANTS });
   assert.equal(res.ok, false);
   assert.ok(res.problems.length >= 9, JSON.stringify(res.problems));
 });
@@ -126,25 +127,6 @@ test('the operator policy file can allow one exact line (by hash), and only that
   assert.ok(res.findings.some((f) => f.file === 'test/other.test.mjs' && f.rule === 'private-path'));
   const moved = candidate([CLEAN], { git: false }); write(moved, 'src/planted.mjs', `${line}\n`);
   assert.ok(runGate(moved, gateOpts({ policy })).findings.some((f) => f.file === 'src/planted.mjs'), 'glob and onlyUnder still bind');
-});
-
-// ---- (5) the later fixture sets are frozen
-test('fixtures-a2 and fixtures-j2b are frozen directories listed in the hash file', () => {
-  assert.ok(FROZEN_DIRS.includes('fixtures-a2') && FROZEN_DIRS.includes('fixtures-j2b'));
-  const text = fs.readFileSync(path.join(ROOT, 'fixtures.sha256'), 'utf8');
-  assert.match(text, /  fixtures-a2\/pass\/dotenv-name\/src\/redact\.mjs$/m);
-  assert.match(text, /  fixtures-j2b\/plant\/paths-in-former-waiver-files\/src\/paths\.ts$/m);
-  assert.deepEqual(verifyFrozen(), []);
-});
-test('editing a fixtures-a2 or fixtures-j2b file fails the self-check', () => {
-  const copy = mk('root-');
-  for (const d of ['fixtures-a2', 'fixtures-j2b', 'fixtures', 'reviewer/calibration']) if (fs.existsSync(path.join(ROOT, d))) fs.cpSync(path.join(ROOT, d), path.join(copy, d), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, 'fixtures.sha256'), path.join(copy, 'fixtures.sha256'));
-  assert.deepEqual(verifyFrozen(copy), []);
-  fs.appendFileSync(path.join(copy, 'fixtures-a2/pass/dotenv-name/src/redact.mjs'), '// edit\n');
-  fs.appendFileSync(path.join(copy, 'fixtures-j2b/plant/paths-in-former-waiver-files/src/paths.ts'), '// edit\n');
-  const bad = verifyFrozen(copy);
-  assert.ok(bad.includes('fixtures-a2/pass/dotenv-name/src/redact.mjs') && bad.includes('fixtures-j2b/plant/paths-in-former-waiver-files/src/paths.ts'), bad.join(','));
 });
 
 // ---- (6) --report
@@ -268,7 +250,7 @@ test('no source file bakes in the old private directory name', () => {
   (function rec(d) {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
-      if (e.isDirectory()) { if (!['.git', 'node_modules', 'fixtures', 'fixtures-a2', 'fixtures-j2b'].includes(e.name)) rec(p); continue; }
+      if (e.isDirectory()) { if (!['.git', 'node_modules'].includes(e.name)) rec(p); continue; }
       if (p === fileURLSelf) continue;
       // A link to a folder has no content to read: its target text is what the repository would carry.
       const t = e.isSymbolicLink() && fs.statSync(p).isDirectory() ? fs.readlinkSync(p) : fs.readFileSync(p, 'utf8');

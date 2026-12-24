@@ -5,11 +5,9 @@ import path from 'node:path';
 import { runGate } from '../src/gate.mjs';
 import { loadPolicy, POLICY_FILE } from '../src/policy.mjs';
 import { checkPath } from '../src/allowlist.mjs';
-import { ROOT } from '../src/selfcheck.mjs';
-import { candidate, gateOpts, CLEAN } from './helpers.mjs';
+import { candidate, gateOpts, CLEAN, J2B } from './helpers.mjs';
 
-const J = path.join(ROOT, 'fixtures-j2b');
-const run = (kind, name, o = {}) => runGate(candidate([CLEAN, path.join(J, kind, name)]), gateOpts(o));
+const run = (kind, name, o = {}) => runGate(candidate([CLEAN, path.join(J2B, kind, name)]), gateOpts(o));
 const policyJson = JSON.parse(fs.readFileSync(POLICY_FILE, 'utf8'));
 
 test('policy.json holds no waiver for a named file or lockfile of another repository', () => {

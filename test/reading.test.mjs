@@ -9,6 +9,7 @@ import { kindOf, commitItems, parseReply, readItems, approveRead, showRead, item
 import { settingsFault } from '../src/settings.mjs';
 import { evaluate, SAMPLES } from '../tools/eval-reader.mjs';
 import { mk, sh, GIT_ENV, TEST_LIST, OK_ID } from './helpers.mjs';
+import { PRIVATE_WORD } from './plants.mjs';
 
 const BIN = path.join(ROOT, 'bin', 'spillproof.mjs');
 const DOUBT = 'the neighbour confided a quiet worry about her tenancy';
@@ -47,8 +48,8 @@ test('only prose, comments, commit messages, fixtures and test data are read; co
 });
 
 test('a line a rule refuses never reaches the reader', () => {
-  const items = commitItems({ message: 'fine message here', added: [{ file: 'a.md', lines: ['harmless first line here', 'zqxfakeprivateword is here', 'harmless last line here'] }], clean: (l) => !l.includes('zqxfake') });
-  assert.ok(items.every((i) => !i.text.includes('zqxfake')));
+  const items = commitItems({ message: 'fine message here', added: [{ file: 'a.md', lines: ['harmless first line here', `${PRIVATE_WORD} is here`, 'harmless last line here'] }], clean: (l) => !l.includes(PRIVATE_WORD.slice(0, 7)) });
+  assert.ok(items.every((i) => !i.text.includes(PRIVATE_WORD.slice(0, 7))));
   assert.ok(items.some((i) => i.text.includes('harmless last')));
 });
 
@@ -188,7 +189,7 @@ test('the read starts at the commit: the answer is ready, and the push asks noth
 
 test('text a rule refuses never reaches the reader, and code and lock files are not read', () => {
   const w = world();
-  const sha = w.commit('docs/a.md', 'zqxfakeprivateword sits in this line\n', 'Add a plain note file');
+  const sha = w.commit('docs/a.md', `${PRIVATE_WORD} sits in this line\n`, 'Add a plain note file');
   const p = w.push(sha);
   assert.equal(p.status, 1); assert.match(p.stderr, /refused: private-word/);
   assert.equal(calls(w.log), 0, 'a push a rule refuses reads nothing');

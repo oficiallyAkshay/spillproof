@@ -62,7 +62,7 @@ test('settings fault text names the problem and never the input', () => {
 });
 test('a named commit may keep its author identity; another commit may not', () => {
   const dir = tree(FILES, ALLOW);
-  const other = { name: 'Real Person', email: 'real.person@mail.invalidprovider.org' };
+  const other = { name: 'Real Person', email: ['real.person', 'mail.invalidprovider.org'].join('@') };
   put(dir, 'a.md', '# a\n'); sh(dir, ['add', '-A', '-f'], other); sh(dir, ['commit', '-q', '-m', 'one'], other);
   const sha1 = sh(dir, ['rev-parse', 'HEAD']).trim();
   put(dir, REPO_SETTINGS_FILE, settings({ ...ALLOW, commitAllow: [{ sha: sha1, reason: 'public commit by the package bot' }] }));

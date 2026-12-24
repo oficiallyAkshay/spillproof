@@ -3,12 +3,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../src/selfcheck.mjs';
+import { plantRoot } from './plants.mjs';
 import { makeTextScanner } from '../src/content.mjs';
 import { lineAllowed, fileRuleAllowed } from '../src/policy.mjs';
 import { runGate } from '../src/gate.mjs';
 
 export const FX = path.join(ROOT, 'fixtures');
-export const TEST_LIST = path.join(FX, 'test-wordlist.hashes');
+// The planted leaks, the policy plants and the test word list are not stored: plants.mjs puts them together for this process.
+export const PLANTS = plantRoot();
+export const TEST_LIST = path.join(PLANTS, 'test-wordlist.hashes');
+export const A2 = path.join(PLANTS, 'a2');
+export const J2B = path.join(PLANTS, 'j2b');
+export const STRANGER_LEAKS = path.join(PLANTS, 'stranger', 'leaks');
 // The frozen test list, copied now: a push refuses a list more than two days old, and the frozen file keeps its checkout time.
 export const freshList = () => { const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lg-list-')), 'wordlist.hashes'); fs.copyFileSync(TEST_LIST, f); return f; };
 export const mk = (p = 'lg-') => fs.mkdtempSync(path.join(os.tmpdir(), p));
@@ -38,8 +44,8 @@ export const fixturePack = () => ({ shipped: [], mode: 'fixture list', issues: [
 export const REAL_PACK = { packList: undefined };
 export const gateOpts = (o = {}) => ({ findingsDir: mk('find-'), testWordlist: TEST_LIST, noRealWordlist: true, packList: fixturePack, ...OK_SET, ...o });
 export const CLEAN = path.join(FX, 'clean', 'tree');
-export const leaks = () => fs.readdirSync(path.join(FX, 'leaks')).sort();
-export const leakDir = (n) => path.join(FX, 'leaks', n);
+export const leaks = () => fs.readdirSync(path.join(PLANTS, 'leaks')).sort();
+export const leakDir = (n) => path.join(PLANTS, 'leaks', n);
 
 // Rule-level allowance checks (no gate run). A path an allowance glob matches: "**/" dropped, a trailing "/**" a file below it, "*" a name.
 export const sampleOf = (glob) => glob.replace(/\*\*\//g, '').replace(/\/\*\*$/, '/x.md').replace(/\*/g, 'x');
@@ -58,15 +64,15 @@ export function lineRules(dir, policy) {
   return out;
 }
 
-// Every frozen fixture tree, one commit each, laid over the clean tree in turn, and a last commit back to the clean tree:
-// each fixture's files live only in history, so the history scan reads every one of their blobs.
-// Returns the gate's findings as "rule file:line", each commit id replaced by its subject (the fixture's folder).
+// Every planted tree, one commit each, laid over the clean tree in turn, and a last commit back to the clean tree:
+// each planted file lives only in history, so the history scan reads every one of their blobs.
+// Returns the gate's findings as "rule file:line", each commit id replaced by its subject (the planted tree's name).
 export function fixtureHistory() {
   const trees = [];
   for (const n of leaks()) trees.push([`fixtures/leaks/${n}`, path.join(leakDir(n), 'tree'), path.join(leakDir(n), 'identity.json')]);
-  for (const set of ['fixtures-a2', 'fixtures-j2b']) for (const kind of ['pass', 'plant']) {
-    if (!fs.existsSync(path.join(ROOT, set, kind))) continue;
-    for (const n of fs.readdirSync(path.join(ROOT, set, kind)).sort()) trees.push([`${set}/${kind}/${n}`, path.join(ROOT, set, kind, n)]);
+  for (const [set, base] of [['fixtures-a2', A2], ['fixtures-j2b', J2B]]) for (const kind of ['pass', 'plant']) {
+    if (!fs.existsSync(path.join(base, kind))) continue;
+    for (const n of fs.readdirSync(path.join(base, kind)).sort()) trees.push([`${set}/${kind}/${n}`, path.join(base, kind, n)]);
   }
   const dir = candidate([CLEAN]);
   const reset = () => { sh(dir, ['rm', '-r', '-q', '--cached', '.']); for (const e of fs.readdirSync(dir)) if (e !== '.git') fs.rmSync(path.join(dir, e), { recursive: true, force: true }); };

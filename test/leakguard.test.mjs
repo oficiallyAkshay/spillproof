@@ -8,6 +8,7 @@ import { runGate } from '../src/gate.mjs';
 import { runPush, pushReport } from '../src/push.mjs';
 import { settingsFault } from '../src/settings.mjs';
 import { candidate, gateOpts, CLEAN, mk, sh, TEST_LIST, freshList, OK_ID, OK_SET } from './helpers.mjs';
+import { PRIVATE_WORD } from './plants.mjs';
 
 const write = (dir, rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
 const gateOn = (files, opts = {}) => {
@@ -20,7 +21,7 @@ const rules = (r) => r.findings.map((f) => `${f.rule} ${f.file}`).sort();
 const PHONE = ['+1 415', '555', '0001'].join(' ');            // not the reserved range
 const EMAIL = ['pat', 'corp-mail.io'].join('@');
 const ADDRESS = ['742', 'Evergreen', 'Terrace'].join(' ');
-const PRIVATE_EMAIL = ['zqxfakeprivateword', 'corp-mail.io'].join('@'); // its first word is on the frozen test list
+const PRIVATE_EMAIL = [PRIVATE_WORD, 'corp-mail.io'].join('@'); // its first word is on the frozen test list
 
 test('each kind of contact detail that is not a known fake is refused', () => {
   const r = gateOn({ 'docs/a.md': `call ${PHONE}\n`, 'docs/b.md': `write to ${EMAIL}\n`, 'docs/c.md': `lives at ${ADDRESS}\n`, 'docs/d.md': ['call (415) 555', '0100x or 212', '555', '0300\n'].join('-') });

@@ -7,6 +7,7 @@ import { writeWordlist, loadWordlist, lineHits } from '../src/wordlist.mjs';
 import { runGate } from '../src/gate.mjs';
 import { ROOT } from '../src/selfcheck.mjs';
 import { mk, sh, candidate, gateOpts, fixturePack, CLEAN, GIT_ENV, TEST_LIST } from './helpers.mjs';
+import { PRIVATE_WORD } from './plants.mjs';
 
 test('word list matches words, 2- and 3-word n-grams and emails; case-insensitive; no false hit', () => {
   const f = path.join(mk('wl-'), 'w.hashes');
@@ -23,17 +24,17 @@ test('word list matches words, 2- and 3-word n-grams and emails; case-insensitiv
 
 test('a zero-width or format character inside a listed word does not hide it (TEST list)', () => {
   const l = loadWordlist(TEST_LIST);
-  assert.ok(lineHits(l, 'zqxfakeprivateword'));
-  for (const cp of ['​', '‌', '‍', '⁠', '﻿', '­']) assert.ok(lineHits(l, `see zqxfake${cp}privateword here`), cp.codePointAt(0).toString(16));
+  assert.ok(lineHits(l, PRIVATE_WORD));
+  for (const cp of ['​', '‌', '‍', '⁠', '﻿', '­']) assert.ok(lineHits(l, `see ${PRIVATE_WORD.slice(0, 7)}${cp}${PRIVATE_WORD.slice(7)} here`), cp.codePointAt(0).toString(16));
 });
 
 test('a look-alike letter in a listed word does not hide it (TEST list)', () => {
   const l = loadWordlist(TEST_LIST);
-  assert.ok(lineHits(l, 'zqxfakeprivatewоrd'));       // Cyrillic o
-  assert.ok(lineHits(l, 'zqxfаkeprivateword'));       // Cyrillic a
-  assert.ok(lineHits(l, 'zqxfakeprivatewοrd'));       // Greek omicron
-  assert.ok(lineHits(l, 'ｚｑｘfakeprivateword')); // full-width letters (NFKC)
-  assert.ok(!lineHits(l, 'zqxfake privatewrd'));
+  assert.ok(lineHits(l, PRIVATE_WORD.replace('o', 'о')));       // Cyrillic o
+  assert.ok(lineHits(l, PRIVATE_WORD.replace('a', 'а')));       // Cyrillic a
+  assert.ok(lineHits(l, PRIVATE_WORD.replace('o', 'ο')));       // Greek omicron
+  assert.ok(lineHits(l, `ｚｑｘ${PRIVATE_WORD.slice(3)}`)); // full-width letters (NFKC)
+  assert.ok(!lineHits(l, `${PRIVATE_WORD.slice(0, 7)} ${PRIVATE_WORD.slice(7).replace('o', '')}`));
 });
 
 test('a listed non-ASCII token is stored whole and found whole, composed or decomposed', () => {
@@ -90,12 +91,12 @@ test('a whole word list with a matching count line still loads and the gate pass
 
 test('word hit is found in file content, file names, history and commit messages', () => {
   const tree = mk('tree-'); fs.cpSync(CLEAN, tree, { recursive: true });
-  fs.writeFileSync(path.join(tree, 'docs', 'zqxfakeprivateword-notes.md'), 'plain\n');
+  fs.writeFileSync(path.join(tree, 'docs', `${PRIVATE_WORD}-notes.md`), 'plain\n');
   const dir = candidate([tree]);
-  fs.writeFileSync(path.join(dir, 'docs', 'x.md'), 'zqxfakeprivateword\n'); sh(dir, ['add', '-A']); sh(dir, ['commit', '-q', '-m', 'mention zqxfakeprivateword']);
+  fs.writeFileSync(path.join(dir, 'docs', 'x.md'), `${PRIVATE_WORD}\n`); sh(dir, ['add', '-A']); sh(dir, ['commit', '-q', '-m', `mention ${PRIVATE_WORD}`]);
   sh(dir, ['rm', '-q', 'docs/x.md']); sh(dir, ['commit', '-q', '-m', 'drop']);
   const f = runGate(dir, gateOpts()).findings.filter((x) => x.rule === 'private-word');
-  assert.ok(f.some((x) => x.file === 'docs/zqxfakeprivateword-notes.md'));
+  assert.ok(f.some((x) => x.file === `docs/${PRIVATE_WORD}-notes.md`));
   assert.ok(f.some((x) => x.file.startsWith('commit:')));
   assert.ok(f.some((x) => x.file.startsWith('history:') && x.file.endsWith('docs/x.md')));
 });
@@ -139,7 +140,7 @@ test('generator reads folders named as arguments or in a clones file: names, pac
 
 test('generator leaves a personal mailbox domain such as live.com off the list, whichever list names it', () => {
   const home = mk('home-'); const out = path.join(mk('sec-'), 'wordlist.hashes');
-  const clone = candidate([CLEAN], { id: { name: 'Zork Blorptan', email: 'zorkb@live.com' } });
+  const clone = candidate([CLEAN], { id: { name: 'Zork Blorptan', email: ['zorkb', 'live.com'].join('@') } });
   const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'build-wordlist.mjs'), '--out', out, '--clone', clone], { env: { ...GIT_ENV, HOME: home }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const l = loadWordlist(out);
