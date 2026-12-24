@@ -15,7 +15,7 @@ const bin = () => NAMED || FOUND;
 
 // The default rules, plus one reviewed allowance: a PostHog project key (phc_) is public by design (an app or a page ships it to every user;
 // it can only send events). A PostHog personal key (phx_) and every other secret still fire.
-const GITLEAKS_CONFIG = "[extend]\nuseDefault = true\n\n[allowlist]\ndescription = \"PostHog project keys are public\"\nregexes = ['''^phc_[A-Za-z0-9]{32,}$''']\n";
+const GITLEAKS_CONFIG = "[extend]\nuseDefault = true\n\n[[allowlists]]\ndescription = \"PostHog project keys are public\"\nregexes = ['''^phc_[A-Za-z0-9]{32,}$''']\n\n[[allowlists]]\ndescription = \"a value that is plainly fake\"\ntargetRules = ['generic-api-key']\nregexes = ['''(?i)(?:fake|dummy|example|placeholder|changeme|not-?a-?(?:real-?)?(?:key|secret))''', '''^(?:x{8,}|0{8,}|a{8,})$''']\n";
 
 function pass({ dir, noGit, reportFile, cfg, ign, logOpts }) {
   fs.writeFileSync(reportFile, '', { mode: 0o600 }); fs.chmodSync(reportFile, 0o600);

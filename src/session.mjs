@@ -159,7 +159,7 @@ export function loadSettings(env = process.env) {
     const s = JSON.parse(fs.readFileSync(file, 'utf8'));
     const fault = settingsFault(s, 'settings'); if (fault) return { error: fault };
     // wordlistSettings (the list builder's settings file) is read from this file's own folder.
-    for (const k of ['wordlistSettings', 'patternFile']) if (typeof s[k] === 'string') s[k] = path.resolve(path.dirname(file), s[k]);
+    for (const k of ['wordlistSettings', 'patternFile', 'titleList']) if (typeof s[k] === 'string') s[k] = path.resolve(path.dirname(file), s[k]);
     return { settings: s };
   } catch { return { error: 'the settings file cannot be read' }; }
 }
@@ -224,7 +224,7 @@ export function screenEvent(event, env = process.env) {
   const set = loadSettings(env);
   if (set.error) return deny(`${set.error}, so the call cannot be screened (SPILLPROOF_CONFIG)`);
   const privateRepos = new Set((Array.isArray(set.settings.privateRepos) ? set.settings.privateRepos : []).map((r) => String(r).toLowerCase()));
-  const screen = loadScreen({ wordlistSettings: set.settings.wordlistSettings, patternFile: set.settings.patternFile, env });
+  const screen = loadScreen({ wordlistSettings: set.settings.wordlistSettings, patternFile: set.settings.patternFile, classes: { ticketTeams: set.settings.ticketTeams, titleList: set.settings.titleList, privateRepoNames: set.settings.privateRepoNames }, env });
   if (screen.problems.length) {
     const p = screen.problems[0];
     return deny(p.why

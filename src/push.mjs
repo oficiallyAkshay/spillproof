@@ -47,7 +47,7 @@ export function loadPushConfig(flag, env = process.env) {
   try { opts = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { fault: named ? 'the settings file you named cannot be read: fix SPILLPROOF_CONFIG' : 'the settings file in the spillproof folder cannot be read: fix or remove it' }; }
   const bad = settingsFault(opts, 'settings'); if (bad) return { fault: bad };
   // Both files are named from the settings file's own folder: a push can start anywhere.
-  for (const k of ['wordlistSettings', 'patternFile']) if (typeof opts[k] === 'string') opts[k] = path.resolve(path.dirname(file), opts[k]);
+  for (const k of ['wordlistSettings', 'patternFile', 'titleList']) if (typeof opts[k] === 'string') opts[k] = path.resolve(path.dirname(file), opts[k]);
   return { opts };
 }
 
@@ -131,12 +131,15 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
   const tool = gitleaksFault();
   if (tool) return fail(tool);
   const policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
-  const scan = makeTextScanner({ lists: ci ? [] : [list.list], patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] } });
+  const scan = makeTextScanner({ lists: ci ? [] : [list.list], patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, titleList: opts.titleList, privateRepoNames: opts.privateRepoNames } });
+  if (scan.problems.length) return fail('the title list in your settings cannot be used: fix it, then push again');
   const add = (rule, file, line = 0) => findings.push({ rule, file, line });
   const scanLine = (file, line, text) => { for (const r of scan(text, file)) if (!lineAllowed(policy, file, text, r) && !fileRuleAllowed(policy, file, r)) add(r, file, line); };
 
   // 2. The remote's main, and its first commits.
-  const remoteInfo = ci ? (ci.base ? { main: ci.base } : { empty: true }) : askRemote(dir, url || remote, env);
+  // A repository with no remote at all (about to go public) has no main to compare: its whole history is read as a first push.
+  const noRemote = !ci && !url && !remote;
+  const remoteInfo = ci ? (ci.base ? { main: ci.base } : { empty: true }) : noRemote ? { empty: true } : askRemote(dir, url || remote, env);
   if (remoteInfo.fault) return fail(remoteInfo.fault);
   let mainRoots = null;
   if (remoteInfo.main) {
@@ -146,7 +149,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
     const roots = git(dir, ['rev-list', '--max-parents=0', remoteInfo.main]);
     if (roots.status !== 0) return fail('the first commit of the remote main cannot be read: fetch again, then push again');
     mainRoots = new Set(roots.stdout.split('\n').filter(Boolean));
-  } else notes.push('the remote is empty: no first commit to compare');
+  } else notes.push(noRemote ? 'no remote: the whole history is read as a first commit' : 'the remote is empty: no first commit to compare');
 
   // 3. The commits the remote lacks: reachable from a pushed tip, not from anything the remote is known to hold.
   const held = localCommits(dir, [...(remoteInfo.main ? [remoteInfo.main] : []), ...(remoteInfo.holds || []), ...refs.map((e) => e.rsha)]);

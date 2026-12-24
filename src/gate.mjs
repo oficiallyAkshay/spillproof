@@ -68,7 +68,8 @@ export function runGate(target, opts = {}) {
   // A configured pattern file that cannot be read, or a line of it that does not compile, is a finding named by role, never by path.
   const pat = loadPatterns(opts.patternFile);
   for (const p of pat.problems) add(p.rule, 'pattern-file', p.line);
-  const scan = makeTextScanner({ lists, patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] } });
+  const scan = makeTextScanner({ lists, patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, titleList: opts.titleList, privateRepoNames: opts.privateRepoNames } });
+  for (const p of scan.problems) add(p.rule, 'settings', p.line);
   const scanLine = (file, line, text) => { for (const r of scan(text, file)) if (!lineAllowed(policy, file, text, r) && !fileRuleAllowed(policy, file, r)) add(r, file, line); };
   const denyDirs = opts.denyDirs || DEFAULT_DENY_DIRS;
   const ex = exiftoolPath();
