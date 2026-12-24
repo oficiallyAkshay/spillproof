@@ -1,13 +1,13 @@
 // A stranger's setup, made only through the README's quick start: the packed package installed in a clean folder,
 // a word list built from the stranger's own clones (fixtures/stranger/clones), and a scan of their repository
-// (fixtures/stranger/repo, with the three planted leaks of fixtures/stranger/leaks laid over it). Every name is made up.
+// (fixtures/stranger/repo, with three leaks laid over it that test/plants.mjs puts together while the test runs). Every name is made up.
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../src/selfcheck.mjs';
-import { mk } from './helpers.mjs';
+import { mk, STRANGER_LEAKS } from './helpers.mjs';
 
 const FIX = path.join(ROOT, 'fixtures', 'stranger');
 const OWNER = { name: 'Ondine Marlowe', email: 'ondine.marlowe@quillfeather.example' };
@@ -69,7 +69,7 @@ before(() => {
   git(app, ['remote', 'add', 'origin', 'git@git.quillfeather.example:quillfeather/vexbridge.git'], OWNER);
   // Their public repository with the three planted leaks.
   const repo = path.join(scratch, 'tidepool');
-  fs.cpSync(path.join(FIX, 'repo'), repo, { recursive: true }); fs.cpSync(path.join(FIX, 'leaks'), repo, { recursive: true });
+  fs.cpSync(path.join(FIX, 'repo'), repo, { recursive: true }); fs.cpSync(STRANGER_LEAKS, repo, { recursive: true });
   git(repo, ['init', '-q', '-b', 'main']); git(repo, ['add', '-A']); git(repo, ['commit', '-q', '-m', 'first']);
   S = { scratch, home, prefix, clones, repo, env, build };
 });
@@ -129,7 +129,7 @@ test('pre-push hook: one command installs it; a push with a finding is refused w
   assert.match(inst.stdout, /pre-push hook installed/);
   // git runs the installed hook: hooks are on here, unlike the other git calls of this file.
   const push = () => spawnSync('git', ['push', '-q', 'origin', 'main'], { cwd: dir, encoding: 'utf8', env: { ...S.env, GIT_CONFIG_NOSYSTEM: '1' } });
-  fs.cpSync(path.join(FIX, 'leaks'), dir, { recursive: true }); git(dir, ['add', '-A']); git(dir, ['commit', '-q', '-m', 'leaks']);
+  fs.cpSync(STRANGER_LEAKS, dir, { recursive: true }); git(dir, ['add', '-A']); git(dir, ['commit', '-q', '-m', 'leaks']);
   const refused = push();
   assert.notEqual(refused.status, 0, 'a push with a finding is refused');
   for (const p of PLANTED) assert.ok(refused.stderr.includes(`spillproof pre-push: refused: ${p.split(' ')[0]} x1`), `${p}\n${refused.stderr}`);

@@ -9,13 +9,13 @@ import { checkPath } from '../src/allowlist.mjs';
 import { writeWordlist, loadWordlist, lineHits } from '../src/wordlist.mjs';
 import { loadCommon, isOrdinary } from '../src/commonwords.mjs';
 import { ROOT } from '../src/selfcheck.mjs';
-import { mk, candidate, gateOpts, CLEAN, GIT_ENV, sampleOf, lineRules } from './helpers.mjs';
+import { mk, candidate, gateOpts, CLEAN, GIT_ENV, sampleOf, lineRules, A2 } from './helpers.mjs';
 
-const A2 = path.join(ROOT, 'fixtures-a2');
 const cand = (kind, name) => candidate([CLEAN, path.join(A2, kind, name)]);
 const run = (kind, name, o = {}) => runGate(cand(kind, name), gateOpts(o));
 const rules = (res) => [...new Set(res.findings.map((f) => f.rule))];
 const without = (key, pred) => { const p = loadPolicy(); p[key] = p[key].filter((x) => !pred(x)); return p; };
+const PHC = ['Q7ZXKD4MWPLN3RTB', 'vR8sYc2HfJ6aE9uNbT1kG5mXw0pL'].join('');
 const policyJson = JSON.parse(fs.readFileSync(POLICY_FILE, 'utf8'));
 
 // ---- false-positive classes the gate now passes
@@ -41,13 +41,13 @@ test('the Claude Code settings file name passes, and removing its hostname ignor
   const t = mk('host-'); fs.cpSync(CLEAN, t, { recursive: true });
   fs.writeFileSync(path.join(t, 'settings.mjs'), 'export const file = join(repo, ".claude", "settings.local.json");\n');
   assert.deepEqual(runGate(candidate([t]), gateOpts()).findings, []);
-  assert.deepEqual(lineRules(t, without('hostnameIgnore', (x) => x === 'settings.local')), ['hostname@settings.mjs:1']);
+  assert.deepEqual(lineRules(t, without('hostnameIgnore', (x) => x === 'settings.local')), [['hostname', 'settings.mjs:1'].join('@')]);
 });
 test('a PostHog project key passes gitleaks, and the same value without its phc_ prefix still fires', () => {
   const t = mk('phc-'); fs.cpSync(CLEAN, t, { recursive: true });
-  fs.writeFileSync(path.join(t, 'metrics.mjs'), 'export const KEY = "phc_Q7ZXKD4MWPLN3RTBvR8sYc2HfJ6aE9uNbT1kG5mXw0pL";\n');
+  fs.writeFileSync(path.join(t, 'metrics.mjs'), `export const KEY = "${['phc', PHC].join('_')}";\n`);
   assert.deepEqual(runGate(candidate([t]), gateOpts()).findings, []);
-  fs.writeFileSync(path.join(t, 'metrics.mjs'), 'export const API_KEY = "Q7ZXKD4MWPLN3RTBvR8sYc2HfJ6aE9uNbT1kG5mXw0pL";\n');
+  fs.writeFileSync(path.join(t, 'metrics.mjs'), `export const API_KEY = "${PHC}";\n`);
   assert.ok(rules(runGate(candidate([t]), gateOpts())).includes('generic-api-key'));
 });
 test('policy.json lists every allowance with a reason', () => {

@@ -11,7 +11,7 @@ const PLACEHOLDER_USERS = new Set(['you', 'user', 'users', 'username', 'name', '
 export const PERSONAL_DOMAINS = ['gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.uk', 'yahoo.co.in', 'ymail.com', 'outlook.com', 'hotmail.com', 'hotmail.co.uk', 'live.com', 'msn.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'pm.me', 'gmx.com', 'gmx.net', 'gmx.de', 'mail.com', 'yandex.com', 'yandex.ru', 'zoho.com', 'fastmail.com', 'fastmail.fm', 'hey.com', 'tutanota.com', 'tuta.io', 'qq.com', '163.com', '126.com', 'rediffmail.com'];
 const PERSONAL_RE = new RegExp(`(?<![A-Za-z0-9._%+-])([A-Za-z0-9][A-Za-z0-9._%+-]*)@(?:${PERSONAL_DOMAINS.map((d) => d.replace(/\./g, '\\.')).join('|')})(?![A-Za-z0-9-])`, 'gi');
 const PLACEHOLDER_MAIL_LOCAL = new Set([...PLACEHOLDER_USERS, 'noreply', 'no-reply', 'donotreply', 'do-not-reply', 'email', 'mail', 'your.name', 'first.last', 'firstname.lastname', 'yourname', 'your-email', 'youremail', 'jane.doe.example']);
-// Tailscale: CGNAT range 100.64.0.0/10 (100.64 to 100.127) and MagicDNS names under ts.net.
+// Tailscale: CGNAT range, the /10 block of 100.x (second octet 64 to 127) and MagicDNS names under ts.net.
 const TAILSCALE_IP_RE = /(?<![\d.])100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?![\d]|\.\d)/;
 const TAILSCALE_HOST_RE = /(?<![a-z0-9-])(?:[a-z0-9-]+\.)+ts\.net(?![a-z0-9-])/i;
 

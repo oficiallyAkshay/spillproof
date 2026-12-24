@@ -45,8 +45,7 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}" gitleaks
           sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
-      # This repository keeps planted fake leaks as test fixtures, so a scan of its own tree is never clean: the full
-      # check here is the self-check (every planted leak caught, fixtures intact) and the whole test suite.
+      # The full check here is the self-check (every planted leak, put together while it runs, caught) and the whole test suite.
       - name: full check
         if: steps.v.outputs.new == 'true'
         run: |

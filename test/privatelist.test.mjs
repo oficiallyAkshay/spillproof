@@ -12,7 +12,7 @@ import { mk, sh, candidate, gateOpts, CLEAN, GIT_ENV } from './helpers.mjs';
 const MARKER = 'MADE-UP-NOTES-MARK';
 const TERMS = {
   email: 'qvx.zork@madeup-mail.invalid',
-  phone: '+1 (555) 013-7788',
+  phone: ['+1 (555)', '013-7788'].join(' '),
   address: '7 Blorptwist Quay',
   family: 'Quillon Vexmar',
   friend: 'Drazzle Pomfreyquint',
@@ -55,7 +55,7 @@ test('list command writes a mode-600 plain list at the configured path and print
   assert.equal(r.stderr, '');
   assert.equal(fs.statSync(out).mode & 0o777, 0o600);
   const lines = fs.readFileSync(out, 'utf8').split('\n');
-  for (const t of ['qvx.zork@madeup-mail.invalid', '15550137788', '555 013 7788', '7 Blorptwist Quay', 'Zannyvale', 'Quillon Vexmar', 'Brannoc Vexmar', 'Drazzle Pomfreyquint', 'Wuzzleton', 'Flarnix-Atlas', 'Zyx Qwertyuiop', MARKER]) assert.ok(lines.includes(t), t);
+  for (const t of ['qvx.zork@madeup-mail.invalid', ['1555', '0137788'].join(''), ['555', '013', '7788'].join(' '), '7 Blorptwist Quay', 'Zannyvale', 'Quillon Vexmar', 'Brannoc Vexmar', 'Drazzle Pomfreyquint', 'Wuzzleton', 'Flarnix-Atlas', 'Zyx Qwertyuiop', MARKER]) assert.ok(lines.includes(t), t);
   assert.ok(!lines.includes('ignoredvalueqq'));
 });
 
@@ -111,7 +111,7 @@ function gateOnLine(s, line) {
 }
 
 // Every word of this made-up address is ordinary, short or all digits, so only the four-word phrase can match.
-const LONG_ADDRESS = '742 Maple Garden Lane';
+const LONG_ADDRESS = ['742', 'Maple', 'Garden', 'Lane'].join(' ');
 
 test('a four-word address on the private list is flagged by the gate', () => {
   const s = sources();

@@ -30,7 +30,7 @@ The `--config` settings file is one JSON object that may set only `allowNoWordli
 
 `--diff` screens only the added lines (and new file names) of a unified diff, such as the output of `git diff` or `git log -p`, with the text rules (private word, home path, host, private IP, personal email, Tailscale, your patterns). A finding names the file and its line in the new file. The private word list is always required here: with no readable list the result is `wordlist-missing`.
 
-`--report` prints one line, `{"result":"pass"|"fail","commit":"<HEAD sha or null>","findings":<count>}`, for a release workflow to check; its notes go to standard error. The default output prints each note as a `note:` line before the verdict, and `--json` carries them in a `notes` field. `--selfcheck` re-hashes the frozen fixtures and then runs the real gate over the nine planted leaks, requiring all nine rule ids to be found and the clean tree to pass.
+`--report` prints one line, `{"result":"pass"|"fail","commit":"<HEAD sha or null>","findings":<count>}`, for a release workflow to check; its notes go to standard error. The default output prints each note as a `note:` line before the verdict, and `--json` carries them in a `notes` field. `--selfcheck` puts the nine planted leaks together in a temporary folder and runs the real gate over them, requiring all nine rule ids to be found and the clean tree to pass.
 
 `--json` prints `{ pass, findings, notes, commit }`. `--install-hook` writes the pre-push hook into the repository (below).
 
@@ -54,7 +54,6 @@ Needs Node 20+, `npm` (for the tarball list) and `gitleaks` (the first `gitleaks
 | `unknown-phone`, `unknown-email`, `unknown-address` | A phone number, an email address or a street address that is not a standard fake: `example.com`, `example.org`, `example.net` (and subdomains), `.invalid`, `.test`, `.example` and `.localhost` addresses, the reserved numbers 555-0100 to 555-0199, and no-reply mailboxes of hosts. Settings outside the repository may add `publicContacts` (public addresses) and `fakeAllow` (`{ value, file, reason }`: one exact value in one exact file; a pattern or a folder is a settings fault). An entry for a value on the private list is ignored. |
 | `message-export`, `private-notes`, `database-file` | Chat, mail and contact-card exports, notes (a memory folder, a note with its front matter) and databases (SQLite by its first bytes, SQL dumps, many `INSERT` lines), by file name and by content, in the tree and in history. |
 | `private-word` | Private word list (below). |
-| `fixture-hash` | Self-check: `fixtures.sha256` is recomputed on every run; any changed, missing or extra file under `fixtures/`, `fixtures-a2/`, `fixtures-j2b/` or `reviewer/calibration/` fails the gate. An installed package ships no fixtures, so there the check is skipped and the notes say so. |
 
 ## Repository settings file
 
@@ -77,11 +76,11 @@ Its settings file (`--config FILE`, one JSON object) names the sources: `out`, `
 
 `bin/write-privatelist.mjs` writes your PLAIN list: one term per line, mode 600, at `--out FILE` or `SPILLPROOF_PRIVATE_LIST`. It refuses a path inside any git repository and prints only a count. It reads `--memory-dir DIR` (`*.md` lines such as `email:`, `phone:`, `address:`, `family:`, `friend:`, `astrology:`, `project:`), `--contacts-file FILE` (a vCard export: name, email, phone, address; grouped lines such as `item1.ADR` and folded lines are read whole), the global git config, and one exact token given with `--marker TOKEN`. It holds personal data, so run it on your own machine and confirm the content. With `build-wordlist.mjs --extra-file FILE`, the same file becomes part of the hashed list. Tests use made-up sources only.
 
-A separate TEST list (`fixtures/test-wordlist.hashes`) holds the hash of one synthetic token and is used by the tests.
+A separate TEST list holds the hash of one synthetic token and is used by the tests. It is written into a temporary folder while the tests run, never stored.
 
 ## Planted leaks
 
-`fixtures/leaks/` holds exactly nine synthetic leaks, all labelled FAKE: an AWS-style key, a token in a config, a private-key block, a home path, a commit identity, a `.env` file, an image with author/software text, a word-list hit (against the TEST list), and a file in a disallowed directory. `fixtures.sha256` freezes every fixture (and the reviewer calibration files). `npm test` and `--selfcheck` show the gate catches all nine and passes the clean tree. `fixtures-a2/` and `fixtures-j2b/` (policy false-positive and plant fixtures) are frozen the same way. `fixtures/stranger/` is a made-up user's setup (two private folders and a public repository with three planted leaks) that `test/stranger.test.mjs` sets up through the quick start alone, from the packed package. If a fixture must change, run `node -e "import('./src/selfcheck.mjs').then(m=>m.freeze())"` deliberately and record why.
+`test/plants.mjs` puts nine synthetic leaks together while the tests run, in a temporary folder that is removed afterwards, and no sample is stored in the repository. They are all labelled FAKE: an AWS-style key, a token in a config, a private-key block, a home path, a commit identity, a `.env` file, an image with author/software text, a word-list hit (against the TEST list), and a file in a disallowed directory. Every value is joined from parts that no rule matches, so a scan of this repository's own tree finds nothing, with no exception for a sample. `npm test` and `--selfcheck` show the gate catches all nine and passes the clean tree. The policy plants (a home path hidden behind an allow marker, a word-list hit in code, a Windows path in the former waiver files) are built the same way. `fixtures/stranger/` is a made-up user's setup (two private folders and a clean public repository) that `test/stranger.test.mjs` sets up through the quick start alone, from the packed package, laying three planted leaks over the repository while the test runs.
 
 ## Output contract
 

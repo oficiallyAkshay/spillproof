@@ -7,12 +7,13 @@ import { spawnSync } from 'node:child_process';
 import { installHook } from '../src/hookinstall.mjs';
 import { ROOT } from '../src/selfcheck.mjs';
 import { mk, sh, GIT_ENV, TEST_LIST, OK_ID, freshList } from './helpers.mjs';
+import { PRIVATE_WORD } from './plants.mjs';
 
 // A global git setting such as a shared hooks folder must not reach the hook install of these tests.
 process.env.GIT_CONFIG_GLOBAL = '/dev/null'; process.env.GIT_CONFIG_NOSYSTEM = '1';
 for (const k of Object.keys(process.env)) if (/^GIT_CONFIG_(COUNT|KEY_|VALUE_)/.test(k)) delete process.env[k];
 const BIN =path.join(ROOT, 'bin', 'spillproof.mjs');
-const WORD = 'zqxfakeprivateword'; // present in the TEST word list only
+const WORD = PRIVATE_WORD; // present in the TEST word list only
 const ZERO = '0'.repeat(40);
 const write = (dir, rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
 const commit = (dir, msg, id = OK_ID) => { sh(dir, ['add', '-A', '-f'], id); sh(dir, ['commit', '-q', '-m', msg], id); };

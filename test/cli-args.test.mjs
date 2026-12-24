@@ -140,7 +140,7 @@ for (const script of ['spillproof.mjs', 'write-privatelist.mjs', 'build-wordlist
 }
 
 const noGl = (extra = {}) => ({ PATH: path.dirname(process.execPath), HOME: mk('home-'), SPILLPROOF_NO_TOOL_FALLBACK: '1', ...extra });
-const emailRepo = () => { const d = mk('mail-'); fs.writeFileSync(path.join(d, 'a.txt'), 'jane.doe@gmail.com\n'); return d; };
+const emailRepo = () => { const d = mk('mail-'); fs.writeFileSync(path.join(d, 'a.txt'), ['jane.doe', 'gmail.com'].join('@') + '\n'); return d; };
 const spill = (args, env) => spawnSync(process.execPath, [path.join(ROOT, 'bin', 'spillproof.mjs'), ...args], { env, encoding: 'utf8' });
 
 test('a missing gitleaks alone is a tool fault that names the install fix: exit 2, no finding at file "-"', () => {

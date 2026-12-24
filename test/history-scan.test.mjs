@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../src/gate.mjs';
-import { sh, candidate, gateOpts, CLEAN, OK_ID, fixtureHistory } from './helpers.mjs';
+import { sh, candidate, gateOpts, CLEAN, OK_ID, fixtureHistory, leakDir } from './helpers.mjs';
+import { PRIVATE_WORD } from './plants.mjs';
 
 // The synthetic token that only the TEST word list knows (fixtures/leaks/08-wordlist-hit).
-const TOKEN = 'zqxfakeprivateword';
+const TOKEN = PRIVATE_WORD;
 
 // Adds `content` as `name`, then deletes it in the next commit: the token lives only in history.
 function plantInHistory(name, content) {
@@ -51,7 +52,7 @@ test('history scan: a deleted .pem is a secret-file finding', () => {
 });
 
 test('history scan: a deleted image with metadata is an image-metadata finding', () => {
-  const png = fs.readFileSync(path.join(import.meta.dirname, '..', 'fixtures', 'leaks', '07-image-metadata', 'tree', 'images', 'avatar.png'));
+  const png = fs.readFileSync(path.join(leakDir('07-image-metadata'), 'tree', 'images', 'avatar.png'));
   assert.ok(deletedFile('images/old.png', png).some((x) => isHist(x, 'image-metadata', ':images/old.png')));
 });
 

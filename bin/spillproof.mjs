@@ -2,9 +2,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseCli, usageFail } from '../src/cli.mjs';
 import { runGate } from '../src/gate.mjs';
-import { verifyFrozen, hasFixtures } from '../src/selfcheck.mjs';
+import { hasPlants, PLANTS_MODULE } from '../src/selfcheck.mjs';
 import { plantedLeakCheck } from '../src/plantcheck.mjs';
 import { runDiff } from '../src/diffscan.mjs';
 import { installHook } from '../src/hookinstall.mjs';
@@ -70,15 +71,14 @@ if (flags['install-hook']) {
   process.exit(0);
 }
 if (flags.selfcheck) {
-  if (!hasFixtures()) { console.log('selfcheck: this package ships no fixtures, so there is nothing to check; run it in a source checkout'); process.exit(0); }
-  const bad = verifyFrozen();
-  for (const b of bad) console.log(`fixture-hash ${b}:0`);
-  const planted = plantedLeakCheck();
+  if (!hasPlants()) { console.log('selfcheck: this package ships no planted leaks, so there is nothing to check; run it in a source checkout'); process.exit(0); }
+  const { plantRoot } = await import(pathToFileURL(PLANTS_MODULE).href);
+  const planted = plantedLeakCheck({ plants: plantRoot() });
   for (const p of planted.problems) console.log(`planted-leak ${p}`);
   for (const f of planted.faults) console.log(`selfcheck: tool fault: ${f}`);
-  const missed = bad.length > 0 || planted.problems.length > 0;
+  const missed = planted.problems.length > 0;
   const ok = !missed && planted.faults.length === 0;
-  if (ok) console.log(`${planted.fixtures} planted leaks, ${planted.distinctRules} distinct rules, all caught; fixtures intact`);
+  if (ok) console.log(`${planted.fixtures} planted leaks, ${planted.distinctRules} distinct rules, all caught`);
   console.log(ok ? 'PASS' : 'FAIL');
   process.exit(ok ? 0 : missed ? 1 : 2);
 }

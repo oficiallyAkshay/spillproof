@@ -14,7 +14,6 @@ import { diffAdded } from './diffscan.mjs';
 import { imageMetadata, exiftoolPath, exiftoolHasMeta } from './images.mjs';
 import { packList } from './tarball.mjs';
 import { runGitleaks } from './gitleaks.mjs';
-import { verifyFrozen, hasFixtures, ROOT } from './selfcheck.mjs';
 import { loadRepoSettings, REPO_SETTINGS_FILE } from './reposettings.mjs';
 import { nameRule, bytesRule, textRule } from './exports.mjs';
 import { loadPolicy, lineAllowed, fileRuleAllowed, pathAllowed, withPackageAllow } from './policy.mjs';
@@ -28,13 +27,6 @@ export function runGate(target, opts = {}) {
   // A target that is not a folder is the caller's fault, not a finding: throw, so no caller reads it as a pass.
   // The command line checks first and stops with exit 2.
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error(`no folder at ${target}`);
-
-  // 0. self-check of the frozen fixtures
-  // An installed package carries no fixtures, so it has none to check; a checkout with any of them checks them all.
-  if (!opts.skipSelfCheck) {
-    if (hasFixtures(opts.root || ROOT)) for (const f of verifyFrozen(opts.root || ROOT)) add('fixture-hash', f);
-    else notes.push('fixture self-check skipped: this install holds no fixtures');
-  }
 
   const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
   const outDir = opts.findingsDir || defFindingsDir();
