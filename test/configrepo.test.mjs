@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { configRepoName, ownerOfUrl, setupConfigRepo, readConfigRepo, withDefaultList, parseConfig } from '../src/configrepo.mjs';
-import { openPrivateList, lineHits } from '../src/wordlist.mjs';
 
 // Made-up names only. The fake gh keeps a small in-memory GitHub.
 const OWNER = 'demo-owner';
@@ -95,22 +94,21 @@ test('a public config repository stops setup, the reader and every check', () =>
   const g = fakeGh({ repo: 'public', files: { 'words.txt': `${SECRET}\n` } });
   assert.equal(run(g).res.rule, 'config-repo-public');
   const r = readConfigRepo({ gh: g.gh, owner: OWNER });
-  assert.equal(r.rule, 'config-repo-public'); assert.equal(r.wordlistText, undefined);
+  assert.equal(r.rule, 'config-repo-public'); assert.equal(r.lines, undefined);
   assert.ok(!g.st.calls.some((c) => c.includes('contents/'))); // no file was asked for
   const d = withDefaultList({ opts: {}, env: { HOME: '/nowhere' }, remoteUrl: `https://github.com/${OWNER}/app`, gh: g.gh });
   assert.match(d.fault, /^config-repo-public/); assert.ok(!d.fault.includes(SECRET));
 });
 
-test('with nothing set the list is read from the default repository, in memory; a set list keeps the old way', () => {
+test('with nothing set the list command reads the default repository; a set command keeps its own way', () => {
   const g = fakeGh({ repo: 'private', files: { 'words.txt': `# c\n${SECRET}\nre:^zzpat\\d+$\nskipme\n`, 'exceptions.txt': 'skipme | safe to publish\n' } });
-  const d = withDefaultList({ opts: {}, env: { HOME: '/nowhere' }, remoteUrl: `git@github.com:${OWNER}/app.git`, gh: g.gh });
-  const l = openPrivateList({ text: d.opts.wordlistText }).list;
-  assert.ok(lineHits(l, `x ${SECRET} y`));
-  assert.ok(!lineHits(l, 'skipme'));
-  assert.ok(!d.opts.wordlistText.includes(SECRET)); // hashes only
-  assert.equal(d.opts.patternText, '^zzpat\\d+$');
-  const kept = withDefaultList({ opts: { wordlist: '/x' }, env: {}, remoteUrl: `https://github.com/${OWNER}/app`, gh: () => { throw new Error('no call'); } });
-  assert.equal(kept.opts.wordlist, '/x');
+  const r = readConfigRepo({ gh: g.gh, owner: OWNER });
+  assert.deepEqual(r.lines, [SECRET.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), '^zzpat\\d+$']);
+  const d = withDefaultList({ opts: {}, env: {}, remoteUrl: `git@github.com:${OWNER}/app.git`, gh: g.gh, cli: '/x/spillproof.mjs', node: '/x/node' });
+  assert.equal(d.opts.privateListCommand, `'/x/node' '/x/spillproof.mjs' --config-list ${OWNER}`);
+  assert.ok(!JSON.stringify(d).includes(SECRET)); // the command names the owner, never a word
+  const kept = withDefaultList({ opts: { privateListCommand: 'echo x' }, env: {}, remoteUrl: `https://github.com/${OWNER}/app`, gh: () => { throw new Error('no call'); } });
+  assert.equal(kept.opts.privateListCommand, 'echo x');
 });
 
 test('an exception needs a reason', () => {
@@ -120,16 +118,13 @@ test('an exception needs a reason', () => {
   assert.deepEqual(parseConfig('aaa-term\n', 'aaa-term\t\n').words, ['aaa-term']);
 });
 
-test('a scan reads the list held in memory, and no entry of it is in the output', async () => {
+test('a scan with the default command refuses the private word and prints none of the list', async () => {
   const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
   const { runGate } = await import('../src/gate.mjs');
-  const g = fakeGh({ repo: 'private', files: { 'words.txt': `${SECRET}\n` } });
-  const d = withDefaultList({ opts: {}, env: { HOME: '/nowhere' }, remoteUrl: `https://github.com/${OWNER}/app`, gh: g.gh });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-cfg-'));
-  fs.writeFileSync(path.join(dir, 'a.txt'), `hello ${SECRET} there\n`);
-  const res = runGate(dir, { ...d.opts, noGitleaks: true });
-  const out = JSON.stringify(res);
-  assert.ok(res.findings.length > 0);
-  assert.ok(!out.includes(SECRET));
+  fs.writeFileSync(path.join(dir, 'a.txt'), `hello ${SECRET.toUpperCase()} there\n`);
+  const res = runGate(dir, { privateListCommand: `printf '%s\\n' '${SECRET}'`, skipSelfCheck: true });
+  assert.ok(res.findings.some((f) => f.rule === 'private-word'));
+  assert.ok(!JSON.stringify(res).toLowerCase().includes(SECRET.toLowerCase()));
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -7,10 +7,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { wordlistText } from '../src/wordlist.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_CLI = path.join(ROOT, 'bin', 'spillproof.mjs');
@@ -87,9 +85,9 @@ function runScanner(cli, sc, tmp, withList) {
   const env = { PATH: process.env.PATH, HOME: home, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', SPILLPROOF_FINDINGS_DIR: fs.mkdtempSync(path.join(tmp, 'find-')), ...(sc.env || {}) };
   const args = [cli, '--push', sc.dir, ...(sc.args || [])];
   if (withList) {
-    // Settings and list in one variable, in memory: the scanner takes it out of its environment at once.
-    const list = wordlistText(crypto.randomBytes(16).toString('hex'), sc.list.length ? sc.list : ['zqxunused']);
-    env[VAR] = JSON.stringify({ 'push.json': JSON.stringify({ allowedNames: [ID.name], allowedEmails: [ID.email], ...sc.settings }), 'wordlist.hashes': list.text });
+    // The settings are in one variable and the list in another, both in memory: the list command prints the second.
+    env.SP_STEP_LIST = (sc.list.length ? sc.list : ['zqxunused']).join('\n');
+    env[VAR] = JSON.stringify({ 'push.json': JSON.stringify({ allowedNames: [ID.name], allowedEmails: [ID.email], privateListCommand: 'printf "%s\\n" "$SP_STEP_LIST"', ...sc.settings }) });
     args.push('--config', `env:${VAR}`);
   }
   const r = spawnSync(process.execPath, args, { cwd: tmp, env, input: sc.lines, encoding: 'utf8', timeout: 120000 });
