@@ -81,6 +81,8 @@ export function runAudit({ target, opts = {}, gh, env = process.env, clone, fetc
     if (!bad.length) { state.done[name] = { findings: r.findings, data: r.data }; save(); }
   };
 
+  // Every gitleaks run of an audit is on at most 2 cores at low priority.
+  const prevLimit = process.env.SPILLPROOF_LIMIT; process.env.SPILLPROOF_LIMIT = '1';
   try {
     let dir = t.dir;
     if (t.kind === 'github') {
@@ -97,15 +99,15 @@ export function runAudit({ target, opts = {}, gh, env = process.env, clone, fetc
         const f = g(['fetch', '-q', '--force', 'origin', '+refs/heads/*:refs/remotes/origin/*', '+refs/tags/*:refs/tags/*', '+refs/pull/*/head:refs/spillproof/pull/*']);
         if (f.status !== 0) bad.push('the branches, tags or pull request heads could not be fetched');
       }
-      const res = runGate(dir, { ...opts, findingsDir: outDir });
+      const res = runGate(dir, { ...opts, findingsDir: outDir, dedupHistory: true, progress: (m) => log(m) });
       if (res.fault) bad.push(res.fault.split('\n')[0].slice(0, 200));
       const findings = [];
       for (const f of res.findings) { if (READ_FAIL.test(f.rule)) bad.push(`${f.rule} at ${f.file}`); else findings.push(f); }
-      for (const n of res.notes) if (/skipped/.test(n)) notes.push(n);
+      for (const n of res.notes) if (/skipped|^history: /.test(n)) notes.push(n);
       return { findings, unreadable: bad };
     });
     if (t.kind === 'github') githubText({ t, opts, gh, env, fetchBytes, step, data, notes });
-  } finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); if (prevLimit === undefined) delete process.env.SPILLPROOF_LIMIT; else process.env.SPILLPROOF_LIMIT = prevLimit; }
 
   const findings = group(all);
   const pass = findings.length === 0 && unreadable.length === 0;

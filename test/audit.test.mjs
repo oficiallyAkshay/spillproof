@@ -163,3 +163,33 @@ test('a target is a folder, an owner/name, or a GitHub address', () => {
   for (const t of ['owner/name', 'https://github.com/owner/name', 'https://github.com/owner/name.git', 'git@github.com:owner/name.git']) assert.deepEqual(parseTarget(t), { kind: 'github', full: 'owner/name' });
   assert.ok(parseTarget('owner/name/extra').fault); assert.ok(parseTarget('').fault);
 });
+
+test('a file kept in two places and changed many times is read once: each distinct line is met once, and the leak is found once', async () => {
+  const { readHistory } = await import('../src/history.mjs');
+  const d = mk('audit-big-'); sh(d, ['init', '-q', '-b', 'main']);
+  fs.mkdirSync(path.join(d, 'docs'));
+  const rows = (n) => Array.from({ length: n }, (_, i) => `  "row-${i}": ${i},`).join('\n');
+  for (let v = 1; v <= 6; v++) {
+    const body = `{\n${rows(40 + v)}\n${v === 3 ? `  "host": "${ADDR}",\n` : ''}  "end": 0\n}\n`;
+    fs.writeFileSync(path.join(d, 'data.json'), body); fs.writeFileSync(path.join(d, 'docs', 'data.json'), body);
+    sh(d, ['add', '-A']); sh(d, ['commit', '-q', '-m', `v${v}`], OK);
+  }
+  const shas = sh(d, ['rev-list', '--all']).trim().split('\n');
+  const met = [];
+  const h = readHistory(d, shas, { onAdded: (label, line, text) => met.push(text) });
+  assert.equal(h.fault, undefined);
+  assert.equal(met.length, new Set(met).size, 'a line is met once');
+  assert.ok(h.pairs <= 6 * 1 + 1, `the two places are one change each, not two (${h.pairs})`);
+  const res = runAudit({ target: d, opts: {}, findingsDir: mk('f-') });
+  assert.equal(res.pass, false);
+  assert.equal(res.findings.filter((f) => f.rule === 'private-ip').reduce((s, f) => s + f.count, 0) > 0, true);
+});
+
+test('gitleaks runs on 2 cores at low priority in an audit', () => {
+  const d = cleanRepo(); const log = path.join(mk('lim-'), 'log');
+  const fake = path.join(path.dirname(log), 'gl.sh');
+  fs.writeFileSync(fake, `#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = "--report-path" ] && out="$2"; shift; done\necho "$GOMAXPROCS $(ps -o ni= -p $$ | tr -d ' ')" >> '${log}'\n: > "$out"\n`, { mode: 0o755 });
+  const r = spawnSync('node', [CLI, '--audit', d, '--json'], { encoding: 'utf8', env: { ...env, SPILLPROOF_GITLEAKS: fake, SPILLPROOF_FINDINGS_DIR: mk('f-') } });
+  assert.ok(fs.existsSync(log), r.stdout + r.stderr);
+  for (const l of fs.readFileSync(log, 'utf8').trim().split('\n')) assert.equal(l, '2 19');
+});
