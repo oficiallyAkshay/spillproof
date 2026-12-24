@@ -7,10 +7,10 @@ spillproof finds text in a repository that must not become public: secrets, home
 Needs Node 20+ and [gitleaks](https://github.com/gitleaks/gitleaks) on your PATH.
 
 1. Install: `npm install --global spillproof`
-2. Build your word list from the folders you name, usually your private clones: `spillproof-wordlist ~/code/private-app ~/code/client-site`. From each folder it takes the folder name, its `package.json` name, and for a git clone the author names and emails of its history and the host and repository names of its remotes. It writes salted hashes only, to `~/.spillproof/wordlist.hashes` (mode 600), and prints only `wordlist written: count=N files=M`: how many words it took and from how many files. Build it again when you add a folder; a list older than its settings file is refused (see the README).
+2. Build your word list from the folders you name, usually your private clones: `spillproof-wordlist ~/code/private-app ~/code/client-site`. From each folder it takes the folder name, its `package.json` name, and for a git clone the author names and emails of its history and the host and repository names of its remotes. It writes salted hashes only, to `~/.spillproof/wordlist.hashes` (mode 600), and prints only `wordlist written: count=N files=M`: how many words it took and from how many files. Build it again when you add a folder; a list older than its settings file is refused (see the [reference](reference.md)).
 3. Scan: run `spillproof .` inside a repository. It prints each finding as `rule file:line`, then `PASS` or `FAIL`, and exits non-zero on a finding. `--json` prints `{ pass, findings, notes, commit }`.
 
-Settings (all optional) go in one JSON file passed with `--config`, or in `~/.spillproof/config.json` for the pre-push hook. The README lists every key. Two that a new user often needs:
+Settings (all optional) go in one JSON file passed with `--config`, or in `~/.spillproof/config.json` for the pre-push hook. The [reference](reference.md) lists every key. Two that a new user often needs:
 
 - `allowedEmails` and `allowedNames`: the commit identities your history may hold. With neither set, every commit email must hide the person (a GitHub no-reply address, a no-reply mailbox or an example domain); a personal email in your history is an `identity` finding.
 - `patternFile`: a file of your own regular expressions, one for each line. A relative path starts at the settings file's folder.
