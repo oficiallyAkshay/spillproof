@@ -31,11 +31,46 @@ const MAX_LIST_AGE_HOURS = 48;
 export { isNotePath };
 
 const version = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return '0'; } };
+const digestText = (t) => (t === undefined ? null : crypto.createHash('sha256').update(t).digest('hex'));
 const digest = (file) => { try { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); } catch { return null; } };
 
 // The settings file for a push: --config, else SPILLPROOF_CONFIG, else <SPILLPROOF_HOME>/config.json, else ~/.spillproof/config.json when it exists.
 // { opts, note } or { fault }. A named file that cannot be read is a fault.
+// `env:<NAME>` names a variable that holds the settings and the files they name, as JSON: file name to text. They stay in memory:
+// the variable is taken out of the environment at once, so no program that starts later gets it.
+function loadEnvConfig(ref, env) {
+  const name = ref.slice(4);
+  const bad = (why) => ({ fault: `the settings variable ${name || '(no name)'} ${why}: fix it or set it again` });
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return { fault: 'the settings variable name after env: is not a valid name' };
+  const raw = env[name];
+  delete env[name]; delete process.env[name];
+  if (raw === undefined || !raw.trim()) return bad('is missing or empty');
+  let files;
+  try { files = JSON.parse(raw); } catch { return bad('is not valid JSON'); }
+  if (!files || typeof files !== 'object' || Array.isArray(files) || Object.values(files).some((v) => typeof v !== 'string')) return bad('must be one JSON object of file names and texts');
+  if (typeof files['push.json'] !== 'string') return bad('has no push.json');
+  let opts;
+  try { opts = JSON.parse(files['push.json']); } catch { return bad('holds a push.json that is not valid JSON'); }
+  const fault = settingsFault(opts, 'settings'); if (fault) return { fault };
+  const held = (n) => files[path.basename(n)];
+  if (typeof opts.patternFile === 'string') {
+    if (held(opts.patternFile) === undefined) return bad('does not hold the pattern file its settings name');
+    opts.patternText = held(opts.patternFile); delete opts.patternFile;
+  }
+  let listText = files['wordlist.hashes'];
+  if (typeof opts.wordlistSettings === 'string') {
+    let b; try { b = JSON.parse(held(opts.wordlistSettings)); } catch { return bad('does not hold a usable build.json'); }
+    if (b && typeof b.out === 'string' && held(b.out) !== undefined) listText = held(b.out);
+    delete opts.wordlistSettings;
+  }
+  if (listText !== undefined) opts.wordlistText = listText;
+  opts.listsEnv = name;
+  return { opts };
+}
+
 export function loadPushConfig(flag, env = process.env) {
+  const ref = flag || env.SPILLPROOF_CONFIG || '';
+  if (ref.startsWith('env:')) return loadEnvConfig(ref, env);
   let file = flag || env.SPILLPROOF_CONFIG || null; const named = Boolean(file);
   if (!file) {
     const home = baseDir(env) || (env.HOME ? path.join(env.HOME, '.spillproof') : null);
@@ -108,7 +143,12 @@ function writeCache(env, key, old, add) {
 }
 
 // runPush({ dir, lines, remote, url, opts, env }) -> { pass, faults: [line], findings: [{rule,file,line}], scanned, notes }
-export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = process.env } = {}) {
+// The programs a push starts get no copy of the variable the settings came from.
+const without = (env, name) => { if (!name || !(name in env)) return env; const e = { ...env }; delete e[name]; return e; };
+const openList = (opts, env) => (opts.wordlistText !== undefined ? openPrivateList({ text: opts.wordlistText }) : openPrivateList(opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings, env)));
+
+export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: envIn = process.env } = {}) {
+  const env = without(envIn, opts.listsEnv);
   const notes = []; const findings = []; const faults = [];
   const refs = parseLines(lines).filter((e) => !ZERO.test(e.lsha));
   const result = (extra = {}) => ({ pass: !faults.length && !findings.length, faults, findings, scanned: 0, notes, ...extra });
@@ -118,15 +158,16 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
   // 1. What must work before anything is read.
   // CI mode (opts.ci = { base }): general rules only, no private list, the range is the pull request's or push's new commits.
   const ci = opts.ci || null;
-  const list = ci ? { list: null } : openPrivateList(opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings, env));
+  const list = ci ? { list: null } : openList(opts, env);
   if (!ci && !list.list) return fail(`${list.why}: set SPILLPROOF_WORDLIST to the list file (or build one with spillproof-wordlist)`);
   // The list must be fresh: a list built more than two days ago stops the push, and the refusal says how to rebuild it.
-  const listFile = ci ? '' : opts.wordlist || privateListSource(opts.wordlistSettings, env).file;
-  if (!ci) {
+  const inMemory = opts.wordlistText !== undefined;
+  const listFile = ci || inMemory ? '' : opts.wordlist || privateListSource(opts.wordlistSettings, env).file;
+  if (!ci && !inMemory) {
     const ageHours = (Date.now() - fs.statSync(listFile).mtimeMs) / 3600000;
     if (ageHours > (opts.maxListAgeHours ?? MAX_LIST_AGE_HOURS)) return fail('the private word list is more than 2 days old: rebuild it with spillproof-wordlist (name your private clones, or pass your list settings file), then push again');
   }
-  const pat = loadPatterns(opts.patternFile);
+  const pat = loadPatterns(opts.patternFile, opts.patternText);
   if (pat.problems.length) return fail('the pattern file in your settings cannot be used: fix it, then push again');
   const tool = gitleaksFault();
   if (tool) return fail(tool);
@@ -152,7 +193,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env = pr
   const held = localCommits(dir, [...(remoteInfo.main ? [remoteInfo.main] : []), ...(remoteInfo.holds || []), ...refs.map((e) => e.rsha)]);
   const remoteExcl = ['--not', ...held];
   const wordFile = listFile;
-  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digest(wordFile || ''), digest(opts.patternFile || ''), digest(opts.policyFile || path.join(ROOT, 'policy.json')), opts.allowedNames || [], opts.allowedEmails || [], opts.readCommand || null])).digest('hex');
+  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digest(wordFile || ''), digestText(opts.wordlistText), digest(opts.patternFile || ''), digestText(opts.patternText), digest(opts.policyFile || path.join(ROOT, 'policy.json')), opts.allowedNames || [], opts.allowedEmails || [], opts.readCommand || null])).digest('hex');
   const cachedAll = ci ? [] : readCache(env, cacheKey);
   const cached = localCommits(dir, cachedAll);
   const tips = [];
@@ -288,11 +329,12 @@ export function pushReport(res) {
 
 // The reading step at commit time (the post-commit hook): reads the new text of HEAD, so the answer is ready at the push.
 // Same text rules and same items as a push; a line a rule refuses is never sent. Returns { read, held, faults }.
-export function readHead({ dir, opts = {}, env = process.env } = {}) {
+export function readHead({ dir, opts = {}, env: envIn = process.env } = {}) {
+  const env = without(envIn, opts.listsEnv);
   const none = { read: 0, held: [], faults: [] };
   if (!opts.readCommand?.length) return none;
   const list = openPrivateList(opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings, env));
-  const pat = loadPatterns(opts.patternFile);
+  const pat = loadPatterns(opts.patternFile, opts.patternText);
   if (!list.list || pat.problems.length) return none;
   const policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
   const scan = makeTextScanner({ lists: [list.list], patterns: pat.patterns, allowedUsers: opts.allowedPathUsers || [], policy });

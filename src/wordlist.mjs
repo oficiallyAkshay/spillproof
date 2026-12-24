@@ -49,6 +49,9 @@ export function writeWordlist(file, salt, tokens) {
 export function loadWordlist(file) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
+  return parseWordlist(text);
+}
+export function parseWordlist(text) {
   const head = text.split('\n', 1)[0];
   if (head !== HEADER) return { stale: head.slice(0, 40) };
   let salt = null; let count = null; const set = new Set();
@@ -96,15 +99,16 @@ export function privateListSource(wordlistSettings, env = process.env) {
 //   wordlist-missing: no path, no file, unreadable, an old format, or a count line that does not match (cut short)
 //   wordlist-empty:   a whole list that holds no words
 //   wordlist-stale:   a source is newer than the list, or cannot be read (the list was not built from what is there now)
-export function openPrivateList({ file, sources, error } = {}) {
+export function openPrivateList({ file, sources, error, text } = {}) {
   const missing = (why) => ({ rule: 'wordlist-missing', why });
   if (error) return missing(error);
-  if (!file) return missing('the private word list is missing: no path is set');
-  const l = loadWordlist(file);
+  if (text === undefined && !file) return missing('the private word list is missing: no path is set');
+  const l = text !== undefined ? parseWordlist(text) : loadWordlist(file);
   if (!l) return missing('the private word list is missing or unreadable');
   if (l.stale) return missing('the private word list is in an old format: rebuild it with bin/build-wordlist.mjs');
   if (l.short) return missing('the private word list count line does not match its entries: rebuild it with bin/build-wordlist.mjs');
   if (!l.size) return { rule: 'wordlist-empty', why: 'the private word list holds no words: rebuild it with bin/build-wordlist.mjs from its sources' };
+  if (text !== undefined) return { list: l }; // held in memory: no file, so no age or sources to compare
   const built = fs.statSync(file).mtimeMs;
   for (const src of sources || []) {
     let t; try { t = fs.statSync(src).mtimeMs; } catch { return { rule: 'wordlist-stale', why: 'a source of the private word list cannot be read: fix its settings file and rebuild the list' }; }

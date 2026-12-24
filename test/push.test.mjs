@@ -370,3 +370,62 @@ test('--push without a list of refs on standard input scans nothing and passes',
   const r = spawnSync(process.execPath, [BIN, '--push', w.work], { cwd: w.work, env: w.env, encoding: 'utf8', input: '' });
   assert.equal(r.status, 0, r.stderr);
 });
+
+// --- the private lists held only in an environment variable (--config env:NAME) ---
+const VAR = 'SPILLPROOF_TEST_LISTS';
+const listsJson = (extra = {}) => JSON.stringify({
+  'push.json': JSON.stringify({ patternFile: 'push-patterns.txt', wordlistSettings: 'build.json', ...extra }),
+  'push-patterns.txt': '# none\nqqzzmadeuppattern\n',
+  'build.json': JSON.stringify({ out: 'wordlist.hashes' }),
+  'wordlist.hashes': fs.readFileSync(TEST_LIST, 'utf8'),
+});
+function envRun(w, value, { planted }) {
+  write(w.work, 'src/n.mjs', planted ? `export const n = '${WORD}';\n` : 'export const n = 2;\n'); commit(w.work, 'change');
+  const env = { ...w.env }; delete env.SPILLPROOF_WORDLIST; if (value !== undefined) env[VAR] = value;
+  return spawnSync(process.execPath, [BIN, '--push', w.work, '--url', w.remote, '--config', `env:${VAR}`], { cwd: w.work, env, input: line('refs/heads/main', rev(w.work), rev(w.work, 'HEAD~1')), encoding: 'utf8' });
+}
+function diskRun(w, { planted }) {
+  const d = mk('lists-');
+  const j = JSON.parse(listsJson());
+  for (const [k, v] of Object.entries(j)) fs.writeFileSync(path.join(d, k), v);
+  write(w.work, 'src/n.mjs', planted ? `export const n = '${WORD}';\n` : 'export const n = 2;\n'); commit(w.work, 'change');
+  return spawnSync(process.execPath, [BIN, '--push', w.work, '--url', w.remote, '--config', path.join(d, 'push.json')], { cwd: w.work, env: { ...w.env, SPILLPROOF_WORDLIST: freshList() }, input: line('refs/heads/main', rev(w.work), rev(w.work, 'HEAD~1')), encoding: 'utf8' });
+}
+
+test('lists only in the variable: a planted private word is refused and a clean push passes, as with the lists on disk', () => {
+  for (const planted of [true, false]) {
+    const a = envRun(world(), listsJson(), { planted });
+    const b = diskRun(world(), { planted });
+    assert.equal(a.status, planted ? 1 : 0, a.stderr);
+    assert.equal(a.status, b.status);
+    assert.ok(!a.stderr.includes(WORD));
+  }
+});
+
+test('a missing, empty or broken variable refuses the push with one line', () => {
+  for (const v of [undefined, '', '   ', 'not json', '[1]', JSON.stringify({ 'push.json': '{' }), JSON.stringify({ other: 'x' }), JSON.stringify({ 'push.json': '{}', x: 3 })]) {
+    const r = envRun(world(), v, { planted: false });
+    assert.equal(r.status, 1);
+    const out = r.stderr.trim().split('\n');
+    assert.equal(out.length, 1, r.stderr);
+    assert.match(out[0], /refused: the settings variable SPILLPROOF_TEST_LISTS/);
+  }
+});
+
+test('the variable writes no file and reaches no started program', () => {
+  const w = world(); const tmp = mk('tmp-');
+  const marker = path.join(tmp, 'seen-env');
+  const fakeGit = path.join(tmp, 'bin'); fs.mkdirSync(fakeGit);
+  const real = spawnSync('sh', ['-c', 'command -v git'], { env: GIT_ENV, encoding: 'utf8' }).stdout.trim();
+  fs.writeFileSync(path.join(fakeGit, 'git'), `#!/bin/sh\nenv | grep -q ${VAR} && echo leaked >> ${marker}\nexec ${real} "$@"\n`, { mode: 0o755 });
+  const before = (d) => fs.readdirSync(d, { recursive: true }).length;
+  const homeBefore = before(w.home);
+  write(w.work, 'src/n.mjs', 'export const n = 2;\n'); commit(w.work, 'change');
+  const env = { ...w.env, PATH: `${fakeGit}:${process.env.PATH}`, TMPDIR: tmp, [VAR]: listsJson() }; delete env.SPILLPROOF_WORDLIST;
+  const r = spawnSync(process.execPath, [BIN, '--push', w.work, '--url', w.remote, '--config', `env:${VAR}`], { cwd: w.work, env, input: line('refs/heads/main', rev(w.work), rev(w.work, 'HEAD~1')), encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!fs.existsSync(marker), 'a started program got the variable');
+  const hasLists = (d) => fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).some((e) => { const t = fs.readFileSync(path.join(e.parentPath, e.name), 'utf8'); return t.includes('qqzzmadeuppattern') || t.includes('# spillproof wordlist'); });
+  assert.ok(!hasLists(tmp) && !hasLists(w.home), 'a file holds the lists');
+  assert.ok(homeBefore >= 0);
+});
