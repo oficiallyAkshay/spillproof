@@ -43,7 +43,7 @@ h1{text-wrap:balance;font:600 clamp(2.4rem,5.2vw,4.4rem)/1.02 var(--ser);letter-
 .install{padding:6rem 0 4rem}.install h2{font:600 clamp(1.9rem,3.6vw,2.7rem) var(--ser);margin:0 0 1.5rem}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
 .step{border-top:2px solid var(--ink);padding-top:.8rem}.step p{margin:.2rem 0 .8rem;color:var(--soft);font-size:.95rem}
-.step code[data-done]:after{content:"  Copied";color:var(--red)}.step code:before{content:"Copy  ";color:var(--soft)}.step code{display:block;background:#fff;border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem;font:.78rem/1.5 var(--mono);word-break:break-all;cursor:pointer}
+.step code[data-done]:after{content:"  Copied";color:var(--red)}.step code:before{content:"Copy  ";color:var(--soft)}.step code{display:block;background:#fff;border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem;font:.78rem/1.5 var(--mono);overflow-wrap:anywhere;cursor:pointer}
 .note{margin-top:1rem;color:var(--soft);font:.82rem var(--mono)}
 .close{padding:6rem 0;text-align:center;background:#ebe5d6;border-top:1px solid var(--line)}.close h2{font:600 clamp(2rem,4.4vw,3.4rem) var(--ser);margin:0 0 1.5rem}
 footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;color:var(--soft);font:.82rem var(--mono)}
@@ -56,7 +56,7 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 <h1>Define private once. <em>No</em> repository leaks it.</h1>
 <p class="sub">You build in public and in private, across many repositories. Write what is private once. Spillproof reads every push against it and stops the one that would leak.</p>
 <div class="cta"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">View on GitHub</a><a class="btn ghost" href="#install">Install</a><a class="btn ghost" href="#try">Try it on a fleet</a><small>MIT · Runs on your machine</small></div></div>
-<div class="scene"><div class="win back"><div class="wb"><i></i><i></i><i></i>&nbsp;Fleet · 30 repositories</div><div class="rl"><div>api<span>Pushed</span></div><div class="x">web<span>Held</span></div><div>cli<span>Pushed</span></div><div>docs<span>Pushed</span></div><div>infra<span>Pushed</span></div><div>notes<span>Pushed</span></div></div></div>
+<div class="scene"><div class="win back"><div class="wb"><i></i><i></i><i></i>&nbsp;Fleet · 30 repositories</div><div class="rl"><div>api<span>Pushed</span></div><div class="x">web<span>Stopped</span></div><div>cli<span>Pushed</span></div><div>docs<span>Pushed</span></div><div>infra<span>Pushed</span></div><div>notes<span>Pushed</span></div></div></div>
 <div class="win front"><div class="wb"><i></i><i></i><i></i>&nbsp;web</div><div class="tm"><span class="d">$ git push origin main</span><br><span class="d">Reading 41 files and 612 commits</span><br><span class="r">Private name  README.md:4</span><br><span class="r">Push stopped.</span><br><span class="d">The other repositories keep shipping.</span></div></div></div></div>
 
 <section class="story" id="story"><div class="pin"><div class="cap" id="cap">
@@ -84,7 +84,7 @@ const N=[];let k=0;const G=[E('g',{},f),E('g',{},f),E('g',{},f)];[[90,4],[170,10
 N.forEach(([x,y,i,ri])=>{const c=E('circle',{cx:x,cy:y,r:7,class:'node'+(i%3==2?' pub':'')},G[ri]);c.dataset.i=i});
 E('circle',{id:'hub',r:46},f);const t=E('text',{id:'hubt',y:4},f);t.textContent='Private list';[['kestrel-ledger',-290],['acme-prod',-266],['10.4.*',-242]].forEach(([w,y])=>{const q=E('text',{class:'lst',x:-290,y:y+8},f);q.textContent=w});
 const tgt=N[26];const bl=E('g',{class:'blocked'},f);E('circle',{cx:tgt[0],cy:tgt[1],r:15,fill:'none',stroke:'#d9421c','stroke-width':3},bl);E('line',{x1:tgt[0]-10,y1:tgt[1]-10,x2:tgt[0]+10,y2:tgt[1]+10,stroke:'#d9421c','stroke-width':3},bl);
-const lb=E('text',{class:'lab',x:tgt[0],y:tgt[1]-24,'text-anchor':'middle'},bl);lb.textContent='Push stopped · README.md:4';lb.setAttribute('x',tgt[0]-60);
+const lb=E('text',{class:'lab',x:tgt[0],y:tgt[1]-24,'text-anchor':'middle'},bl);lb.textContent='Push stopped · README.md:4';lb.setAttribute('x',tgt[0]<0?tgt[0]+70:tgt[0]-70);lb.setAttribute('style','paint-order:stroke;stroke:#f5f1e8;stroke-width:6px');
 const pul=E('circle',{class:'pulse',r:5},f);pul.id='pulse';
 const fig=document.getElementById('fig'),caps=[...document.querySelectorAll('#cap div')],st=document.getElementById('story');
 function onScroll(){const r=st.getBoundingClientRect(),p=Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)));const s=p<.33?0:p<.66?1:2;fig.dataset.s=s;caps.forEach((c,i)=>c.classList.toggle('on',i==s));
@@ -92,8 +92,8 @@ function onScroll(){const r=st.getBoundingClientRect(),p=Math.min(1,Math.max(0,-
  if(s==2){const q=(p-.66)/.34,e=Math.min(1,q*2.2);pul.setAttribute('cx',tgt[0]*e);pul.setAttribute('cy',tgt[1]*e)}}
 addEventListener('scroll',onScroll,{passive:true});onScroll();
 // value demo: made-up fleet
-const WORDS={"kestrel-ledger":"a private repository name","acme-prod":"a customer name","/Users/you":"your home folder","10.4.*":"an internal network"};
-const names="api web app cli docs site infra notes billing sdk gateway worker queue auth search mailer cron etl admin mobile dotfiles scripts labs sandbox demo kit core bench lint theme edge".split(' ');
+const WORDS={"kestrel-ledger":"A private repository name","acme-prod":"A customer name","/Users/you":"Your home folder","10.4.*":"An internal network"};
+const names="api web app cli docs site infra notes billing sdk gateway worker queue auth search mailer cron etl admin mobile dotfiles scripts labs sandbox demo kit core bench lint theme".split(' ');
 const fleet=names.map((n,i)=>{const h=[];if(i%5==1)h.push(['kestrel-ledger','README.md:'+(3+i)]);if(i%7==2)h.push(['acme-prod','config/deploy.yml:'+(2+i)]);if(i%8==3)h.push(['/Users/you','scripts/build.sh:'+(1+i)]);if(i%11==4)h.push(['10.4.*','hosts.txt:'+(5+i)]);return{n,h,pub:i%3==2}});
 const on=new Set(["kestrel-ledger"]);const chips=document.getElementById('chips'),grid=document.getElementById('grid'),tally=document.getElementById('tally');
 Object.keys(WORDS).forEach(w=>{const b=document.createElement('button');b.innerHTML=w+'<small style="font-weight:400;font-size:.7rem;opacity:.8">'+WORDS[w]+'</small>';b.setAttribute('aria-pressed',on.has(w));b.onclick=()=>{on.has(w)?on.delete(w):on.add(w);b.setAttribute('aria-pressed',on.has(w));draw()};chips.appendChild(b)});
