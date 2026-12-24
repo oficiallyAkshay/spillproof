@@ -1,9 +1,6 @@
 // Locations of the private state. Nothing private is named in this repo: the operator sets
-//   SPILLPROOF_WORDLIST      path of the salted-hash word list
-//   SPILLPROOF_HOME          a private directory; the word list is <home>/secret/wordlist.hashes
+//   SPILLPROOF_HOME          a private directory (settings and finding records)
 //   SPILLPROOF_FINDINGS_DIR  where mode-600 finding records go (default <home>/findings, else a per-user temp dir)
-// With neither of the first two set, the word list is <HOME>/.spillproof/wordlist.hashes (the list builder's default
-// output). A list that is not there is a finding.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,12 +10,6 @@ export function findingsDir(env = process.env) {
   if (env.SPILLPROOF_FINDINGS_DIR) return env.SPILLPROOF_FINDINGS_DIR;
   const b = baseDir(env);
   return b ? path.join(b, 'findings') : path.join(os.tmpdir(), `spillproof-findings-${typeof process.getuid === 'function' ? process.getuid() : 'user'}`);
-}
-export function wordlistPath(env = process.env) {
-  if (env.SPILLPROOF_WORDLIST) return env.SPILLPROOF_WORDLIST;
-  const b = baseDir(env);
-  if (b) return path.join(b, 'secret', 'wordlist.hashes');
-  return env.HOME ? path.join(env.HOME, '.spillproof', 'wordlist.hashes') : null;
 }
 // The first executable file called `name` in a folder of PATH, else the first of `fallbacks` that exists, else null.
 export function findTool(name, fallbacks = [], env = process.env) {
@@ -37,8 +28,6 @@ export function findNonExecutable(name, env = process.env) {
   }
   return null;
 }
-// Where bin/write-privatelist.mjs writes the plain list (SPILLPROOF_PRIVATE_LIST). No default.
-export const privateListPath = (env = process.env) => env.SPILLPROOF_PRIVATE_LIST || null;
 
 // Environment handed to every subprocess: nothing inherited except PATH.
 // Local commit replacements are off: a push sends the real commits, never their stand-ins.

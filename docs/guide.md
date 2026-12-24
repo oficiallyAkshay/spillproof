@@ -7,7 +7,7 @@ spillproof finds text in a repository that must not become public: secrets, home
 Needs Node 20+ and [gitleaks](https://github.com/gitleaks/gitleaks) on your PATH.
 
 1. Install: `npm install --global spillproof`
-2. Build your word list from the folders you name, usually your private clones: `spillproof-wordlist ~/code/private-app ~/code/client-site`. From each folder it takes the folder name, its `package.json` name, and for a git clone the author names and emails of its history and the host and repository names of its remotes. It writes salted hashes only, to `~/.spillproof/wordlist.hashes` (mode 600), and prints only `wordlist written: count=N files=M`: how many words it took and from how many files. Build it again when you add a folder; a list older than its settings file is refused (see the [reference](reference.md)).
+2. Give it your private list: `export SPILLPROOF_PRIVATE_LIST_COMMAND='cat ~/.spillproof/private.txt'`. The command prints one entry on each line, a word or a pattern, upper and lower case the same. spillproof reads it each time it runs and passes it to gitleaks in memory: it is never written to a file or a log. With no answer from the command, a push stops.
 3. Scan: run `spillproof .` inside a repository. It prints each finding as `rule file:line`, then `PASS` or `FAIL`, and exits non-zero on a finding. `--json` prints `{ pass, findings, notes, commit }`.
 
 Settings (all optional) go in one JSON file passed with `--config`, or in `~/.spillproof/config.json` for the pre-push hook. The [reference](reference.md) lists every key. Two that a new user often needs:
@@ -29,13 +29,13 @@ It installs pre-commit (the staged changes), commit-msg (the message) and pre-pu
 - Private notes: a Claude memory folder, a `MEMORY.md`, a note file with its front matter, or `projects/<name>/inbox`.
 - Old history: a branch whose first commit is not a first commit of the remote's main. The settings key `ownRootBranches` lists the branches that may start on their own (default `badges` and `footfall`).
 
-Rules about folder layout, file size and packaging never stop a push: they stay in the full scan (`spillproof .`) you run before a release. The hook fails closed: with no readable word list, no gitleaks, or no answer from the remote about its main, it stops the push with one plain line that says what to fix. A push that passed is remembered (in `~/.spillproof/push-cache.json`, or `SPILLPROOF_HOME`), so the same work is not scanned again; the memory is valid only for the same spillproof version and the same word list, patterns and settings. The hook adds no workflow and no ci minutes.
+Rules about folder layout, file size and packaging never stop a push: they stay in the full scan (`spillproof .`) you run before a release. The hook fails closed: with no answer from the private list command, no gitleaks, or no answer from the remote about its main, it stops the push with one plain line that says what to fix. A push that passed is remembered (in `~/.spillproof/push-cache.json`, or `SPILLPROOF_HOME`), so the same work is not scanned again; the memory is valid only for the same spillproof version and the same private list, patterns and settings. The hook adds no workflow and no ci minutes.
 
 The hook prints each refusal as `spillproof pre-push: refused: <rule> x<count>`: the rule and a count, never a file name or text. The file and line of each finding go to the private findings record on your machine. If the remote's main is not in your clone, run `git fetch` and push again. To rewrite a history on purpose, push with `--no-verify`. The hook never replaces a pre-push hook that is already there and is not spillproof's.
 
 ## In ci: GitHub Actions
 
-Your word list stays on your machine: never put it, its path or its settings in a workflow, a secret, an artifact or a cache. So ci runs the built-in rules only (`--allow-no-wordlist`), and the pre-push hook checks the private words before the push. Save this as `.github/workflows/spillproof.yml`. It scans the pull request's tree and its full history. Every action is pinned to a commit, and gitleaks is checked against its published sha256.
+Your private list stays on your machine: never put it, its path or its settings in a workflow, a secret, an artifact or a cache. So ci runs the built-in rules only (`--allow-no-wordlist`), and the pre-push hook checks the private words before the push. Save this as `.github/workflows/spillproof.yml`. It scans the pull request's tree and its full history. Every action is pinned to a commit, and gitleaks is checked against its published sha256.
 
 ```yaml
 name: spillproof

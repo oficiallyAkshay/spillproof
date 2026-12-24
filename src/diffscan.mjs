@@ -1,19 +1,16 @@
 // The text rules of the gate, applied to text about to be published: the added lines of a unified diff, and plain text
 // (a commit message, a pull request title or body). Used by `spillproof --diff` and by the session hook.
 // Findings carry the rule id, a file label and a line number only, never the matched text.
-import { openPrivateList, privateListSource } from './wordlist.mjs';
 import { makeTextScanner, loadPatterns } from './content.mjs';
+import { readPrivateList, privateToml } from './privaterules.mjs';
+import { textFindings } from './gitleaks.mjs';
 
-// The private word list, or the reason it cannot be used. A missing, empty or stale list is a finding, never a skipped check.
-// `wordlist` names the list directly; else `wordlistSettings` (the builder's settings file) or the environment names it.
-export function loadScreen({ wordlist, wordlistSettings, patternFile, classes = {}, env = process.env, noList = false } = {}) {
+// The public patterns and classes, as a screen for text.
+export function loadScreen({ patternFile, classes = {} } = {}) {
   const problems = [];
-  const opened = noList ? {} : openPrivateList(wordlist ? { file: wordlist } : privateListSource(wordlistSettings, env));
-  const list = opened.list || null;
-  if (!list && !noList) problems.push({ rule: opened.rule, file: 'wordlist', line: 0, why: opened.why });
   const pat = loadPatterns(patternFile);
   for (const p of pat.problems) problems.push({ rule: p.rule, file: 'pattern-file', line: p.line });
-  const scan = makeTextScanner({ lists: list ? [list] : [], patterns: pat.patterns, classes });
+  const scan = makeTextScanner({ patterns: pat.patterns, classes });
   for (const p of scan.problems) problems.push({ rule: p.rule, file: 'settings', line: p.line });
   return { problems, scan };
 }
@@ -43,6 +40,18 @@ export function* diffAdded(lines) {
   }
 }
 
+// What a diff adds, as [name, text] for gitleaks: each new file's name, and each file's added lines kept at their line numbers.
+export function addedTexts(diff) {
+  const byFile = new Map(); const texts = [];
+  for (const e of diffAdded(String(diff ?? '').split('\n'))) {
+    if (e.text === undefined) { if (e.file !== '/dev/null') texts.push([e.file, e.file]); continue; }
+    if (!byFile.has(e.file)) byFile.set(e.file, []);
+    byFile.get(e.file)[e.line - 1] = e.text;
+  }
+  for (const [file, lines] of byFile) texts.push([file, Array.from(lines, (l) => l ?? '').join('\n')]);
+  return texts;
+}
+
 // A unified diff (git diff, git log -p, git format-patch): each added line is checked at its line number in the new file,
 // and each new file name is checked as line 0. Removed and context lines are not published by the change, so they pass.
 export function scanDiff(screen, diff) {
@@ -58,5 +67,16 @@ export function scanDiff(screen, diff) {
 export function runDiff(diff, opts = {}) {
   const screen = loadScreen(opts);
   const findings = [...screen.problems.map(({ rule, file, line }) => ({ rule, file, line })), ...scanDiff(screen, diff)];
-  return { pass: findings.length === 0, findings, notes: screen.problems.filter((p) => p.why).map((p) => p.why) };
+  const notes = [];
+  // The private list (the owner's command, held in memory) is matched by gitleaks over each file's added lines, kept at their line numbers.
+  const command = opts.privateListCommand || (opts.env || process.env).SPILLPROOF_PRIVATE_LIST_COMMAND;
+  if (command) {
+    const plain = readPrivateList(command, opts.env || process.env);
+    if (plain.fault) findings.push({ rule: 'private-list-unreadable', file: 'private-list', line: 0 });
+    else {
+      const tf = textFindings(addedTexts(diff), opts.env || process.env, privateToml(plain.lines));
+      if (tf.fault) notes.push(tf.fault); else findings.push(...tf.findings);
+    }
+  } else notes.push('no private list command is set: private word check skipped (the public rules ran)');
+  return { pass: findings.length === 0 && !notes.some((n) => !/skipped/.test(n)), findings, notes };
 }

@@ -9,26 +9,19 @@ import { mk } from './helpers.mjs';
 const run = (script, args) => spawnSync(process.execPath, [path.join(ROOT, 'bin', script), ...args], { env: { PATH: process.env.PATH, HOME: mk('home-') }, encoding: 'utf8' });
 
 const target = (script) => (script === 'spillproof.mjs' ? [mk('dir-')] : []);
-for (const script of ['spillproof.mjs', 'write-privatelist.mjs', 'build-wordlist.mjs']) {
+for (const script of ['spillproof.mjs']) {
   test(`${script}: an unknown option exits non-zero and names the option`, () => {
     const r = run(script, [...target(script), '--no-such-option']);
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /--no-such-option/);
   });
   test(`${script}: an option that needs a value fails with a message when the value is missing`, () => {
-    const opt = { 'spillproof.mjs': '--config', 'write-privatelist.mjs': '--out', 'build-wordlist.mjs': '--out' }[script];
+    const opt = { 'spillproof.mjs': '--config' }[script];
     const r = run(script, [...target(script), opt]);
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, new RegExp(opt));
   });
 }
-test('the --flag=value form is read, not ignored', () => {
-  const out = path.join(mk('out-'), 'list.txt');
-  const gc = path.join(mk('gc-'), 'config'); fs.writeFileSync(gc, '');
-  const r = run('write-privatelist.mjs', [`--out=${out}`, `--gitconfig=${gc}`, '--marker=MADE-UP-MARK']);
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /count=1/);
-});
 
 test('spillproof.mjs: a settings-file key the README does not document stops the gate with exit 2 and names the key', () => {
   for (const key of ['noRealWordlist', 'patternfile']) {
@@ -75,20 +68,16 @@ test('spillproof.mjs: --json with --report stops with exit 2 and names both flag
   assert.match(r.stderr, /^usage: /m);
   assert.equal(r.stdout, '');
 });
-test('spillproof.mjs: a missing word list names how to fix it, and one finding is "1 finding"', () => {
-  const r = run('spillproof.mjs', [mk('dir-')]);
+test('spillproof.mjs: a private list command that does not answer is one finding, and one finding is "1 finding"', () => {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'spillproof.mjs'), mk('dir-')], { env: { PATH: process.env.PATH, HOME: mk('home-'), SPILLPROOF_PRIVATE_LIST_COMMAND: 'exit 3' }, encoding: 'utf8' });
   assert.equal(r.status, 1, r.stdout + r.stderr);
-  const fix = r.stdout.split('\n').filter((l) => l.includes('SPILLPROOF_WORDLIST'));
-  assert.equal(fix.length, 1, r.stdout);
-  assert.match(fix[0], /SPILLPROOF_HOME/); assert.match(fix[0], /--allow-no-wordlist/);
-  assert.doesNotMatch(fix[0], /\//, 'the note holds no path');
-  assert.match(r.stdout, /^wordlist-missing wordlist:0$/m);
+  assert.match(r.stdout, /^private-list-unreadable private-list:0$/m);
   assert.match(r.stdout, /^FAIL \(1 finding\)$/m);
 });
 test('spillproof.mjs: two or more findings still read "findings"', () => {
   const cfg = path.join(mk('cfg-'), 'settings.json');
   fs.writeFileSync(cfg, JSON.stringify({ patternFile: path.join(mk('pf-'), 'none.txt') }));
-  const r = run('spillproof.mjs', [mk('dir-'), '--config', cfg]);
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'spillproof.mjs'), mk('dir-'), '--config', cfg], { env: { PATH: process.env.PATH, HOME: mk('home-'), SPILLPROOF_PRIVATE_LIST_COMMAND: 'exit 3' }, encoding: 'utf8' });
   assert.match(r.stdout, /^FAIL \(2 findings\)$/m, r.stdout);
 });
 
@@ -124,7 +113,7 @@ test('spillproof.mjs: --diff reads a non-regular file such as a process-substitu
 });
 
 // Every tool: --help and -h print usage and exit 0; a bad option prints usage and exits 2.
-for (const script of ['spillproof.mjs', 'write-privatelist.mjs', 'build-wordlist.mjs']) {
+for (const script of ['spillproof.mjs']) {
   for (const flag of ['--help', '-h']) {
     test(`${script}: ${flag} prints usage on standard output and exits 0`, () => {
       const r = run(script, [flag]);
@@ -192,7 +181,7 @@ test('a failing gitleaks keeps the findings the other checks found: exit 1 with 
 });
 
 // One shared error path: the tool's name, the plain fault, the usage line, exit 2.
-for (const [script, name, args] of [['spillproof.mjs', 'spillproof', ['--bogus']], ['build-wordlist.mjs', 'spillproof-wordlist', ['--bogus']], ['write-privatelist.mjs', 'write-privatelist', ['--bogus']]]) {
+for (const [script, name, args] of [['spillproof.mjs', 'spillproof', ['--bogus']]]) {
   test(`${script}: a bad option names the tool and the fault, without Node's second sentence`, () => {
     const r = run(script, args);
     assert.equal(r.status, 2);
@@ -212,36 +201,6 @@ test('spillproof --install-hook on a missing folder says no folder at it; a real
   assert.match(g.stderr, /not a git repository/);
   assert.match(g.stderr, /^usage: /m);
 });
-test('build-wordlist names the missing folder and the missing settings file', () => {
-  const missing = path.join(mk('d-'), 'nope');
-  const a = run('build-wordlist.mjs', [missing, '--out', path.join(mk('o-'), 'l')]);
-  assert.equal(a.status, 2);
-  assert.match(a.stderr, new RegExp(`^spillproof-wordlist: no folder at ${missing}\\nusage: spillproof-wordlist `));
-  const b = run('build-wordlist.mjs', ['--config', missing]);
-  assert.equal(b.status, 2);
-  assert.match(b.stderr, new RegExp(`no settings file at ${missing}`));
-});
-
-test('build-wordlist sends a missing or unreadable clones file through the usage error', () => {
-  const missing = path.join(mk('d-'), 'nope');
-  for (const f of [missing, mk('dir-')]) {
-    const r = run('build-wordlist.mjs', ['--out', path.join(mk('o-'), 'l'), '--clones-file', f]);
-    assert.equal(r.status, 2, r.stderr);
-    assert.match(r.stderr, new RegExp(`^spillproof-wordlist: the clones file ${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} cannot be read\\nusage: spillproof-wordlist `));
-  }
-});
-
-// Every usage fault: the tool's installed name, the fault, the usage line, exit 2.
-test('no output path: write-privatelist and spillproof-wordlist name themselves and print usage, exit 2', () => {
-  for (const [script, name] of [['write-privatelist.mjs', 'write-privatelist'], ['build-wordlist.mjs', 'spillproof-wordlist']]) {
-    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', script)], { env: { PATH: process.env.PATH }, encoding: 'utf8' });   // no HOME: no default path
-    assert.equal(r.status, 2, r.stdout + r.stderr);
-    const [first, second, ...rest] = r.stderr.trim().split('\n');
-    assert.match(first, new RegExp(`^${name}: no output path: pass --out FILE or set SPILLPROOF_`));
-    assert.match(second, new RegExp(`^usage: ${name} `));
-    assert.equal(rest.length, 0);
-  }
-});
 test('spillproof with no path prints its name, the fault and one usage line, exit 2', () => {
   const r = run('spillproof.mjs', []);
   assert.equal(r.status, 2);
@@ -256,12 +215,11 @@ test('--diff rejects the options and the path it does not take, with exit 2 and 
     assert.match(r.stderr, /^usage: /m);
   }
 });
-test('--diff with no word list does not suggest --allow-no-wordlist, which it ignores', () => {
+test('--diff with no private list screens the public rules and does not mention --allow-no-wordlist', () => {
   const diff = path.join(mk('d-'), 'ok.diff'); fs.writeFileSync(diff, '+++ b/x\n@@ -0,0 +1 @@\n+hi\n');
   const r = run('spillproof.mjs', ['--diff', diff]);
-  assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /build one with spillproof-wordlist/);
-  assert.doesNotMatch(r.stdout, /allow-no-wordlist/);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout + r.stderr, /allow-no-wordlist/);
 });
 
 test('gitleaks stderr reaches the tool fault line (first line, trimmed)', () => {
@@ -294,43 +252,6 @@ test('--selfcheck with a failing gitleaks exits 2 with a selfcheck tool fault li
   assert.equal(r.status, 2, r.stdout + r.stderr);
   assert.match(r.stdout, /selfcheck: tool fault: gitleaks at/);
   assert.doesNotMatch(r.stdout, /planted-leak tool fault/);
-});
-
-test('build-wordlist sends every unreadable input path through the usage error', () => {
-  const dir = mk('in-');
-  const reg = path.join(dir, 'file');
-  fs.writeFileSync(reg, 'x\n');
-  const locked = path.join(dir, 'locked');
-  fs.writeFileSync(locked, 'x\n');
-  fs.chmodSync(locked, 0o000);
-  const out = ['--out', path.join(mk('o-'), 'l')];
-  const plain = mk('plain-');
-  const cases = [
-    [['--dict', path.join(dir, 'nofile')], 'the dictionary .* cannot be read'],
-    [['--extra-file', path.join(dir, 'nofile')], 'the extra file .* cannot be read'],
-    [['--repos-root', path.join(dir, 'nodir')], 'the repos root .* cannot be read'],
-    [['--clones-file', `${reg}/x`], 'the clones file .* cannot be read'],
-    ...(process.getuid && process.getuid() === 0 ? [] : [[['--clones-file', locked], 'the clones file .* cannot be read']]),
-    [['--clone', path.join(dir, 'nodir')], 'no folder at'],
-    [['--clone', plain], 'the listed clone .* is not a git repository'],
-    [[path.join(dir, 'nodir')], 'no folder at'],
-  ];
-  for (const [args, what] of cases) {
-    const r = run('build-wordlist.mjs', [...out, ...args]);
-    assert.equal(r.status, 2, r.stderr);
-    assert.match(r.stderr, new RegExp(`${what}[^\\n]*\\nusage: spillproof-wordlist `));
-    assert.equal(fs.existsSync(out[1]), false);
-  }
-});
-
-test('write-privatelist: an unreadable named source is a usage fault with exit 2', () => {
-  const out = path.join(mk('out-'), 'list.txt');
-  for (const flag of ['--memory-dir', '--contacts-file', '--gitconfig']) {
-    const r = run('write-privatelist.mjs', [`--out=${out}`, flag, '/nonexistent/made-up']);
-    assert.equal(r.status, 2, `${flag}: ${r.stderr}`);
-    assert.match(r.stderr, new RegExp(`^write-privatelist: ${flag} /nonexistent/made-up cannot be read\\nusage:`));
-    assert.doesNotMatch(r.stderr, /failed: E/);
-  }
 });
 
 test('spillproof.mjs: a run with only a tool fault prints the fault and no FAIL line', () => {

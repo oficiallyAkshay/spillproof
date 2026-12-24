@@ -1,7 +1,6 @@
-// Text scanner: pattern-file entries, word lists, contacts and the class rules.
+// Text scanner: pattern-file entries, contacts and the class rules.
 // Returns rule ids only. Never returns the matched text.
 import fs from 'node:fs';
-import { lineHits } from './wordlist.mjs';
 import { makeContactScanner } from './contacts.mjs';
 import { makeClassScanner } from './classes.mjs';
 
@@ -24,13 +23,12 @@ export function loadPatterns(file, held) {
 
 // The six public kinds (addresses, hosts, home paths, personal emails) are gitleaks rules (rules/public.toml): this scanner holds
 // only what gitleaks has no rule for. `contacts` ({ publicContacts, fakeAllow }) turns on the contact rules.
-export function makeTextScanner({ lists = [], patterns = [], contacts = null, classes = {} } = {}) {
+export function makeTextScanner({ patterns = [], contacts = null, classes = {} } = {}) {
   const classes_ = makeClassScanner(classes); const classScan = classes_.scan;
-  const contactScan = contacts ? makeContactScanner({ lists, ...contacts, placeholders: { personal: PERSONAL_DOMAINS, locals: PLACEHOLDER_MAIL_LOCAL } }) : null;
+  const contactScan = contacts ? makeContactScanner({ ...contacts, placeholders: { personal: PERSONAL_DOMAINS, locals: PLACEHOLDER_MAIL_LOCAL } }) : null;
   const scan = function scan(text, file) {
     const rules = [];
     for (const p of patterns) if (p.test(text)) { rules.push('private-pattern'); break; }
-    for (const l of lists) if (lineHits(l, text)) { rules.push('private-word'); break; }
     if (contactScan) rules.push(...contactScan(text, file));
     rules.push(...classScan(text));
     return rules;

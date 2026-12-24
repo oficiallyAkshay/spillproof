@@ -5,7 +5,7 @@
   "description": "Leak scanner for your own repositories: scans a tree and its history and reports only rule id, file and line.",
   "type": "module",
   "license": "MIT",
-  "bin": { "spillproof": "bin/spillproof.mjs", "spillproof-wordlist": "bin/build-wordlist.mjs", "spillproof-screen": "bin/screen.mjs" },
+  "bin": { "spillproof": "bin/spillproof.mjs", "spillproof-screen": "bin/screen.mjs" },
   "files": ["bin", "src", "hooks", "rules", "policy.json", "README.md", "LICENSE"],
   "scripts": {
     "test": "node --test --test-concurrency=2 test/*.test.mjs",

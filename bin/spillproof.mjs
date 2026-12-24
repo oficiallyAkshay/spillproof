@@ -13,14 +13,17 @@ import { installHook } from '../src/hookinstall.mjs';
 import { settingsFault } from '../src/settings.mjs';
 import { runPush, pushReport, loadPushConfig } from '../src/push.mjs';
 import { setup } from '../src/setup.mjs';
+import { setupConfigRepo, readConfigRepo, withDefaultList, ghRunner, tailnetName } from '../src/configrepo.mjs';
+import { fileURLToPath } from 'node:url';
 import { runPreCommit, runCommitMsg } from '../src/precommit.mjs';
 
 const NAME = 'spillproof';
+const CLI = fileURLToPath(import.meta.url);
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --install-hook [repo] | --setup [--private-list-command cmd] | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path] | --before-public [path] | --selfcheck`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --install-hook [repo] | --setup [owner] [--private-list-command cmd] | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path] | --before-public [path] | --selfcheck`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, rules: { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
 if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not both', USAGE);
@@ -32,6 +35,27 @@ if (flags.setup) {
   const r = setup({ home, privateListCommand: flags['private-list-command'] });
   if (!r.ok) usageFail(NAME, r.message, USAGE);
   console.log(`${NAME}: ${r.message}`);
+  // Without a command of its own, setup also makes the owner's private config repository, which the default list command reads.
+  if (flags['private-list-command']) process.exit(0);
+  const gh = ghRunner();
+  let owner = positionals[0];
+  if (!owner) { const u = gh(['api', 'user', '--jq', '.login']); owner = u.status === 0 ? u.stdout.trim() : ''; }
+  if (!owner) usageFail(NAME, 'no owner: give a user or organization name, or sign in with gh', USAGE);
+  // The prompts go to the person's own terminal (standard error); a value shows there and nowhere else.
+  const tty = process.stdin.isTTY;
+  const askSync = (q) => { const a = spawnSync('/bin/sh', ['-c', 'printf "%s [y/N] " "$1" >&2; IFS= read -r a < /dev/tty; printf "%s" "$a"', 'sh', q], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] }); return /^y/i.test(a.stdout || ''); };
+  const made = setupConfigRepo({
+    owner, gh, tailnet: tailnetName(), log: (l) => console.log(`${NAME}: ${l}`),
+    confirm: (p) => (tty ? askSync(`make the private repository ${p.repo}?`) : false),
+    ask: (c) => (tty ? askSync(`add this ${c.kind} to your list: ${c.value}?`) : false),
+  });
+  process.exit(made.ok ? 0 : 1);
+}
+// --config-list prints the private list of an owner's config repository, one entry on each line: it is the default private list command.
+if (flags['config-list'] !== undefined) {
+  const r = readConfigRepo({ gh: ghRunner(), owner: flags['config-list'] });
+  if (r.rule) { console.error(`${NAME}: ${r.rule}`); process.exit(1); }
+  process.stdout.write(`${r.lines.join('\n')}\n`);
   process.exit(0);
 }
 // --pre-commit and --commit-msg warn and let the commit through when they cannot do their work: the pre-push check still stops it.
@@ -66,7 +90,7 @@ if (flags.push) {
   if (cfg.fault) { say(`refused: ${cfg.fault}`); process.exit(1); }
   if (cfg.note) say(cfg.note);
   const urlOf = flags.url || (() => { const g = spawnSync('git', ['-C', repo, 'remote', 'get-url', flags.remote || 'origin'], { encoding: 'utf8' }); return g.status === 0 ? g.stdout.trim() : ''; })();
-  const dl = withDefaultList({ opts: cfg.opts, dir: repo, remoteUrl: urlOf, exists: fs.existsSync });
+  const dl = withDefaultList({ opts: cfg.opts, dir: repo, remoteUrl: urlOf, cli: CLI });
   if (dl.fault) { say(`refused: ${dl.fault}`); process.exit(1); }
   cfg.opts = dl.opts;
   let lines = '';
@@ -97,8 +121,7 @@ let opts = {};
 if (flags.config) {
   try { opts = JSON.parse(fs.readFileSync(flags.config, 'utf8')); } catch (e) { usageFail(NAME, `could not read the --config file: ${e.code === 'ENOENT' ? 'no such file' : e.message.split('\n')[0]}`, USAGE); }
   const fault = settingsFault(opts, '--config'); if (fault) usageFail(NAME, fault, USAGE);
-  // wordlistSettings (the list builder's settings file) names the private list and its sources; read from the config file's folder.
-  for (const k of ['wordlistSettings', 'patternFile', 'titleList']) if (typeof opts[k] === 'string') opts[k] = path.resolve(path.dirname(flags.config), opts[k]);
+  for (const k of ['patternFile']) if (typeof opts[k] === 'string') opts[k] = path.resolve(path.dirname(flags.config), opts[k]);
 }
 if (flags['allow-no-wordlist']) opts.allowNoWordlist = true;
 if (flags.package) opts.packageMode = true;
@@ -127,19 +150,16 @@ if (flags.diff !== undefined) {
 // With nothing set, a scan of a repository reads the private list from its owner's config repository; a public one stops it.
 if (flags.diff === undefined) {
   const g = spawnSync('git', ['-C', target, 'remote', 'get-url', 'origin'], { encoding: 'utf8' });
-  const dl = withDefaultList({ opts, dir: target, remoteUrl: g.status === 0 ? g.stdout.trim() : '', exists: fs.existsSync });
+  const dl = withDefaultList({ opts, dir: target, remoteUrl: g.status === 0 ? g.stdout.trim() : '', cli: CLI });
   if (dl.fault) { console.error(`${NAME}: refused: ${dl.fault}`); process.exit(2); }
   opts = dl.opts;
 }
-const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, wordlistSettings: opts.wordlistSettings, classes: { titleList: opts.titleList, ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } }) : runGate(target, opts);
+const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, privateListCommand: opts.privateListCommand, privateLines: opts.privateLines, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } }) : runGate(target, opts);
 // A tool fault (gitleaks missing) is not a finding: its line goes to standard error, and the findings found anyway are still
 // reported. Exit 1 when there are findings, 2 when the fault is the only problem.
 if (res.fault) console.error(`${NAME}: tool fault: ${res.fault}`);
 // Notes say which checks were skipped or limited. A release workflow and the pre-push hook read --report's
 // standard output as one JSON object, so there the notes go to standard error.
-// A missing word list names the fix: the variables that point to a list, and the flag that skips the word check.
-// The note names no path and no word.
-if (res.findings.some((f) => f.rule === 'wordlist-missing')) res.notes.push(`no private word list: set ${VAR}_WORDLIST to the list file or ${VAR}_HOME to its folder, build one with spillproof-wordlist${flags.diff === undefined ? ', or pass --allow-no-wordlist to skip the word check' : ''}`);
 const notes = res.notes.map((n) => `note: ${n}`);
 if (report) { for (const n of notes) console.error(n); console.log(JSON.stringify({ result: res.pass ? 'pass' : 'fail', commit: res.commit || null, findings: res.findings.length, ...(res.fault ? { fault: res.fault } : {}) })); }
 else if (json) console.log(JSON.stringify({ pass: res.pass, findings: res.findings, notes: res.notes, commit: res.commit || null, ...(res.fault ? { fault: res.fault } : {}) }));

@@ -1,7 +1,6 @@
 // Contact details: a phone number, an email address or a street address that is not a standard fake, a public address
 // the operator's settings name, or an exact exception from the settings. Returns rule ids only, never the matched text.
 // Everything that is not a standard (a public address, an exception) comes from the settings file outside the repository.
-import { lineHits } from './wordlist.mjs';
 import { innerPath } from './policy.mjs';
 
 // Standard fakes: reserved example domains and top-level names (RFC 2606), and the reserved 555 range (555-0100 to 555-0199).
@@ -44,16 +43,14 @@ export function fakeAllowFault(list) {
   return null;
 }
 
-// -> (text, file) => rule ids. `lists` are the private word lists: an exception for a value on one of them is dropped.
+// -> (text, file) => rule ids.
 // `placeholders` are the mailbox names the personal-email rule already excuses at a personal provider (you@, noreply@): they stay excused.
-export function makeContactScanner({ lists = [], publicContacts = [], fakeAllow = [], placeholders = null } = {}) {
+export function makeContactScanner({ publicContacts = [], fakeAllow = [], placeholders = null } = {}) {
   const pub = { email: new Set(), phone: new Set(), address: new Set() };
   for (const v of publicContacts) { const k = kindOf(v); pub[k].add(normalize(k, v)); }
   const exc = [];
   for (const e of fakeAllow) {
     const k = kindOf(e.value);
-    // The private list and the secret hashes always win: no entry can excuse a value they know.
-    if (lists.some((l) => lineHits(l, e.value) || lineHits(l, e.value.replace(/[^\w@.+-]+/g, ' ')) || (k === 'phone' && lineHits(l, digitsOf(e.value))))) continue;
     exc.push({ kind: k, value: normalize(k, e.value), file: e.file });
   }
   return function scan(text, file = '') {

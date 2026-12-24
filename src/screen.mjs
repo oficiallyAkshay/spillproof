@@ -100,9 +100,9 @@ export function screenPayload(place, buf, { screen, approved = new Set() }) {
   return out;
 }
 
-// { problems, run(place, buf) }: problems is non-empty when the screen cannot be trusted (a missing word list).
-export function makeScreen({ wordlist, patternFile, pictures, env = process.env, noList = false } = {}) {
-  const s = loadScreen({ wordlist, patternFile, env, noList });
+// { problems, run(place, buf) }: problems is non-empty when the screen cannot be trusted (a pattern file that cannot be used).
+export function makeScreen({ patternFile, pictures, env = process.env } = {}) {
+  const s = loadScreen({ patternFile });
   const approved = loadApproved(pictures || env.SPILLPROOF_APPROVED_PICTURES);
   return { problems: s.problems, run: (place, buf) => screenPayload(place, buf, { screen: s, approved }) };
 }

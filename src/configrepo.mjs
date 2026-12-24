@@ -7,9 +7,9 @@
 // and nothing here prints an entry of a list: output holds rules, counts and kinds only.
 import os from 'node:os';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { wordlistText, normalizeText } from './wordlist.mjs';
+const norm = (t) => String(t).trim().toLowerCase();
+const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 export const configRepoName = (owner) => (OWNER_RE.test(owner || '') ? `${owner}/${owner}-spillproof-config` : null);
@@ -49,19 +49,20 @@ export function parseConfig(wordsText, exceptionsText = '') {
     const l = raw.trim(); if (!l || l.startsWith('#')) continue;
     const cut = l.search(/\t|\|/);
     const term = cut < 0 ? l : l.slice(0, cut); const why = cut < 0 ? '' : l.slice(cut + 1);
-    if (term.trim() && why.trim()) skipped.add(normalizeText(term.trim()));
+    if (term.trim() && why.trim()) skipped.add(norm(term.trim()));
   }
   for (const raw of String(wordsText).split('\n')) {
     const l = raw.trim(); if (!l || l.startsWith('#')) continue;
     if (l.startsWith('re:')) { const p = l.slice(3).trim(); if (p) patterns.push(p); continue; }
-    if (!skipped.has(normalizeText(l))) words.push(l);
+    if (!skipped.has(norm(l))) words.push(l);
   }
   return { words, patterns };
 }
 
 const readFile = (gh, full, name) => gh(['api', `repos/${full}/contents/${name}`, '-H', 'Accept: application/vnd.github.raw']);
 
-// { wordlistText, patternText } held in memory, or { rule, why }. Checks the repository is private before it reads a file.
+// { lines } held in memory, or { rule, why }: each word as a pattern that matches it as it is, each `re:` entry as its own pattern.
+// Checks the repository is private before it reads a file.
 export function readConfigRepo({ gh, owner }) {
   const full = configRepoName(owner);
   if (!full) return { rule: 'config-repo-missing', why: 'no owner to look for a config repository' };
@@ -71,21 +72,18 @@ export function readConfigRepo({ gh, owner }) {
   if (w.status !== 0) return { rule: 'config-repo-unreadable', why: 'the config repository holds no readable words.txt' };
   const x = readFile(gh, full, 'exceptions.txt');
   const { words, patterns } = parseConfig(w.stdout, x.status === 0 ? x.stdout : '');
-  const list = wordlistText(crypto.randomBytes(16).toString('hex'), words);
-  return { wordlistText: list.text, patternText: patterns.join('\n'), count: list.count };
+  return { lines: [...words.map(escapeRe), ...patterns] };
 }
 
-// Nothing set: the list comes from the default repository of the checked repository's owner. Settings that name a list, a CI run
-// and a list file that exists keep the old way. -> { opts } or { fault }.
-export function withDefaultList({ opts, env = process.env, dir, remoteUrl, gh, exists = (f) => false }) {
-  const set = opts.ci || opts.wordlist || opts.wordlistSettings || opts.wordlistText !== undefined || env.SPILLPROOF_WORDLIST || env.SPILLPROOF_HOME
-    || (env.HOME && exists(path.join(env.HOME, '.spillproof', 'wordlist.hashes')));
-  if (set) return { opts };
+// Nothing set: the private list command is the one that reads the default repository of the checked repository's owner
+// (`spillproof --config-list <owner>`). A command that is set, or a CI run, keeps its own way. -> { opts } or { fault }.
+export function withDefaultList({ opts, env = process.env, remoteUrl, gh, cli, node = process.execPath }) {
+  if (opts.ci || opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND) return { opts };
   const owner = ownerOfUrl(remoteUrl);
-  if (!owner) return { opts };
+  if (!owner || !configRepoName(owner)) return { opts };
   const r = readConfigRepo({ gh: gh || ghRunner(env), owner });
   if (r.rule) return { fault: `${r.rule}: ${r.why}` };
-  return { opts: { ...opts, wordlistText: r.wordlistText, ...(r.patternText && opts.patternText === undefined && !opts.patternFile ? { patternText: r.patternText } : {}) } };
+  return { opts: { ...opts, privateListCommand: `'${node}' '${cli}' --config-list ${owner}` } };
 }
 
 // First entries found on this machine: { kind, value }. Names only; no key, no password, no file text.

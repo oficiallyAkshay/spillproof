@@ -12,7 +12,6 @@ import { findingsDir as defFindingsDir, baseDir } from './env.mjs';
 import { nameRule, bytesRule, textRule, isNotePath } from './exports.mjs';
 import { git, readBlobs } from './files.mjs';
 import { readCommits, checkIdentities, readTagChain } from './identity.mjs';
-import { openPrivateList, privateListSource } from './wordlist.mjs';
 import { makeTextScanner, loadPatterns } from './content.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { historyDiff } from './gate.mjs';
@@ -26,7 +25,6 @@ const ZERO = /^0+$/;
 const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 export const DEFAULT_OWN_ROOT_BRANCHES = ['badges', 'footfall'];
 const CACHE_TIPS = 300;
-const MAX_LIST_AGE_HOURS = 48;
 
 export { isNotePath };
 
@@ -57,13 +55,6 @@ function loadEnvConfig(ref, env) {
     if (held(opts.patternFile) === undefined) return bad('does not hold the pattern file its settings name');
     opts.patternText = held(opts.patternFile); delete opts.patternFile;
   }
-  let listText = files['wordlist.hashes'];
-  if (typeof opts.wordlistSettings === 'string') {
-    let b; try { b = JSON.parse(held(opts.wordlistSettings)); } catch { return bad('does not hold a usable build.json'); }
-    if (b && typeof b.out === 'string' && held(b.out) !== undefined) listText = held(b.out);
-    delete opts.wordlistSettings;
-  }
-  if (listText !== undefined) opts.wordlistText = listText;
   opts.listsEnv = name;
   return { opts };
 }
@@ -82,7 +73,7 @@ export function loadPushConfig(flag, env = process.env) {
   try { opts = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { fault: named ? 'the settings file you named cannot be read: fix SPILLPROOF_CONFIG' : 'the settings file in the spillproof folder cannot be read: fix or remove it' }; }
   const bad = settingsFault(opts, 'settings'); if (bad) return { fault: bad };
   // Both files are named from the settings file's own folder: a push can start anywhere.
-  for (const k of ['wordlistSettings', 'patternFile', 'titleList']) if (typeof opts[k] === 'string') opts[k] = path.resolve(path.dirname(file), opts[k]);
+  for (const k of ['patternFile']) if (typeof opts[k] === 'string') opts[k] = path.resolve(path.dirname(file), opts[k]);
   return { opts };
 }
 
@@ -145,7 +136,6 @@ function writeCache(env, key, old, add) {
 // runPush({ dir, lines, remote, url, opts, env }) -> { pass, faults: [line], findings: [{rule,file,line}], scanned, notes }
 // The programs a push starts get no copy of the variable the settings came from.
 const without = (env, name) => { if (!name || !(name in env)) return env; const e = { ...env }; delete e[name]; return e; };
-const openList = (opts, env) => (opts.wordlistText !== undefined ? openPrivateList({ text: opts.wordlistText }) : openPrivateList(opts.wordlist ? { file: opts.wordlist } : privateListSource(opts.wordlistSettings, env)));
 
 export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: envIn = process.env } = {}) {
   const env = without(envIn, opts.listsEnv);
@@ -163,22 +153,13 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   const plain = command ? readPrivateList(command, env) : null;
   if (plain?.fault) return fail(plain.fault);
   const extraToml = plain ? privateToml(plain.lines) : undefined;
-  const list = ci || plain ? { list: null } : openList(opts, env);
-  if (!ci && !plain && !list.list) return fail(`${list.why}: set SPILLPROOF_WORDLIST to the list file (or build one with spillproof-wordlist)`);
-  // The list must be fresh: a list built more than two days ago stops the push, and the refusal says how to rebuild it.
-  const inMemory = opts.wordlistText !== undefined;
-  const listFile = ci || plain || inMemory ? '' : opts.wordlist || privateListSource(opts.wordlistSettings, env).file;
-  if (!ci && !plain && !inMemory) {
-    const ageHours = (Date.now() - fs.statSync(listFile).mtimeMs) / 3600000;
-    if (ageHours > (opts.maxListAgeHours ?? MAX_LIST_AGE_HOURS)) return fail('the private word list is more than 2 days old: rebuild it with spillproof-wordlist (name your private clones, or pass your list settings file), then push again');
-  }
+  if (!ci && !plain) return fail('no private list command is set, so the push cannot be screened for your private words: set privateListCommand in the settings file or SPILLPROOF_PRIVATE_LIST_COMMAND');
   const pat = loadPatterns(opts.patternFile, opts.patternText);
   if (pat.problems.length) return fail('the pattern file in your settings cannot be used: fix it, then push again');
   const tool = gitleaksFault();
   if (tool) return fail(tool);
   const policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
-  const scan = makeTextScanner({ lists: list.list ? [list.list] : [], patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, titleList: opts.titleList, privateRepoNames: opts.privateRepoNames } });
-  if (scan.problems.length) return fail('the title list in your settings cannot be used: fix it, then push again');
+  const scan = makeTextScanner({ patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } });
   const add = (rule, file, line = 0) => findings.push({ rule, file, line });
   const scanLine = (file, line, text) => { for (const r of scan(text, file)) add(r, file, line); };
 
@@ -200,8 +181,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   // 3. The commits the remote lacks: reachable from a pushed tip, not from anything the remote is known to hold.
   const held = localCommits(dir, [...(remoteInfo.main ? [remoteInfo.main] : []), ...(remoteInfo.holds || []), ...refs.map((e) => e.rsha)]);
   const remoteExcl = ['--not', ...held];
-  const wordFile = listFile;
-  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digest(wordFile || ''), digestText(opts.wordlistText), digestText(extraToml), digest(opts.patternFile || ''), digestText(opts.patternText), digest(opts.policyFile || path.join(ROOT, 'policy.json')), opts.allowedNames || [], opts.allowedEmails || []])).digest('hex');
+  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digestText(extraToml), digest(opts.patternFile || ''), digestText(opts.patternText), digest(opts.policyFile || path.join(ROOT, 'policy.json')), opts.allowedNames || [], opts.allowedEmails || []])).digest('hex');
   const cachedAll = ci ? [] : readCache(env, cacheKey);
   const cached = localCommits(dir, cachedAll);
   const tips = [];
@@ -253,7 +233,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       findings.push(...tf.findings);
     }
     if (shas.length) {
-      const diffs = historyDiff(dir, shas); const blobs = [];
+      const diffs = historyDiff(dir, shas); const blobs = []; const nameTexts = [];
       const msgOf = new Map((commits || []).map((c) => [c.sha, c.body]));
       const readable = (text) => scan(text).length === 0;
       if (!diffs) add('history-unreadable', 'history-diff');
@@ -264,7 +244,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
           for (const [meta, file] of sec.raw) {
             if (meta.split(' ')[4][0] === 'D' || seen.has(file)) continue;
             seen.add(file);
-            scanLine(`history:${label}:${file}`, 0, file);
+            scanLine(`history:${label}:${file}`, 0, file); nameTexts.push([`history:${label}:${file}`, file]);
             const byName = nameRule(file); if (byName) add(byName, `history:${label}:${file}`);
           }
           const texts = new Map(); const binary = []; const addedBy = new Map();
@@ -281,6 +261,8 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
           for (const [file, text] of texts) { const r = textRule(text); if (r) add(r, `history:${label}:${file}`); }
         }
       }
+      // gitleaks does not read file names either: the private list meets them as plain text.
+      if (nameTexts.length) { const nf = textFindings(nameTexts, env, extraToml); if (nf.fault) return fail(nf.fault); findings.push(...nf.findings); }
       // A binary file a push adds is read for the first bytes of a database.
       const bin = readBlobs(dir, [...new Set(blobs.map((x) => x[1]))]);
       for (const [id, oid] of blobs) { const r = bytesRule(bin.get(oid)); if (r) add(r, id); }

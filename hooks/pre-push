@@ -6,7 +6,7 @@
 # Install: run `spillproof --install-hook` inside the repository (it writes this file with the paths of the command and of
 # node filled in), or copy it to .git/hooks/pre-push, chmod +x, and set SPILLPROOF_CLI. Settings:
 #   SPILLPROOF_CLI       path to spillproof's bin/spillproof.mjs (written in by --install-hook)
-#   SPILLPROOF_WORDLIST  (or SPILLPROOF_HOME) for the private word list; with neither, ~/.spillproof/wordlist.hashes
+#   SPILLPROOF_PRIVATE_LIST_COMMAND  a command that prints the private list, one entry on each line (kept in memory)
 #   SPILLPROOF_CONFIG    settings file (default: <SPILLPROOF_HOME>/config.json, else ~/.spillproof/config.json, when it exists)
 #   SPILLPROOF_NODE      node binary (default: node, or the one written in by --install-hook)
 set -u

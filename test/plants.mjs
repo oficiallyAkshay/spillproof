@@ -6,7 +6,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { writeWordlist } from '../src/wordlist.mjs';
 
 // Built values, shared with the tests that look for them in output.
 export const AWS_ID = ['AKIA', 'Q7ZXKD4MWPLN3RTB'].join('');
@@ -101,7 +100,7 @@ const put = (base, files) => {
   for (const [rel, data] of Object.entries(files)) { const f = path.join(base, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); }
 };
 
-// Layout: leaks/<name>/{expect.json, identity.json?, tree/}, a2/<kind>/<name>/, j2b/<kind>/<name>/, stranger/leaks/, test-wordlist.hashes
+// Layout: leaks/<name>/{expect.json, identity.json?, tree/}, a2/<kind>/<name>/, j2b/<kind>/<name>/, stranger/leaks/, test-private-list.txt
 export function buildPlants(dir) {
   for (const [name, p] of Object.entries(LEAKS)) {
     const base = path.join(dir, 'leaks', name);
@@ -111,7 +110,7 @@ export function buildPlants(dir) {
   for (const [set, trees] of [['a2', A2], ['j2b', J2B]]) for (const [rel, files] of Object.entries(trees)) put(path.join(dir, set, rel), files);
   put(path.join(dir, 'stranger', 'leaks'), STRANGER_LEAKS);
   // The TEST word list holds the hash of one synthetic token only.
-  writeWordlist(path.join(dir, 'test-wordlist.hashes'), '00112233445566778899aabbccddeeff', [PRIVATE_WORD]);
+  fs.writeFileSync(path.join(dir, 'test-private-list.txt'), `${PRIVATE_WORD}\n`);
   return dir;
 }
 

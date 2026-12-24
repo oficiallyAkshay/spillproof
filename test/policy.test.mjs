@@ -6,8 +6,6 @@ import { spawnSync } from 'node:child_process';
 import { runGate } from '../src/gate.mjs';
 import { loadPolicy, POLICY_FILE, pathAllowed } from '../src/policy.mjs';
 import { checkPath } from '../src/allowlist.mjs';
-import { writeWordlist, loadWordlist, lineHits } from '../src/wordlist.mjs';
-import { loadCommon, isOrdinary } from '../src/commonwords.mjs';
 import { ROOT } from '../src/selfcheck.mjs';
 import { mk, candidate, gateOpts, CLEAN, GIT_ENV, sampleOf, lineRules, A2 } from './helpers.mjs';
 
@@ -57,27 +55,6 @@ test('planted leak 12: a word-list hit in code is caught; the marker never cover
   assert.ok(hit('src/app.mjs', 2));
   assert.ok(hit('test/app.test.mjs', 1));
   assert.ok(hit('test/app.test.mjs', 2));
-});
-
-// ---- generator: ordinary words and short tokens are dropped before hashing
-test('generator drops ordinary and short words, keeps rare tokens, n-grams and tokens with punctuation or digits; prints only a count', () => {
-  const home = mk('home-'); const root = mk('repos-'); const out = path.join(mk('sec-'), 'w.hashes'); const extra = path.join(mk('x-'), 'extra.txt');
-  fs.writeFileSync(path.join(home, '.gitconfig'), '');
-  // 'river' and 'banana' are ordinary; 'abcde' short-ish alpha; the rest must survive
-  fs.writeFileSync(extra, ['river', 'banana', 'wxyz', 'zqxplorgnik', 'river bank', 'zqx-widget-9', 'zqxmail@host-zqx.invalid'].join('\n'));
-  const dict = path.join(mk('d-'), 'words'); fs.writeFileSync(dict, 'river\nbanana\nbank\n');
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'build-wordlist.mjs'), '--out', out, '--repos-root', root, '--extra-file', extra, '--dict', dict], { env: { ...GIT_ENV, HOME: home }, encoding: 'utf8' });
-  assert.equal(r.status, 0); assert.match(r.stdout.trim(), /^wordlist written: count=\d+ files=\d+$/); assert.equal(r.stderr, '');
-  const l = loadWordlist(out);
-  for (const s of ['zqxplorgnik', 'river bank', 'zqx-widget-9', 'zqxmail@host-zqx.invalid']) assert.ok(lineHits(l, s), `kept: ${s.length}`);
-  for (const s of ['a river runs', 'banana split', 'wxyz']) assert.ok(!lineHits(l, s), `dropped: ${s.length}`);
-});
-test('ordinary-word filter: system dictionary or built-in list; short all-letter tokens dropped; digits and punctuation kept', () => {
-  const c = loadCommon('/nonexistent');
-  assert.equal(c.source, 'builtin');
-  assert.ok(isOrdinary(c, 'river') && isOrdinary(c, 'abcd') && !isOrdinary(c, 'zqxplorgnik') && !isOrdinary(c, 'ab-cd') && !isOrdinary(c, 'abc1') && !isOrdinary(c, 'two words'));
-  assert.ok(isOrdinary(c, 'rivers') && isOrdinary(c, 'matrixes') && !isOrdinary(c, 'zqxplorgniks'), 'the plural of an ordinary word is ordinary');
-  if (fs.existsSync('/usr/share/dict/words')) assert.equal(loadCommon().source, 'system');
 });
 
 // The reference's policy section (docs/reference.md) names every path allowance and hostname ignore in policy.json, and nothing else.
