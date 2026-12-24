@@ -86,6 +86,19 @@ jobs:
 
 It refuses to start when it is given a private list, hashes or a settings file. The log holds the repository's rule ids and counts only. The full checks stay in the release step.
 
+## Anonymous totals (optional)
+
+Spillproof can send anonymous totals to a PostHog project of its own, so the author can see how many installs, runs, finds, fixed finds and open leaks there are. It is off until you say yes: `spillproof --install-hook` asks once on a terminal, or run `spillproof --metrics ask`. With no answer it stays off.
+
+Two events only, and the exact text is shown by `spillproof --metrics show`:
+
+- `installed`, once, when you say yes.
+- `daily`, at most once a day: the numbers of runs, finds, fixed finds and open leaks, read from your local record (`~/.spillproof/activity.jsonl`).
+
+Each holds the Spillproof version, the system (mac or linux) and the day. It holds no install id, user id or machine id: every event gets a new random id that is not kept, and person profiles are off, so two events can never be joined. **What this costs: totals only. There is no count of active people or of repeat users.** No address, place, repository, rule name, path, word, organization or exact time is sent, and the project is set to discard the internet address.
+
+`spillproof --metrics off` turns it off, and `DO_NOT_TRACK=1` does too; off sends nothing at all. CI never sends. Sending runs in the background with a 3 second limit, never slows a check, and a failure is silent. `spillproof --metrics status` says what is on. The tests `metrics-fields` and `metrics-off` fail on any extra field or any send while off.
+
 ## Limits
 
 - **A name in none of the folders you named is not on the list.** The list knows only the names it was built from: your git settings, your account and home path, and the folders you named. A client or project name that is in none of them is not caught. Add the folder, or put the names one per line in a file and pass it with `--extra-file`, then build the list again. Encoded forms (base64, reversed text) are not checked.

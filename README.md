@@ -63,9 +63,9 @@ It needs Node 20 or newer and [gitleaks](https://github.com/gitleaks/gitleaks) o
 
 No credential. It runs on your own machine and in your own CI, and it calls no model.
 
-- ❌ sends a file anywhere: no module of it opens a network connection ([test](test/no-network.test.mjs))
+- ❌ sends a file anywhere: one small module can send two anonymous events, and only after you say yes; no other module opens a network connection ([test](test/no-network.test.mjs))
 - ❌ updates itself: the package has no install script ([package.json](package.json))
 - ❌ prints a private word: findings carry rule, file and line only ([test](test/stranger.test.mjs))
-- ❌ sends telemetry ([test](test/no-network.test.mjs))
+- ❌ sends telemetry you did not agree to: anonymous totals are off until you say yes, off in CI and with `DO_NOT_TRACK`, and `spillproof --metrics off` ends them ([guide](docs/guide.md#anonymous-totals-optional), [test](test/metrics-off.test.mjs))
 
 By default the word check reads plain text only: a private name in none of the folders you named, and encoded text (base64, reversed, escaped), are not caught. A leak in an older commit stays in history until you rewrite it ([guide](docs/guide.md)).

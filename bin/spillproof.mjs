@@ -12,14 +12,35 @@ import { installHook } from '../src/hookinstall.mjs';
 import { settingsFault } from '../src/settings.mjs';
 import { runPush, pushReport, loadPushConfig, readHead } from '../src/push.mjs';
 import { approveRead, showRead } from '../src/reading.mjs';
+import { ASK, exampleText, readChoice, setChoice, blockedBy, maybeSendDaily, maybeSendInstalled } from '../src/metrics.mjs';
 
 const NAME = 'spillproof';
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [repo] | --read-commit [repo] [--config file.json] | --show-read <id> | --approve-read <id> | --install-hook [repo] | --selfcheck`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [repo] | --read-commit [repo] [--config file.json] | --show-read <id> | --approve-read <id> | --metrics on|off|ask|show|status | --install-hook [repo] | --selfcheck`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, 'read-commit': { type: 'boolean' }, 'show-read': { type: 'string' }, 'approve-read': { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, 'read-commit': { type: 'boolean' }, 'show-read': { type: 'string' }, metrics: { type: 'string' }, 'approve-read': { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' } },
 });
+// Anonymous totals: off unless a person says yes; a command that ends starts at most one daily send, in the background.
+process.on('exit', () => { if (flags.metrics === undefined) maybeSendDaily(); });
+function askMetrics() {
+  console.log(ASK + exampleText());
+  if (!process.stdin.isTTY) { console.log('no answer: it stays off'); return; }
+  process.stdout.write('Send them? [y/N] ');
+  const b = Buffer.alloc(64); let n = 0; try { n = fs.readSync(0, b, 0, 64, null); } catch { /* no answer */ }
+  const a = b.toString('utf8', 0, n).trim().toLowerCase();
+  if (a === 'y' || a === 'yes') { setChoice('on'); maybeSendInstalled(); console.log('on'); } else if (a === 'n' || a === 'no') { setChoice('off'); console.log('off'); } else console.log('no answer: it stays off');
+}
+if (flags.metrics !== undefined) {
+  const m = flags.metrics;
+  if (m === 'on') { setChoice('on'); maybeSendInstalled(); console.log('metrics: on'); }
+  else if (m === 'off') { setChoice('off'); console.log('metrics: off, nothing is sent'); }
+  else if (m === 'ask') { if (readChoice().choice) console.log(`metrics: already ${readChoice().choice}`); else askMetrics(); }
+  else if (m === 'show') console.log(ASK + exampleText());
+  else if (m === 'status') console.log(`metrics: ${blockedBy() ? `sends nothing (${blockedBy()})` : 'on'}`);
+  else usageFail(NAME, '--metrics takes on, off, ask, show or status', USAGE);
+  process.exit(0);
+}
 if (flags.help) { console.log(USAGE); process.exit(0); }
 if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not both', USAGE);
 // --ci screens the commits a pull request or a push adds (head, not base) by the general rules only. It takes no private list,
@@ -68,6 +89,7 @@ if (flags['install-hook']) {
   const r = installHook(positionals[0] || '.');
   if (!r.ok) usageFail(NAME, r.message, USAGE);
   console.log(`${NAME}: ${r.message}`);
+  if (!readChoice().choice && process.stdin.isTTY) askMetrics();
   process.exit(0);
 }
 if (flags.selfcheck) {
