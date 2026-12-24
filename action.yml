@@ -1,5 +1,5 @@
 name: Spillproof
-description: Refuses a pull request or push that adds a key, contact detail, message export, notes file, database or old history. Scans only the new commits, by the general rules only.
+description: Refuses a pull request or push that adds a key, contact detail, message export, notes file, database or old history. Scans only the new commits, by the general rules only. On the public event it scans the whole repository and can make it private again.
 author: Spillproof
 branding:
   icon: shield
@@ -22,6 +22,14 @@ inputs:
     description: Refused. The action takes no settings file.
     required: false
     default: ""
+  token:
+    description: The token that reads the repository on the public event (issues, pull requests, releases). The workflow token is enough.
+    required: false
+    default: ${{ github.token }}
+  admin-token:
+    description: Optional, for the public event only. A token that may change this one repository's visibility. With it, a sure find makes the repository private at once. Without it the run only reports. Keep it in a protected environment, never a plain secret a pull request can read.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -33,5 +41,9 @@ runs:
         HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         ACTION_PATH: ${{ github.action_path }}
+        REPOSITORY: ${{ github.repository }}
+        PUBLIC_AT: ${{ github.event.repository.updated_at }}
+        GH_TOKEN: ${{ inputs.token }}
+        SPILLPROOF_ADMIN_TOKEN: ${{ inputs.admin-token }}
         REFUSED: ${{ inputs.wordlist }}${{ inputs.hashes }}${{ inputs.private-list }}${{ inputs.config }}
       run: sh "${ACTION_PATH}/action/run.sh"

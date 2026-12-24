@@ -22,6 +22,7 @@ node bin/spillproof.mjs --setup [--private-list-command CMD] [--private-source S
 node bin/spillproof.mjs --pre-commit [repo]      (the pre-commit hook: the staged changes)
 node bin/spillproof.mjs --commit-msg FILE        (the commit-msg hook: the message)
 node bin/spillproof.mjs --audit [path|owner/name|url] [--json] [--resume]   (a whole repository, at any time)
+node bin/spillproof.mjs --on-public owner/name                                (the audit by the general rules, for the `public` event; SPILLPROOF_ADMIN_TOKEN makes a sure find turn the repository private)
 node bin/spillproof.mjs --before-public [path|owner/name|url]               (the same audit; stops without a private list: run it before a repository goes public)
 node bin/spillproof.mjs --ci [--rules FILE] [repo]   (public rules only; a repository may give its own rules file)
 node bin/spillproof.mjs --selfcheck

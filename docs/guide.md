@@ -189,6 +189,32 @@ jobs:
 
 It refuses to start when it is given a private list, hashes or a settings file. The log holds the repository's rule ids and counts only. The full checks stay in the release step.
 
+## In ci: the moment a repository goes public
+
+GitHub cannot stop or ask before a repository goes public, but it starts a workflow just after (the `public` event). The action has a mode for that event: it reads the whole repository (files, all history, issue and pull request text, releases and tags) by the general rules, then gives one result. A find fails the run, and GitHub sends the owner its usual message about a failed run; no issue is opened.
+
+```yaml
+on: { public: }
+permissions: { contents: read }
+jobs:
+  spillproof:
+    runs-on: ubuntu-latest
+    environment: spillproof-admin   # a protected environment that holds the admin token
+    steps:
+      - uses: actions/checkout@<full commit id>
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: oficiallyAkshay/spillproof@<full commit id of a release>
+        with:
+          admin-token: ${{ secrets.SPILLPROOF_ADMIN_TOKEN }}   # leave this line out to only report
+```
+
+- **Report only is the default.** Without `admin-token` the run only reports: it fails and names each rule and count. The token GitHub gives a workflow cannot change visibility, so the repository stays public until the owner acts.
+- **Back to private is the owner's choice.** With an admin token the owner set for it, a sure find (a key, or a private address, path or name rule that is not a doubtful one) makes the repository private at once, reads it back, and writes the time it was public in the run's summary. A doubtful find only reports. The way back has a cost: GitHub removes stars and watchers and splits off forks.
+- **A found key must be changed.** Text may have been copied in the time the repository was public. Making it private again does not take the key back: change every key found.
+- **Limit the token.** The token must reach that one repository only (a fine-grained token with the Administration permission, on that repository), and it must live in a protected environment that no pull request can read, never a plain repository secret. A workflow run from a pull request must not be able to reach it.
+
+The same scan runs by hand: `spillproof --on-public <owner/name>` (exit 0 clean, 1 finds, 2 a part could not be read). It takes the admin token from `SPILLPROOF_ADMIN_TOKEN`, reads the repository with your own `gh`, and refuses a private list, hashes or a settings file.
+
 ## Limits
 
 - **A name in none of the folders you named is not on the list.** The list knows only the names it was built from: your git settings, your account and home path, and the folders you named. A client or project name that is in none of them is not caught. Add the folder, or put the names one per line in a file and pass it with `--extra-file`, then build the list again. Encoded forms (base64, reversed text) are not checked.

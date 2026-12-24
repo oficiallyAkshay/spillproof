@@ -17,6 +17,7 @@ import { setup } from '../src/setup.mjs';
 import { parseSourceSpec } from '../src/privatesources.mjs';
 import { setupConfigRepo, readConfigRepo, withDefaultList, ghRunner, tailnetName } from '../src/configrepo.mjs';
 import { fileURLToPath } from 'node:url';
+import { onPublic, adminGh, makePrivate } from '../src/onpublic.mjs';
 import { runAudit, auditLines, parseTarget, defaultGh, defaultClone, defaultFetchBytes } from '../src/audit.mjs';
 import { runPreCommit, runCommitMsg } from '../src/precommit.mjs';
 import { recordActivity } from '../src/activity.mjs';
@@ -24,10 +25,10 @@ import { recordActivity } from '../src/activity.mjs';
 const NAME = 'spillproof';
 const CLI = fileURLToPath(import.meta.url);
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path|owner/name|url] [--resume] [--json] | --before-public [path|owner/name|url] | --packs | --selfcheck`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --on-public <owner/name> | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path|owner/name|url] [--resume] [--json] | --before-public [path|owner/name|url] | --packs | --selfcheck`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, resume: { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, resume: { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' }, 'on-public': { type: 'boolean' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
 if (flags.packs) { console.log(packsMarkdown()); process.exit(0); }
@@ -75,6 +76,25 @@ if (flags['pre-commit'] || flags['commit-msg'] !== undefined) {
   if (res.places?.length) recordActivity({ dir, step: 'commit', result: res.code ? 'refused' : res.lines.some((l) => l.startsWith('warning')) ? 'failed' : 'passed', ms: Date.now() - t0, finds: (res.findings || []).map((f) => ({ rule: f.rule, place: f.file })), places: res.places });
   for (const l of res.lines) console.error(`${NAME} ${flags['pre-commit'] ? 'pre-commit' : 'commit-msg'}: ${l}`);
   process.exit(res.code);
+}
+// --on-public runs right after a repository goes public: a whole audit by the general rules. SPILLPROOF_ADMIN_TOKEN (an admin
+// token for that one repository) lets a sure find make the repository private at once; without it the run only reports.
+// Exit 0 clean, 1 finds (the run fails), 2 a part could not be read.
+if (flags['on-public']) {
+  const given = ['config', 'wordlist', 'hashes'].filter((o) => flags[o] !== undefined).map((o) => `--${o}`);
+  const envGiven = ['SPILLPROOF_WORDLIST', 'SPILLPROOF_HOME', 'SPILLPROOF_PRIVATE_LIST', 'SPILLPROOF_PRIVATE_LIST_COMMAND', 'SPILLPROOF_CONFIG'].filter((v) => process.env[v]);
+  if (given.length || envGiven.length) usageFail(NAME, '--on-public uses the general rules only and takes no private list, hashes or settings file', USAGE);
+  const t = parseTarget(positionals[0] || '');
+  if (t.kind !== 'github') usageFail(NAME, t.fault || '--on-public takes a GitHub repository (owner/name)', USAGE);
+  const adminToken = process.env.SPILLPROOF_ADMIN_TOKEN || '';
+  delete process.env.SPILLPROOF_ADMIN_TOKEN;
+  const r = onPublic({
+    target: t.full, hasToken: Boolean(adminToken), publicAt: process.env.SPILLPROOF_PUBLIC_AT || '',
+    audit: (full) => runAudit({ target: full, opts: {}, gh: defaultGh(), clone: defaultClone(), fetchBytes: defaultFetchBytes(), log: (l) => console.error(`${NAME} audit: ${l}`) }),
+    setPrivate: () => makePrivate(adminGh(adminToken), t.full),
+  });
+  for (const l of r.lines) console.log(l);
+  process.exit(r.code);
 }
 if (flags.ci) {
   const given = ['config', 'wordlist', 'hashes'].filter((o) => flags[o] !== undefined).map((o) => `--${o}`);
