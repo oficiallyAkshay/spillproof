@@ -1,0 +1,167 @@
+// The default place of the private list: the GitHub repository <owner>/<owner>-spillproof-config, private, owned by the
+// user or organization that owns the repository being checked. Setup makes it; every check reads it.
+//   words.txt       one word or pattern a line (a line that starts with re: is a pattern); lines that start with # are comments
+//   exceptions.txt  one `term | reason` a line; a listed term is taken out of words.txt, and a reason is required
+//   README.md       what goes where
+// GitHub is reached only through the user's own `gh` program, never by this package. A public config repository is never read,
+// and nothing here prints an entry of a list: output holds rules, counts and kinds only.
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { wordlistText, normalizeText } from './wordlist.mjs';
+
+const OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+export const configRepoName = (owner) => (OWNER_RE.test(owner || '') ? `${owner}/${owner}-spillproof-config` : null);
+
+// The owner of a GitHub address (https or ssh form), or null.
+export function ownerOfUrl(url) {
+  const m = /github\.com[:/]([A-Za-z0-9-]+)\/[^/\s]+?(?:\.git)?\/?$/.exec(String(url || '').trim());
+  return m ? m[1] : null;
+}
+
+// The program that talks to GitHub: gh, with the sign-in variables it needs and no list variable.
+export function ghRunner(env = process.env) {
+  const keep = ['PATH', 'HOME', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_HOST', 'GH_CONFIG_DIR', 'XDG_CONFIG_HOME'];
+  const e = Object.fromEntries(keep.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
+  return (args, input) => {
+    const r = spawnSync('gh', args, { env: e, input, encoding: 'utf8', timeout: 60000, maxBuffer: 1 << 26 });
+    return { status: r.error ? 127 : r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
+  };
+}
+
+// 'private' | 'public' | 'missing' | 'error'
+export function inspectRepo(gh, full) {
+  const r = gh(['api', `repos/${full}`, '--jq', '.private']);
+  if (r.status === 0) { const v = r.stdout.trim(); return v === 'true' ? 'private' : v === 'false' ? 'public' : 'error'; }
+  return /404|Not Found/i.test(r.stderr) ? 'missing' : 'error';
+}
+
+const PUBLIC = { rule: 'config-repo-public', why: 'the config repository is public: nothing is read from it; make it private, then run again' };
+const stateFault = (s) => (s === 'public' ? PUBLIC
+  : s === 'missing' ? { rule: 'config-repo-missing', why: 'the config repository does not exist: run spillproof --setup' }
+    : { rule: 'config-repo-unreadable', why: 'the config repository cannot be checked: sign in with gh and run again' });
+
+// Words, patterns and exceptions of the two files. Never prints.
+export function parseConfig(wordsText, exceptionsText = '') {
+  const words = []; const patterns = []; const skipped = new Set();
+  for (const raw of String(exceptionsText).split('\n')) {
+    const l = raw.trim(); if (!l || l.startsWith('#')) continue;
+    const [term, ...why] = l.split('|');
+    if (term.trim() && why.join('|').trim()) skipped.add(normalizeText(term.trim()));
+  }
+  for (const raw of String(wordsText).split('\n')) {
+    const l = raw.trim(); if (!l || l.startsWith('#')) continue;
+    if (l.startsWith('re:')) { const p = l.slice(3).trim(); if (p) patterns.push(p); continue; }
+    if (!skipped.has(normalizeText(l))) words.push(l);
+  }
+  return { words, patterns };
+}
+
+const readFile = (gh, full, name) => gh(['api', `repos/${full}/contents/${name}`, '-H', 'Accept: application/vnd.github.raw']);
+
+// { wordlistText, patternText } held in memory, or { rule, why }. Checks the repository is private before it reads a file.
+export function readConfigRepo({ gh, owner }) {
+  const full = configRepoName(owner);
+  if (!full) return { rule: 'config-repo-missing', why: 'no owner to look for a config repository' };
+  const s = inspectRepo(gh, full);
+  if (s !== 'private') return stateFault(s);
+  const w = readFile(gh, full, 'words.txt');
+  if (w.status !== 0) return { rule: 'config-repo-unreadable', why: 'the config repository holds no readable words.txt' };
+  const x = readFile(gh, full, 'exceptions.txt');
+  const { words, patterns } = parseConfig(w.stdout, x.status === 0 ? x.stdout : '');
+  const list = wordlistText(crypto.randomBytes(16).toString('hex'), words);
+  return { wordlistText: list.text, patternText: patterns.join('\n'), count: list.count };
+}
+
+// Nothing set: the list comes from the default repository of the checked repository's owner. Settings that name a list, a CI run
+// and a list file that exists keep the old way. -> { opts } or { fault }.
+export function withDefaultList({ opts, env = process.env, dir, remoteUrl, gh, exists = (f) => false }) {
+  const set = opts.ci || opts.wordlist || opts.wordlistSettings || opts.wordlistText !== undefined || env.SPILLPROOF_WORDLIST || env.SPILLPROOF_HOME
+    || (env.HOME && exists(path.join(env.HOME, '.spillproof', 'wordlist.hashes')));
+  if (set) return { opts };
+  const owner = ownerOfUrl(remoteUrl);
+  if (!owner) return { opts };
+  const r = readConfigRepo({ gh: gh || ghRunner(env), owner });
+  if (r.rule) return { fault: `${r.rule}: ${r.why}` };
+  return { opts: { ...opts, wordlistText: r.wordlistText, ...(r.patternText && opts.patternText === undefined && !opts.patternFile ? { patternText: r.patternText } : {}) } };
+}
+
+// First entries found on this machine: { kind, value }. Names only; no key, no password, no file text.
+export function machineCandidates({ gh, owner, host = os.hostname(), home = os.homedir(), tailnet = null, exclude = [] }) {
+  const out = []; const seen = new Set(exclude.map((e) => e.toLowerCase()));
+  const add = (kind, value) => { const v = String(value || '').trim(); if (v.length < 3 || seen.has(v.toLowerCase())) return; seen.add(v.toLowerCase()); out.push({ kind, value: v }); };
+  const r = gh(['repo', 'list', owner, '--visibility', 'private', '--limit', '200', '--json', 'name', '--jq', '.[].name']);
+  if (r.status === 0) r.stdout.split('\n').forEach((n) => add('private repository', n));
+  add('machine name', host); add('machine name', host.split('.')[0]);
+  if (tailnet) add('tailnet name', tailnet);
+  add('home folder', path.basename(home));
+  return out;
+}
+
+// The tailnet name of this machine from the tailscale program, or null.
+export function tailnetName() {
+  const r = spawnSync('tailscale', ['status', '--json'], { encoding: 'utf8', timeout: 5000 });
+  if (r.error || r.status !== 0) return null;
+  try { const j = JSON.parse(r.stdout); return (j.CurrentTailnet && j.CurrentTailnet.Name) || j.MagicDNSSuffix || null; } catch { return null; }
+}
+
+const WORDS_HEAD = `# One word or pattern a line. Lines that start with # are comments.
+# A plain line is a word, name or path that must never reach a public place.
+# A line that starts with re: is a regular expression (case-insensitive).
+`;
+const EXCEPTIONS_TEXT = `# One term a line, then | and the reason it is allowed. A term listed here is taken out of words.txt.
+# A line with no reason is ignored.
+# example-term | the reason it is safe to publish
+`;
+const README_TEXT = `# Spillproof config
+
+This repository is private and holds your private list. Never make it public: Spillproof refuses to read a public one.
+
+- words.txt: one word or pattern a line, with short comments. A line that starts with re: is a pattern.
+- exceptions.txt: a term, then |, then the reason it is allowed. A listed term is taken out of words.txt.
+- Keep no key or password here.
+
+Setup made this repository once. Run it again on another machine: it changes nothing here.
+`;
+
+const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+
+// Setup. `ask(candidate)` and `confirm(plan)` are the person's own prompts; `log` gets rules and counts only.
+//   -> { ok, changed, rule?, why? }
+export function setupConfigRepo({ owner, gh, confirm, ask, tailnet = null, host, home, log = () => {} }) {
+  const full = configRepoName(owner);
+  if (!full) return { ok: false, changed: false, rule: 'config-repo-owner', why: 'the owner name is not a valid GitHub name' };
+  const state = inspectRepo(gh, full);
+  if (state === 'public') { log(PUBLIC.why); return { ok: false, changed: false, ...PUBLIC }; }
+  if (state === 'error') { const f = stateFault('error'); log(f.why); return { ok: false, changed: false, ...f }; }
+  if (state === 'private') { log('the config repository is there and private: nothing changed'); return { ok: true, changed: false }; }
+
+  log(`will make a private repository ${full} with Actions, issues and wiki off, holding words.txt, exceptions.txt and README.md`);
+  if (!confirm({ repo: full })) { log('stopped: nothing made'); return { ok: false, changed: false, rule: 'config-repo-declined', why: 'you did not agree to make it' }; }
+  const made = gh(['repo', 'create', full, '--private']);
+  if (made.status !== 0) {
+    const why = `the repository could not be made: ask an administrator of ${owner} to run: gh repo create ${full} --private`;
+    log(why);
+    return { ok: false, changed: false, rule: 'config-repo-create-denied', why };
+  }
+  gh(['api', '-X', 'PATCH', `repos/${full}`, '-F', 'has_issues=false', '-F', 'has_wiki=false', '-F', 'has_projects=false']);
+  const actions = gh(['api', '-X', 'PUT', `repos/${full}/actions/permissions`, '-F', 'enabled=false']);
+  // GitHub must report it as private before one word is written.
+  if (inspectRepo(gh, full) !== 'private') { log('stopped: GitHub does not report the new repository as private; nothing written'); return { ok: false, changed: true, rule: 'config-repo-not-private', why: 'GitHub does not report the new repository as private; nothing was written' }; }
+  if (actions.status !== 0) log('Actions could not be turned off: turn them off in the repository settings');
+
+  const candidates = machineCandidates({ gh, owner, host, home, tailnet, exclude: [`${owner}-spillproof-config`] });
+  const accepted = candidates.filter((c) => ask(c));
+  log(`${accepted.length} of ${candidates.length} first entries accepted`);
+  const words = `${WORDS_HEAD}${accepted.map((c) => `${c.value}\n`).join('')}`;
+  const files = [['words.txt', words], ['exceptions.txt', EXCEPTIONS_TEXT], ['README.md', README_TEXT]];
+  let wrote = 0;
+  for (const [name, text] of files) {
+    if (readFile(gh, full, name).status === 0) continue; // an existing file is never overwritten
+    const r = gh(['api', '-X', 'PUT', `repos/${full}/contents/${name}`, '-f', `message=Add ${name}`, '-f', `content=${b64(text)}`]);
+    if (r.status === 0) wrote++; else log(`${name} could not be written`);
+  }
+  log(`made ${full}: ${wrote} files written`);
+  return { ok: wrote === files.length, changed: true };
+}

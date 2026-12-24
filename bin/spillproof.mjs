@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { parseCli, usageFail } from '../src/cli.mjs';
 import { runGate } from '../src/gate.mjs';
@@ -12,13 +13,14 @@ import { installHook } from '../src/hookinstall.mjs';
 import { settingsFault } from '../src/settings.mjs';
 import { runPush, pushReport, loadPushConfig, readHead } from '../src/push.mjs';
 import { approveRead, showRead } from '../src/reading.mjs';
+import { setupConfigRepo, withDefaultList, ghRunner, tailnetName } from '../src/configrepo.mjs';
 
 const NAME = 'spillproof';
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [repo] | --read-commit [repo] [--config file.json] | --show-read <id> | --approve-read <id> | --install-hook [repo] | --selfcheck`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [repo] | --read-commit [repo] [--config file.json] | --show-read <id> | --approve-read <id> | --install-hook [repo] | --setup [owner] | --selfcheck`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, 'read-commit': { type: 'boolean' }, 'show-read': { type: 'string' }, 'approve-read': { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, setup: { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, 'read-commit': { type: 'boolean' }, 'show-read': { type: 'string' }, 'approve-read': { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
 if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not both', USAGE);
@@ -46,6 +48,10 @@ if (flags.push) {
   const cfg = loadPushConfig(flags.config);
   if (cfg.fault) { say(`refused: ${cfg.fault}`); process.exit(1); }
   if (cfg.note) say(cfg.note);
+  const urlOf = flags.url || (() => { const g = spawnSync('git', ['-C', repo, 'remote', 'get-url', flags.remote || 'origin'], { encoding: 'utf8' }); return g.status === 0 ? g.stdout.trim() : ''; })();
+  const dl = withDefaultList({ opts: cfg.opts, dir: repo, remoteUrl: urlOf, exists: fs.existsSync });
+  if (dl.fault) { say(`refused: ${dl.fault}`); process.exit(1); }
+  cfg.opts = dl.opts;
   let lines = '';
   try { lines = fs.readFileSync(0, 'utf8'); } catch { /* nothing to push */ }
   const res = runPush({ dir: repo, lines, remote: flags.remote || '', url: flags.url || '', opts: cfg.opts });
@@ -63,6 +69,21 @@ if (flags['show-read'] !== undefined || flags['approve-read'] !== undefined) {
   if (!r.ok) usageFail(NAME, r.message, USAGE);
   console.log(r.message);
   process.exit(0);
+}
+if (flags.setup) {
+  const gh = ghRunner();
+  let owner = positionals[0];
+  if (!owner) { const u = gh(['api', 'user', '--jq', '.login']); owner = u.status === 0 ? u.stdout.trim() : ''; }
+  if (!owner) usageFail(NAME, 'no owner: give a user or organization name, or sign in with gh', USAGE);
+  // The prompts go to the person's own terminal (standard error); a value shows there and nowhere else.
+  const tty = process.stdin.isTTY;
+  const askSync = (q) => { const r = spawnSync('/bin/sh', ['-c', 'printf "%s [y/N] " "$1" >&2; IFS= read -r a < /dev/tty; printf "%s" "$a"', 'sh', q], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] }); return /^y/i.test(r.stdout || ''); };
+  const res = setupConfigRepo({
+    owner, gh, tailnet: tailnetName(), log: (l) => console.log(`${NAME}: ${l}`),
+    confirm: (p) => (tty ? askSync(`make the private repository ${p.repo}?`) : false),
+    ask: (c) => (tty ? askSync(`add this ${c.kind} to your list: ${c.value}?`) : false),
+  });
+  process.exit(res.ok ? 0 : 1);
 }
 if (flags['install-hook']) {
   const r = installHook(positionals[0] || '.');
