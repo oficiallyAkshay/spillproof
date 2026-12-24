@@ -14,7 +14,7 @@ const repoNameOf = (dir) => { const r = git(dir, ['remote', 'get-url', 'origin']
 
 // { code, lines }: code 1 refuses, 0 lets the commit through. `texts` is [[label, text]].
 function judge({ dir, texts, opts = {}, env = process.env }) {
-  const say = []; if (!texts.length) return { code: 0, lines: say };
+  const say = []; if (!texts.length) return { code: 0, lines: say, findings: [], places: [] };
   const priv = (opts.privateRepoNames || []).map((n) => n.toLowerCase()).includes(repoNameOf(dir));
   const command = opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
   let extraToml;
@@ -26,7 +26,7 @@ function judge({ dir, texts, opts = {}, env = process.env }) {
   const r = textFindings(texts, env, extraToml, priv ? 'keys' : undefined);
   if (r.fault) { say.push('warning: gitleaks failed: the push check will still run'); return { code: 0, lines: say }; }
   for (const f of r.findings) say.push(`${f.rule} ${f.file}`);
-  return { code: r.findings.length ? 1 : 0, lines: r.findings.length ? [...say, `FAIL (${r.findings.length} finding${r.findings.length === 1 ? '' : 's'})`] : say };
+  return { code: r.findings.length ? 1 : 0, lines: r.findings.length ? [...say, `FAIL (${r.findings.length} finding${r.findings.length === 1 ? '' : 's'})`] : say, findings: r.findings, places: texts.map((t) => t[0]), checked: true };
 }
 
 // The staged changes: each file's added lines, as one text for each file.

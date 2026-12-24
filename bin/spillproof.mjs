@@ -16,6 +16,7 @@ import { setup } from '../src/setup.mjs';
 import { setupConfigRepo, readConfigRepo, withDefaultList, ghRunner, tailnetName } from '../src/configrepo.mjs';
 import { fileURLToPath } from 'node:url';
 import { runPreCommit, runCommitMsg } from '../src/precommit.mjs';
+import { recordActivity } from '../src/activity.mjs';
 
 const NAME = 'spillproof';
 const CLI = fileURLToPath(import.meta.url);
@@ -63,7 +64,9 @@ if (flags['pre-commit'] || flags['commit-msg'] !== undefined) {
   const cfg = loadPushConfig(flags.config);
   const opts = cfg.fault ? {} : cfg.opts;
   const dir = path.resolve(flags.repo || positionals[0] || '.');
+  const t0 = Date.now();
   const res = flags['pre-commit'] ? runPreCommit({ dir, opts }) : runCommitMsg({ dir, file: flags['commit-msg'], opts, env: process.env, read: (f) => fs.readFileSync(f, 'utf8') });
+  if (res.places?.length) recordActivity({ dir, step: 'commit', result: res.code ? 'refused' : res.lines.some((l) => l.startsWith('warning')) ? 'failed' : 'passed', ms: Date.now() - t0, finds: (res.findings || []).map((f) => ({ rule: f.rule, place: f.file })), places: res.places });
   for (const l of res.lines) console.error(`${NAME} ${flags['pre-commit'] ? 'pre-commit' : 'commit-msg'}: ${l}`);
   process.exit(res.code);
 }
@@ -95,7 +98,10 @@ if (flags.push) {
   cfg.opts = dl.opts;
   let lines = '';
   try { lines = fs.readFileSync(0, 'utf8'); } catch { /* nothing to push */ }
+  const t0 = Date.now();
   const res = runPush({ dir: repo, lines, remote: flags.remote || '', url: flags.url || '', opts: cfg.opts });
+  const pass = res.pass;
+  if (res.scanned || res.findings.length || res.faults.length) recordActivity({ dir: repo, url: urlOf, step: 'push', result: pass ? 'passed' : res.findings.length ? 'refused' : 'failed', ms: Date.now() - t0, finds: res.findings.map((f) => ({ rule: f.rule, place: f.file })), places: res.places });
   for (const l of pushReport(res)) say(l);
   process.exit(res.pass ? 0 : 1);
 }
@@ -154,7 +160,9 @@ if (flags.diff === undefined) {
   if (dl.fault) { console.error(`${NAME}: refused: ${dl.fault}`); process.exit(2); }
   opts = dl.opts;
 }
+const t0 = Date.now();
 const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, privateListCommand: opts.privateListCommand, privateLines: opts.privateLines, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } }) : runGate(target, opts);
+if (flags.audit || flags['before-public']) recordActivity({ dir: target, step: 'audit', result: res.pass ? 'passed' : res.findings.length ? 'refused' : 'failed', ms: Date.now() - t0, finds: res.findings.map((f) => ({ rule: f.rule, place: f.file })), readAll: true });
 // A tool fault (gitleaks missing) is not a finding: its line goes to standard error, and the findings found anyway are still
 // reported. Exit 1 when there are findings, 2 when the fault is the only problem.
 if (res.fault) console.error(`${NAME}: tool fault: ${res.fault}`);

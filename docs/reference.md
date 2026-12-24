@@ -137,6 +137,27 @@ Run `spillproof --install-hook` inside a repository (or `spillproof --install-ho
 
 It stops a push only for private content (words, patterns, secrets, paths, addresses, identities, in file text, file names, commit messages and tags), for a phone number, an email address or a street address that is not a standard fake, for message exports and databases (by content and by name), for private notes (a Claude memory folder, `MEMORY.md`, a note with its front matter, `projects/<name>/inbox`), and for old history: a branch whose first commit is not a first commit of the remote's main, unless its name is in the settings list `ownRootBranches` (default `badges`, `footfall`). Folder layout, file size and packaging rules never stop a push; the full scan before a release keeps them. It fails closed: no answer from the private list command, no gitleaks, or no answer about the remote's main stops the push with one line that says what to fix. Commits that passed are remembered for the same version and word list. It prints `spillproof pre-push: refused: <rule> x<count>` and never a file name or text.
 
+## Activity record
+
+Each check adds one JSON line to `<SPILLPROOF_HOME>/activity.jsonl` (without `SPILLPROOF_HOME`, `~/.spillproof/activity.jsonl`). The file is for this user only (mode 600) and keeps 90 days. A background process writes it after the check has ended, so a record that cannot be written never stops or slows a push. `SPILLPROOF_NO_ACTIVITY=1` turns it off.
+
+| Field | Meaning |
+|---|---|
+| `v` | Format version, `1`. |
+| `at` | Time of the check, ISO 8601 (UTC). |
+| `machine` | The host name of this machine. |
+| `repository` | `owner/name` from the origin address, else the folder name. |
+| `public` | `true`, `false`, or `null` when not known: the check makes no network call to find out. |
+| `step` | `commit` (pre-commit and commit-msg), `push`, or `audit` (`--audit` and `--before-public`). |
+| `agent` | The coding agent that runs the command (`claude-code`, `codex`, `cursor`, `gemini-cli`, `opencode`, or the name in `SPILLPROOF_AGENT`), else `null`. |
+| `result` | `passed`, `refused` (a find stopped it) or `failed` (the check could not run). |
+| `ms` | How long the check took, in milliseconds. |
+| `finds` | One entry for each find: `id`, `rule`, `state` and `fixedBy`. |
+
+`id` is a keyed hash (HMAC-SHA-256, cut to 32 hex characters) of the repository, the rule and the place of the find (the file, without its commit). The random key is in `activity.key` next to the record (mode 600) and never leaves the machine, so the same find is known again without its text. The found text, the file name and the private word are never in the record.
+
+`state` is `new` the first time a repository shows the find, `open` while a later check shows it again, and `fixed` once. A find is `fixed` when a later check of the same repository reads the same place in the change and the find is gone. `fixedBy` is `agent` when that later check ran inside an agent, `person` when it ran in none, and `null` for every state but `fixed` and when it cannot be known (an audit does not say who fixed what). When a later check did not read the place (the file is not in the change it scanned, or was deleted) the find stays open: it is never guessed. An audit adds its open finds in the same way and reads every tracked file.
+
 ## Raising the gitleaks pin
 
 The ci workflow installs gitleaks from a version and a sha256 written in the `install gitleaks` step. The update bot does not raise them: they are a version string and a checksum inside a workflow step, which the bot does not read. A person raises them by hand, for example when the bot raises an action pin.
