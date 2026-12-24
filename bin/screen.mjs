@@ -8,6 +8,8 @@
 import fs from 'node:fs';
 import { parseCli, usageFail } from '../src/cli.mjs';
 import { PLACES, makeScreen } from '../src/screen.mjs';
+import { readPrivateList, privateToml } from '../src/privaterules.mjs';
+import { textFindings } from '../src/gitleaks.mjs';
 
 const NAME = 'spillproof-screen';
 const USAGE = `usage: screen.mjs places | screen.mjs screen <${PLACES.join('|')}> [--wordlist file] [--pictures file] [--patterns file]`;
@@ -19,12 +21,20 @@ if (cmd !== 'screen' || positionals.length !== 2) usageFail(NAME, 'give "places"
 if (!PLACES.includes(place)) usageFail(NAME, `unknown place ${place}`, USAGE);
 let buf;
 try { buf = fs.readFileSync(0); } catch { buf = Buffer.alloc(0); }
+// SPILLPROOF_PRIVATE_LIST_COMMAND: the private list as plain lines from a command; gitleaks matches it in memory (no hashed list needed).
+const plain = process.env.SPILLPROOF_PRIVATE_LIST_COMMAND ? readPrivateList(process.env.SPILLPROOF_PRIVATE_LIST_COMMAND) : null;
+if (plain?.fault) { console.error(`${NAME}: refused, ${plain.fault}`); process.exit(2); }
 let res;
-try { res = makeScreen({ wordlist: flags.wordlist, pictures: flags.pictures, patternFile: flags.patterns }); } catch { usageFail(NAME, 'the screen could not start', USAGE); }
+try { res = makeScreen({ wordlist: flags.wordlist, pictures: flags.pictures, patternFile: flags.patterns, noList: Boolean(plain) }); } catch { usageFail(NAME, 'the screen could not start', USAGE); }
 if (res.problems.length) {
   for (const p of res.problems) console.error(`${NAME}: refused, ${p.rule}${p.why ? `: ${p.why}` : ''}`);
   process.exit(2);
 }
 const found = res.run(place, buf);
+if (plain) {
+  const t = textFindings([[place, buf.toString('utf8')]], process.env, privateToml(plain.lines));
+  if (t.fault) { console.error(`${NAME}: refused, ${t.fault}`); process.exit(2); }
+  for (const f of t.findings) found.push({ rule: f.rule, place, line: f.line });
+}
 for (const f of found) console.error(`${f.rule} ${f.place}:${f.line}`);
 process.exit(found.length ? 1 : 0);

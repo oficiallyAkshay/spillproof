@@ -1,0 +1,25 @@
+// The private list of the push hook and the text screen: one entry on each line (a word or a pattern, upper and lower case the same),
+// read from a command the owner sets (SPILLPROOF_PRIVATE_LIST_COMMAND). It becomes one gitleaks rule held in memory: gitleaks reads it
+// from GITLEAKS_CONFIG_TOML, so it is never written to a file and never printed.
+import { spawnSync } from 'node:child_process';
+
+export const PRIVATE_RULE_ID = 'private-word';
+
+// { lines } or { fault }. The command answers with the list on standard output; no answer, a failed command or an empty list is a fault.
+export function readPrivateList(command, env = process.env) {
+  if (!command || typeof command !== 'string') return { fault: 'no command is set that gives the private list: set SPILLPROOF_PRIVATE_LIST_COMMAND' };
+  const r = spawnSync('/bin/sh', ['-c', command], { env, encoding: 'utf8', timeout: 30000, maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] });
+  if (r.error || r.status !== 0) return { fault: 'the command that gives the private list did not answer: fix it, then run again' };
+  const lines = r.stdout.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  if (!lines.length) return { fault: 'the command that gives the private list answered with no entry: fix it, then run again' };
+  for (const l of lines) {
+    if (l.includes("'''")) return { fault: 'an entry of the private list cannot be used: fix the list, then run again' };
+    try { new RegExp(l, 'i'); } catch { return { fault: 'an entry of the private list is not a valid pattern: fix the list, then run again' }; }
+  }
+  return { lines };
+}
+
+// The gitleaks rule text for the entries, to be added after the public rules.
+export function privateToml(lines) {
+  return `\n[[rules]]\nid = "${PRIVATE_RULE_ID}"\ndescription = "an entry of the private list"\nregex = '''(?i)(?:${lines.map((l) => `(?:${l})`).join('|')})'''\n`;
+}

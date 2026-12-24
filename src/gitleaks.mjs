@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { cleanEnv, findTool, findNonExecutable } from './env.mjs';
+import { ROOT } from './selfcheck.mjs';
 
 // SPILLPROOF_GITLEAKS, else the first `gitleaks` on PATH, else the usual install folders.
 const FOUND = findTool('gitleaks', ['/usr/local/bin/gitleaks', '/opt/homebrew/bin/gitleaks', '/usr/bin/gitleaks']) || 'gitleaks (not found on PATH)';
@@ -13,24 +14,29 @@ let NAMED = process.env.SPILLPROOF_GITLEAKS;
 export const GITLEAKS = NAMED || FOUND;
 const bin = () => NAMED || FOUND;
 
-// The default rules, plus one reviewed allowance: a PostHog project key (phc_) is public by design (an app or a page ships it to every user;
-// it can only send events). A PostHog personal key (phx_) and every other secret still fire.
-const GITLEAKS_CONFIG = "[extend]\nuseDefault = true\n\n[[allowlists]]\ndescription = \"PostHog project keys are public\"\nregexes = ['''^phc_[A-Za-z0-9]{32,}$''']\n\n[[allowlists]]\ndescription = \"a value that is plainly fake\"\ntargetRules = ['generic-api-key']\nregexes = ['''(?i)(?:fake|dummy|example|placeholder|changeme|not-?a-?(?:real-?)?(?:key|secret))''', '''^(?:x{8,}|0{8,}|a{8,})$''']\n";
+// The rules: gitleaks' own plus rules/public.toml (private addresses, hosts, home paths, personal emails, and two reviewed allowances).
+const PUBLIC_RULES = path.join(ROOT, 'rules', 'public.toml');
 
-function pass({ dir, noGit, reportFile, cfg, ign, logOpts }) {
+// With `extraToml` (the private rule) the whole config goes to gitleaks in GITLEAKS_CONFIG_TOML: in memory, never in a file, and no
+// message of gitleaks is repeated, since it could quote an entry.
+// The six public kinds are still read by the Node text scan too, with its reviewed allowances (a line hash, a placeholder user, a code
+// property); their gitleaks findings are dropped in the gate and the push until that scan is deleted. The private-word rule is not.
+const NODE_KINDS = new Set(['private-ip', 'tailscale-ip', 'tailscale-host', 'hostname', 'private-path', 'personal-email']);
+
+function pass({ dir, noGit, reportFile, ign, logOpts, extraToml }) {
   fs.writeFileSync(reportFile, '', { mode: 0o600 }); fs.chmodSync(reportFile, 0o600);
   const args = ['detect', '--source', dir, '--redact', '--no-banner', '--log-level', 'error', '--exit-code', '0', '--ignore-gitleaks-allow',
-    '--config', cfg, '--gitleaks-ignore-path', ign, '--report-format', 'json', '--report-path', reportFile];
+    ...(extraToml ? [] : ['--config', PUBLIC_RULES]), '--gitleaks-ignore-path', ign, '--report-format', 'json', '--report-path', reportFile];
   if (noGit) args.push('--no-git');
   if (logOpts) args.push('--log-opts', logOpts);
-  const r = spawnSync('/bin/sh', ['-c', 'umask 077; exec "$0" "$@"', bin(), ...args], { env: cleanEnv(), encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
-  const why = String(r.stderr || '').split('\n').map((l) => l.trim()).find(Boolean);
+  const r = spawnSync('/bin/sh', ['-c', 'umask 077; exec "$0" "$@"', bin(), ...args], { env: extraToml ? { ...cleanEnv(), GITLEAKS_CONFIG_TOML: fs.readFileSync(PUBLIC_RULES, 'utf8') + extraToml } : cleanEnv(), encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
+  const why = extraToml ? '' : String(r.stderr || '').split('\n').map((l) => l.trim()).find(Boolean);
   const said = why ? `: ${why.slice(0, 200)}` : '';
   try { fs.chmodSync(reportFile, 0o600); } catch { /* absent */ }
   if (r.status !== 0) return { error: r.signal ? `killed by ${r.signal}${said}` : `exit status ${r.status}${said}`, entries: [] };
   let entries = [];
   try { const t = fs.readFileSync(reportFile, 'utf8').trim(); entries = t ? JSON.parse(t) : []; } catch { return { error: 'its report could not be read', entries: [] }; }
-  return { error: null, entries };
+  return { error: null, entries: entries.filter((e) => !NODE_KINDS.has(e.RuleID)) };
 }
 
 // A missing gitleaks is a tool fault (named fix, no finding), never a finding at a file.
@@ -58,24 +64,22 @@ const failedFault = (why) => `gitleaks at ${bin()} failed to run (${why}); reins
 export const gitleaksFault = () => toolFault();
 
 // One pass over the commits a revision expression names (`<tips> --not <excluded>`), for a push. Same result shape as runGitleaks.
-export function runGitleaksRange({ dir, logOpts, findingsDir, runId }) {
+export function runGitleaksRange({ dir, logOpts, findingsDir, runId, extraToml }) {
   const early = toolFault();
   if (early) return { findings: [], raw: {}, fault: early };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-'));
   try {
-    const cfg = path.join(tmp, 'gitleaks.toml'); fs.writeFileSync(cfg, GITLEAKS_CONFIG);
     const ign = path.join(tmp, 'ignore'); fs.mkdirSync(ign);
     const reportFile = path.join(findingsDir, `${runId}-gitleaks-push.json`);
-    const res = pass({ dir, noGit: false, reportFile, cfg, ign, logOpts });
+    const res = pass({ dir, noGit: false, reportFile, ign, extraToml, logOpts });
     if (res.error) return { findings: [], raw: {}, fault: failedFault(res.error) };
     return { raw: { push: reportFile }, findings: res.entries.map((e) => ({ rule: String(e.RuleID), file: `history:${String(e.Commit || '').slice(0, 8)}:${e.File}`, line: Number(e.StartLine) || 0 })) };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
 // Returns { findings, raw, fault? } ; raw only goes into the private findings file.
-export function runGitleaks({ dir, isGit, findingsDir, runId }) {
+export function runGitleaks({ dir, isGit, findingsDir, runId, extraToml }) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-'));
-  const cfg = path.join(tmp, 'gitleaks.toml'); fs.writeFileSync(cfg, GITLEAKS_CONFIG);
   const ign = path.join(tmp, 'ignore'); fs.mkdirSync(ign);
   const findings = []; const raw = {};
   const early = toolFault();
@@ -83,7 +87,7 @@ export function runGitleaks({ dir, isGit, findingsDir, runId }) {
   const passes = [{ name: 'tree', noGit: true }, ...(isGit ? [{ name: 'history', noGit: false }] : [])];
   for (const p of passes) {
     const reportFile = path.join(findingsDir, `${runId}-gitleaks-${p.name}.json`);
-    const res = pass({ dir, noGit: p.noGit, reportFile, cfg, ign });
+    const res = pass({ dir, noGit: p.noGit, reportFile, ign, extraToml });
     if (res.error) { fs.rmSync(tmp, { recursive: true, force: true }); return { findings: [], raw, fault: failedFault(res.error) }; }
     raw[p.name] = reportFile;
     for (const e of res.entries) {
@@ -98,17 +102,16 @@ export function runGitleaks({ dir, isGit, findingsDir, runId }) {
 // The key rules over plain text about to be published (a pull request text, a comment, a commit message): the same
 // gitleaks run and config as a push, one file for each text. `texts` is [[label, text]]; `env` may name SPILLPROOF_GITLEAKS.
 // Returns { findings: [{ rule, file, line }] } or { fault }. Only the rule, the label and the line leave: the report is redacted and removed.
-export function textFindings(texts, env = process.env) {
+export function textFindings(texts, env = process.env, extraToml) {
   const saved = NAMED; NAMED = env.SPILLPROOF_GITLEAKS;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-'));
   try {
     const early = toolFault();
     if (early) return { fault: early };
-    const cfg = path.join(tmp, 'gitleaks.toml'); fs.writeFileSync(cfg, GITLEAKS_CONFIG);
     const ign = path.join(tmp, 'ignore'); fs.mkdirSync(ign);
     const src = path.join(tmp, 'src'); fs.mkdirSync(src);
     texts.forEach(([, t], i) => fs.writeFileSync(path.join(src, `t${i}`), String(t ?? '')));
-    const res = pass({ dir: src, noGit: true, reportFile: path.join(tmp, 'report.json'), cfg, ign });
+    const res = pass({ dir: src, noGit: true, reportFile: path.join(tmp, 'report.json'), ign, extraToml });
     if (res.error) return { fault: failedFault(res.error) };
     return { findings: res.entries.map((e) => ({ rule: String(e.RuleID), file: texts[Number(/t(\d+)$/.exec(String(e.File))?.[1])]?.[0] ?? 'text', line: Number(e.StartLine) || 0 })) };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); NAMED = saved; }

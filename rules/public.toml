@@ -1,0 +1,69 @@
+# Spillproof public rules: the leak kinds gitleaks has no built-in rule for. Added to gitleaks' own rules (useDefault).
+# No finding prints the matched text: gitleaks runs with --redact.
+title = "spillproof public rules"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "private-ip"
+description = "private or link-local IPv4 address"
+regex = '''(?:^|[^\d.])((?:10\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)|169\.254|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d))(?:$|[^\d.]|\.(?:$|\D))'''
+secretGroup = 1
+keywords = ["10.", "169.254.", "192.168.", "172."]
+[rules.allowlist]
+regexes = ['''^(?:10\.0\.0\.0|169\.254\.0\.0|172\.16\.0\.0|192\.168\.0\.0)$''']
+
+[[rules]]
+id = "tailscale-ip"
+description = "Tailscale address range"
+regex = '''(?:^|[^\d.])(100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})(?:$|[^\d.]|\.(?:$|\D))'''
+secretGroup = 1
+keywords = ["100."]
+
+[[rules]]
+id = "tailscale-host"
+description = "Tailscale MagicDNS name"
+regex = '''(?i)(?:^|[^a-z0-9-])((?:[a-z0-9-]+\.)+ts\.net)(?:$|[^a-z0-9-])'''
+secretGroup = 1
+keywords = ["ts.net"]
+
+[[rules]]
+id = "hostname"
+description = "a private host name: a railway, local, lan or internal one"
+regex = '''(?i)(?:^|[^a-z0-9-])([a-z0-9][a-z0-9-]*\.(?:local|lan|internal))(?:$|[^a-z0-9-])'''
+secretGroup = 1
+keywords = [".local", ".lan", ".internal"]
+[rules.allowlist]
+regexes = ['''(?i)^(?:env|settings)\.local$''']
+
+[[rules]]
+id = "private-path"
+description = "home folder path"
+regex = '''(?i)(?:/Users/|/home/|[A-Za-z]:\\+Users\\+)([A-Za-z0-9._-]+)'''
+secretGroup = 1
+keywords = ["/users/", "/home/", "\\users\\"]
+[rules.allowlist]
+regexes = ['''(?i)^(?:you|user|users|username|name|yourname|your-name|example|me|foo|bar|test|runner|shared|guest|someone|alice|bob|ubuntu|node|vscode|app|build|root|home|xxx|x|dev|admin|demo|codespace|runneradmin)$''']
+
+[[rules]]
+id = "personal-email"
+description = "personal mailbox address"
+regex = '''(?i)(?:^|[^A-Za-z0-9._%+-])([A-Za-z0-9][A-Za-z0-9._%+-]*@(?:gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|yandex|zoho|fastmail|hey|tutanota|qq|rediffmail)\.[a-z.]{2,})(?:$|[^A-Za-z0-9-])'''
+secretGroup = 1
+keywords = ["@gmail", "@yahoo", "@outlook", "@hotmail", "@icloud", "@proton", "@aol", "@live", "@me.", "@mac.", "@gmx", "@yandex", "@zoho", "@fastmail", "@hey.", "@pm.", "@msn", "@ymail", "@googlemail", "@tuta", "@qq", "@rediff"]
+[rules.allowlist]
+regexes = ['''(?i)^(?:you|user|name|noreply|no-reply|donotreply|email|mail|yourname|your\.name|first\.last)@''']
+
+[[allowlists]]
+description = "PostHog project keys are public by design (an app ships one to every user; it can only send events). A phx_ personal key still fires."
+regexes = ['''^phc_[A-Za-z0-9]{32,}$''']
+
+[[allowlists]]
+description = "a value that is plainly fake"
+targetRules = ['generic-api-key']
+regexes = ['''(?i)(?:fake|dummy|example|placeholder|changeme|not-?a-?(?:real-?)?(?:key|secret))''', '''^(?:x{8,}|0{8,}|a{8,})$''']
+
+[[allowlists]]
+description = "this rules file names the things it looks for"
+paths = ['''(?:^|/)rules/public\.toml$''']
