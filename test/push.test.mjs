@@ -272,7 +272,7 @@ test('a missing private list command, a missing gitleaks and an unreadable remot
   const lines = line('refs/heads/main', rev(w.work), rev(w.work, 'origin/main'));
   const noList = w.hook(lines, { SPILLPROOF_PRIVATE_LIST_COMMAND: '' });
   assert.equal(noList.status, 1);
-  assert.match(noList.stderr, /refused: no private list command is set/);
+  assert.match(noList.stderr, /refused: no private list is set/);
   const noGl = w.hook(lines, { SPILLPROOF_GITLEAKS: '/nonexistent/gitleaks' });
   assert.equal(noGl.status, 1);
   assert.match(noGl.stderr, /refused: gitleaks not found/);

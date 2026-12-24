@@ -159,7 +159,7 @@ test('a push with no private list command is stopped, and says how to set one', 
   const w = pushWorld();
   const r = w.push({ 'src/a.mjs': 'export const a = 1;\n' }, { privateListCommand: '' });
   assert.equal(r.pass, false);
-  assert.match(pushReport(r).join('\n'), /no private list command is set/);
+  assert.match(pushReport(r).join('\n'), /no private list is set/);
   assert.equal(r.scanned, 0);
 });
 
