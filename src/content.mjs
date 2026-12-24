@@ -56,11 +56,11 @@ function hostInCode(text) {
   return false;
 }
 
-export function loadPatterns(file) {
+export function loadPatterns(file, held) {
   const patterns = []; const problems = [];
-  if (!file) return { patterns, problems };
-  let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch { problems.push({ rule: 'pattern-file-unreadable', line: 0 }); return { patterns, problems }; }
+  if (!file && held === undefined) return { patterns, problems };
+  let text = held;
+  if (text === undefined) try { text = fs.readFileSync(file, 'utf8'); } catch { problems.push({ rule: 'pattern-file-unreadable', line: 0 }); return { patterns, problems }; }
   text.split('\n').forEach((raw, i) => {
     const l = raw.trim();
     if (!l || l.startsWith('#')) return;
