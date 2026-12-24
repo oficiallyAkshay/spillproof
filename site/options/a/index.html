@@ -56,13 +56,13 @@ h1{text-wrap:balance;font-size:clamp(2.2rem,4.4vw,3.6rem);line-height:1.03;margi
 
 .close{padding:7rem 0;text-align:center;background:var(--bg2)}.close h2{font-size:clamp(2rem,4.5vw,3.4rem);margin:0 0 1.5rem;font-weight:600}.close .cta{justify-content:center}
 footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;color:var(--soft);font:.82rem var(--mono)}
-@media(max-width:860px){.try>div:last-child{display:flex;flex-direction:column}.out{order:-1;margin-bottom:1rem}.s1,.s2,.s3{transform:none}.hero,.beat,.try{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.beat{min-height:auto;padding-block:4rem}.row small,.list small{float:none;display:block}.list div{line-height:1.5;padding:.5rem 0}.board{transform:none!important}.float{position:relative;right:0;bottom:0;margin-top:1rem;width:100%;transform:none}.layer.back{display:none}header .r a:not(.btn){display:none}}
+@media(max-width:860px){.flow{grid-template-columns:1fr}.flow .sl{flex-direction:row}.tok{display:none}.try>div:last-child{display:flex;flex-direction:column}.out{order:-1;margin-bottom:1rem}.s1,.s2,.s3{transform:none}.hero,.beat,.try{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.beat{min-height:auto;padding-block:4rem}.row small,.list small{float:none;display:block}.list div{line-height:1.5;padding:.5rem 0}.board{transform:none!important}.float{position:relative;right:0;bottom:0;margin-top:1rem;width:100%;transform:none}.layer.back{display:none}header .r a:not(.btn){display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}.board{transform:none!important}}
 </style></head><body>
 <header><span class="mark" data-mark-slot title="The mark goes here" aria-label="Place for the mark"></span><b>Spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
 
 <div class="hero"><div>
-<h1>Say what is private <em>once.</em> Nothing you push can leak it.</h1>
+<h1>Say what is private <em>once.</em> Every push gets checked against it.</h1>
 <p class="sub">You build across many repositories, some private, some public. Spillproof reads every push against your own private list and stops the one that would leak. Everything else ships.</p>
 <div class="cta"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">View on GitHub</a><a class="btn ghost" href="#install">Install</a><a class="btn ghost" href="#try">Try it on a fleet</a><small>MIT · Runs on your machine</small></div></div>
 <div class="stage"><div class="board" id="board"><div class="layer back"></div>
@@ -75,7 +75,7 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 <section data-beat><div class="wrap beat"><div><div class="k">2 · Where a leak hides</div><h2>A private name hides in three places. Spillproof reads all three.</h2><p>The files you changed. The full history, where a deleted line still lives. The package npm would ship.</p></div>
 <div class="vis"><div class="stack"><div class="sl s1"><b>Files</b><span>Clean</span></div><div class="sl s2 hit"><b>Full history</b><span>Private name in an old commit</span></div><div class="sl s3"><b>The npm package</b><span>Clean</span></div></div><p class="note">A deleted line is not gone until the history is rewritten.</p></div></div></section>
 
-<section data-beat><div class="wrap beat"><div><div class="k">3 · The verdicts</div><h2>Every push gets a verdict. The leaking one stops.</h2><p>Your private list is the only rule. It names the rule, the file and the line. It never prints the word it found.</p><p class="tally2"><b id="hc">0</b> held · <b>0</b> leaked</p></div>
+<section data-beat><div class="wrap beat"><div><div class="k">3 · The verdicts</div><h2>Every push gets a verdict. The leaking one stops.</h2><p>Your private list is the only rule. It names the rule, the file and the line. It never prints the word it found. It checks pushes from this machine only.</p><p class="tally2"><b id="hc">0</b> held · <b>0</b> leaked</p></div>
 <div class="vis"><div class="list"><div>09:12 api-gateway <small>Pushed</small></div><div>09:40 mobile-app <small>Pushed</small></div><div>10:03 notes <small><em>Held</em> · private-word, in history</small></div><div>11:26 site <small>Pushed</small></div><div>13:51 billing <small><em>Held</em> · private-word</small></div><div>15:08 infra <small><em>Held</em> · private-ip, private-path</small></div><div>16:30 cli <small>Pushed</small></div></div><p class="note">The list is read from a command you choose and held in memory.</p></div></div></section>
 
 <section data-beat><div class="wrap beat"><div><div class="k">4 · Your list stays yours</div><h2>The list never leaves your machine.</h2><p>A command you choose prints it. Spillproof holds it in memory for the check and drops it after. Nothing is sent anywhere.</p></div>
@@ -84,12 +84,12 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 <section class="value" id="try"><div class="wrap"><h2>Try a day across the fleet.</h2><p class="lead">Pick a repository and push it. A held push lights its row on the board beside it.</p>
 <div class="try"><div class="pick" id="pick"><h3>Repository</h3></div><div><div class="layer mini"><div class="bh"><span>Sample fleet · 12 repositories</span><span id="mh">3 held</span></div><div id="rows2"></div></div><div class="out" id="out" aria-live="polite"></div></div></div></div></section>
 
-<section class="install" id="install"><div class="wrap"><h2>Three steps. Every repository on this machine is covered.</h2><div class="steps">
+<section class="install" id="install"><div class="wrap"><h2>Three steps. Every repository on this machine is checked.</h2><div class="steps">
 <div class="step"><p>Install it globally.</p><code data-copy>npm install -g spillproof</code></div>
 <div class="step"><p>Point it at your private list: any command that prints one word or pattern a line.</p><code data-copy>spillproof --setup --private-list-command 'cat ~/.spillproof/private.txt'</code></div>
 <div class="step"><p>Push as you always do. The hooks cover every repository on the machine.</p><code data-copy>git push</code></div></div>
-<p class="note">Needs Node 20 and gitleaks on your PATH. Checks run on your machine; nothing is sent anywhere.</p><p class="note">It covers pushes from this machine. A push made with --no-verify, from another machine or in the GitHub web editor is not checked.</p></div></section>
-<section class="close"><div class="wrap"><h2>Say it once. Every push from this machine is checked.</h2><div class="cta"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">Star on GitHub</a><a class="btn ghost" href="#install">Install</a></div></div></section>
+<p class="note">Needs Node 20 and gitleaks on your PATH. Checks run on your machine; nothing is sent anywhere.</p><p class="note">Limit: it covers pushes from this machine. A push made with --no-verify, from another machine or in the GitHub web editor is not checked.</p></div></section>
+<section class="close"><div class="wrap"><h2>Say it once. Spillproof checks every push you make from this machine.</h2><div class="cta"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">Star on GitHub</a><a class="btn ghost" href="#install">Install</a></div></div></section>
 <footer>Spillproof · MIT · <a href="https://github.com/oficiallyAkshay/spillproof">Open source on GitHub</a></footer>
 
 <script>
