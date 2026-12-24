@@ -31,9 +31,14 @@ export const trimEdges = (s) => s.replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N
 
 export const hashToken = (salt, token) => crypto.createHash('sha256').update(salt).update('\0').update(token).digest('hex');
 
-export function writeWordlist(file, salt, tokens) {
+// The list text for these tokens, in memory. Shared by the file writer and the config repository reader.
+export function wordlistText(salt, tokens) {
   const hashes = [...new Set([...tokens].map((t) => hashToken(salt, normalizeText(t))))].sort();
-  const body = `${HEADER}\nsalt=${salt}\ncount=${hashes.length}\n${hashes.join('\n')}\n`;
+  return { text: `${HEADER}\nsalt=${salt}\ncount=${hashes.length}\n${hashes.join('\n')}\n`, count: hashes.length };
+}
+
+export function writeWordlist(file, salt, tokens) {
+  const { text: body, count } = wordlistText(salt, tokens);
   // Whole or not at all: the list goes to a new file beside the target, and a rename puts it in place. A reader sees the old list or the new one.
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   try {
@@ -41,7 +46,7 @@ export function writeWordlist(file, salt, tokens) {
     fs.chmodSync(tmp, 0o600);
     fs.renameSync(tmp, file);
   } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
-  return hashes.length;
+  return count;
 }
 
 // null: unreadable. { stale }: readable but not the current format. { short }: its hashes differ in number
