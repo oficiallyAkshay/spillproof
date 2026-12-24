@@ -51,3 +51,19 @@ test('a finding of the public rules never holds the matched text', () => {
 });
 
 test('the losses are named', () => { assert.equal(LOST.length, 5); });
+
+test('a file full of normal public names, example and reserved names, documentation ranges and published test values gives no find', () => {
+  const j = (...p) => p.join('');
+  const lines = [
+    `Visit https://${j('example', '.com')}, https://www.${j('example', '.org')}/docs, http://localhost:3000, http://foo.${j('te', 'st')}, http://bar.${j('inval', 'id')}`,
+    'Sites: https://google.com https://github.com https://www.npmjs.com/package/x https://nodejs.org/docs https://docs.github.com',
+    `Documentation ranges ${ipOf(192, 0, 2, 10)} ${ipOf(198, 51, 100, 7)} ${ipOf(203, 0, 113, 9)}; DNS ${ipOf(8, 8, 8, 8)} ${ipOf(1, 1, 1, 1)} ${ipOf(9, 9, 9, 9)}; ${ipOf(127, 0, 0, 1)} ${ipOf(0, 0, 0, 0)}`,
+    `Version ${dot(10, 2, 3)} and ${dot(1, 2, 3, 4)} and v${dot(18, 19, 0, 1)}; ranges ${ipOf(10, 0, 0, 0)}/8 ${ipOf(172, 16, 0, 0)}/12 ${ipOf(192, 168, 0, 0)}/16`,
+    `AWS documentation key ${['AKIA', 'IOSFODNN7', 'EXAMPLE'].join('')}`,
+    `Payment test key ${['sk', 'test', '4eC39HqLyjWDarjtT1zdp7dc'].join('_')} test card 4242 4242 4242 4242 zero wallet 0x${'0'.repeat(40)}`,
+    'sample id 123e4567-e89b-12d3-a456-426614174000',
+    `mail ${['user', 'example.com'].join('@')} ${['noreply', 'github.com'].join('@')}`,
+    `paths ${homeOf('you', 'project')} ${["", "home", "runner", "work"].join('/')} ${winHomeOf('Public')}`,
+  ];
+  assert.deepEqual(gitleaks(lines.join('\n')), []);
+});

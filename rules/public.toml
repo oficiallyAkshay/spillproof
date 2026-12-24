@@ -44,7 +44,7 @@ regex = '''(?i)(?:/Users/|/home/|[A-Za-z]:\\+Users\\+)([A-Za-z0-9._-]+)'''
 secretGroup = 1
 keywords = ["/users/", "/home/", "\\users\\"]
 [rules.allowlist]
-regexes = ['''(?i)^(?:you|user|users|username|name|yourname|your-name|example|me|foo|bar|test|runner|shared|guest|someone|alice|bob|ubuntu|node|vscode|app|build|root|home|xxx|x|dev|admin|demo|codespace|runneradmin)$''']
+regexes = ['''(?i)^(?:you|user|users|username|name|yourname|your-name|example|me|foo|bar|test|runner|shared|guest|someone|alice|bob|ubuntu|node|vscode|app|build|root|home|xxx|x|dev|admin|demo|codespace|runneradmin|public|default|shared)$''']
 
 [[rules]]
 id = "personal-email"
@@ -67,3 +67,11 @@ regexes = ['''(?i)(?:fake|dummy|example|placeholder|changeme|not-?a-?(?:real-?)?
 [[allowlists]]
 description = "this rules file names the things it looks for"
 paths = ['''(?:^|/)rules/public\.toml$''']
+
+# The one short list of normal public names. Example and reserved names (example.com, .test, .invalid, localhost), well-known sites,
+# documentation address ranges, public DNS servers and version numbers never match the address, host and email rules above, and a test
+# keeps a file full of them clean. What a key rule would flag but is published on purpose is allowed here, by exact value.
+[[allowlists]]
+description = "published test keys: a payment provider's documented test key"
+targetRules = ['stripe-access-token']
+regexes = ['''^sk_test_4eC39Hq''']
