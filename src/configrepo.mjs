@@ -78,7 +78,7 @@ export function readConfigRepo({ gh, owner }) {
 // Nothing set: the private list command is the one that reads the default repository of the checked repository's owner
 // (`spillproof --config-list <owner>`). A command that is set, or a CI run, keeps its own way. -> { opts } or { fault }.
 export function withDefaultList({ opts, env = process.env, remoteUrl, gh, cli, node = process.execPath }) {
-  if (opts.ci || opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND) return { opts };
+  if (opts.ci || opts.privateListCommand || (opts.privateSources && opts.privateSources.length) || env.SPILLPROOF_PRIVATE_LIST_COMMAND) return { opts };
   const owner = ownerOfUrl(remoteUrl);
   if (!owner || !configRepoName(owner)) return { opts };
   const r = readConfigRepo({ gh: gh || ghRunner(env), owner });

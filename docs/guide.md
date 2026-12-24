@@ -195,6 +195,19 @@ It refuses to start when it is given a private list, hashes or a settings file. 
 - **What the built-in rules cover without any list:** secrets (gitleaks rules over the tree and the full history), home paths (`/Users/<name>`, `/home/<name>`, `C:\Users\<name>`), private host names (`.local`, `.lan`, `.internal`), private and Tailscale addresses, personal email addresses, commit identities, file types that should not ship (keys, `.env` files, dumps, other binaries), image metadata, and the files an npm package would ship. These run in ci and on every scan, with or without a list.
 - **It reports and never rewrites.** spillproof changes no file, no commit and no history. You remove the leak yourself; a leak in an older commit stays in the history until you rewrite that history.
 
+## Where the private list can live
+
+Name each source once at setup; the choice is saved in this machine's settings file only. Give `--private-source` more than once and the entries are joined.
+
+| Source | The one setup line |
+|---|---|
+| Text file, one entry on each line | `spillproof --setup --private-source 'file:/path/to/list.txt'` |
+| Env file, one variable, entries split by commas or lines | `spillproof --setup --private-source 'env:/path/to/.env#PRIVATE_LIST'` |
+| One file of a private GitHub repository, read with your `gh` login | `spillproof --setup --private-source 'repo:<owner>/<repository>:words.txt'` |
+| One field of one 1Password item, read with `op` | `spillproof --setup --private-source 'op:op://<vault>/<item>/<field>'` |
+
+A list read over the network is held in memory and never written to disk. A source that cannot be read, or has no entry, stops a push to a public repository with one line that names the source and never an entry. A list file that is tracked inside the repository being pushed is refused. A public repository is never read as a list.
+
 ## The default private list: a private config repository
 
 With no list set, Spillproof reads `<owner>/<owner>-spillproof-config` on GitHub, where `<owner>` is the user or organization that owns the repository you check. Run `spillproof --setup [owner]` once: it shows what it will make, asks once, makes the repository private with Actions, issues and wiki off, and checks that GitHub reports it as private before it writes. It fills in `words.txt`, `exceptions.txt` (a term, a tab, then the reason) and a short README. It offers first entries found on the machine (private repository names, machine names, the tailnet name, the home folder name), shows each one on your terminal and writes only what you accept. Run again on a second machine, it changes nothing and never overwrites a file. A public config repository stops setup and every check. If you may not make repositories in an organization, setup prints the command an administrator runs. It reaches GitHub only through your own `gh` program.

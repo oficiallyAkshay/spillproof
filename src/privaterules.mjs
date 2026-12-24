@@ -2,6 +2,7 @@
 // read from a command the owner sets (SPILLPROOF_PRIVATE_LIST_COMMAND). It becomes one gitleaks rule held in memory: gitleaks reads it
 // from GITLEAKS_CONFIG_TOML, so it is never written to a file and never printed.
 import { spawnSync } from 'node:child_process';
+import { readSources } from './privatesources.mjs';
 
 export const PRIVATE_RULE_ID = 'private-word';
 
@@ -28,3 +29,13 @@ export function privateToml(lines) {
 // Only the command source is built here; another source is its own change and adds one entry.
 export const PRIVATE_SOURCES = { command: (cfg, env, timeout) => readPrivateList(cfg.command, env, timeout) };
 export const readPrivate = (cfg, env, timeout) => (PRIVATE_SOURCES[cfg?.type || 'command'] || (() => ({ fault: 'the private list source is not known' })))(cfg, env, timeout);
+
+// The private list of the settings: the command and the saved sources, joined. -> { lines } or { fault }, or null when nothing is set.
+export function readConfigured({ command, sources } = {}, env = process.env, timeout = 30000) {
+  const list = Array.isArray(sources) ? sources : [];
+  if (!command && !list.length) return null;
+  const parts = [];
+  if (command) { const c = readPrivateList(command, env, timeout); if (c.fault) return c; parts.push(...c.lines); }
+  if (list.length) { const r = readSources(list, env, timeout); if (r.fault) return r; parts.push(...r.lines); }
+  return { lines: [...new Set(parts)] };
+}

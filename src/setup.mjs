@@ -10,7 +10,7 @@ export const HOOKS = ['pre-commit', 'commit-msg', 'pre-push'];
 const TEMPLATE = path.join(ROOT, 'hooks', 'spillproof-hook');
 const MARK = 'spillproof hook, written by';
 
-export function setup({ home, privateListCommand, cli = path.join(ROOT, 'bin', 'spillproof.mjs'), node = process.execPath }) {
+export function setup({ home, privateListCommand, privateSources = [], cli = path.join(ROOT, 'bin', 'spillproof.mjs'), node = process.execPath }) {
   if (!home) return { ok: false, message: 'no home folder: set SPILLPROOF_HOME or HOME' };
   if ([cli, node].some((p) => /["$`\\\n]/.test(p))) return { ok: false, message: 'the install path holds a quote, $, ` or \\: move the install and try again' };
   const dir = path.join(home, 'hooks');
@@ -26,13 +26,14 @@ export function setup({ home, privateListCommand, cli = path.join(ROOT, 'bin', '
     fs.writeFileSync(f, text, { mode: 0o755 }); fs.chmodSync(f, 0o755);
   }
   if (kept.length) return { ok: false, message: `a hook that is not spillproof's is already in ${kept.join(', ')} of the hooks folder: nothing changed` };
-  if (privateListCommand) {
+  if (privateListCommand || privateSources.length) {
     const file = path.join(home, 'config.json');
     let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
-    cfg.privateListCommand = privateListCommand;
+    if (privateListCommand) cfg.privateListCommand = privateListCommand;
+    if (privateSources.length) cfg.privateSources = privateSources;
     fs.writeFileSync(file, `${JSON.stringify(cfg, null, 2)}\n`, { mode: 0o600 }); fs.chmodSync(file, 0o600);
   }
   const set = spawnSync('git', ['config', '--global', 'core.hooksPath', dir], { encoding: 'utf8' });
   if (set.status !== 0) return { ok: false, message: 'git would not set core.hooksPath' };
-  return { ok: true, message: `hooks installed for every repository of this machine${before ? ' (the hooks of the folder core.hooksPath named before still run after them)' : ''}; private list command ${privateListCommand ? 'saved on this machine' : 'not set'}` };
+  return { ok: true, message: `hooks installed for every repository of this machine${before ? ' (the hooks of the folder core.hooksPath named before still run after them)' : ''}; private list ${privateListCommand || privateSources.length ? 'saved on this machine' : 'not set'}` };
 }

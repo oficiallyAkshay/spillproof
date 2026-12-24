@@ -6,7 +6,7 @@ import path from 'node:path';
 import { git } from './files.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { textFindings, gitleaksFault } from './gitleaks.mjs';
-import { readPrivate, privateToml } from './privaterules.mjs';
+import { readConfigured, privateToml } from './privaterules.mjs';
 
 export const COMMIT_LIST_WAIT_MS = 800;
 
@@ -18,8 +18,8 @@ function judge({ dir, texts, opts = {}, env = process.env }) {
   const priv = (opts.privateRepoNames || []).map((n) => n.toLowerCase()).includes(repoNameOf(dir));
   const command = opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
   let extraToml;
-  if (!priv && command) {
-    const l = readPrivate({ command }, env, COMMIT_LIST_WAIT_MS);
+  if (!priv && (command || opts.privateSources?.length)) {
+    const l = readConfigured({ command, sources: opts.privateSources }, env, COMMIT_LIST_WAIT_MS);
     if (l.fault) say.push('warning: the private list could not be read in time: the push check will still read it'); else extraToml = privateToml(l.lines);
   } else if (!priv) say.push('warning: no private list is set: the push check reads the public rules only');
   const tool = gitleaksFault(); if (tool) { say.push(`warning: ${tool.split('.')[0]}: the push check will still run`); return { code: 0, lines: say }; }
