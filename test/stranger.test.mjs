@@ -166,7 +166,7 @@ test('ci: the guide\'s GitHub Actions example pins every action to a commit, and
   assert.ok(job, 'ci has an example job');
   assert.match(job[1], /fixtures\/stranger\/repo/);
   assert.match(job[1], /run: spillproof \. --allow-no-wordlist$/m);
-  assert.match(ci, /needs: \[test, example\]/);
+  assert.match(ci, /needs: \[test, example, refuses\]/);
   // The gitleaks install step is the same in the example and in ci (one version, one checksum).
   const sum = (t) => /([0-9a-f]{64}) {2}/.exec(t)[1];
   assert.equal(sum(example), sum(job[1]));
