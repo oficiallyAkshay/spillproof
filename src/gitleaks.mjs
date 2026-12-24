@@ -20,13 +20,16 @@ const PUBLIC_RULES = path.join(ROOT, 'rules', 'public.toml');
 // With `extraToml` (the private rule) the whole config goes to gitleaks in GITLEAKS_CONFIG_TOML: in memory, never in a file, and no
 // message of gitleaks is repeated, since it could quote an entry.
 
-function pass({ dir, noGit, reportFile, ign, logOpts, extraToml, keysOnly, rules = PUBLIC_RULES }) {
+function pass({ dir, noGit, reportFile, ign, logOpts, extraToml, keysOnly, rules = PUBLIC_RULES, limit }) {
   fs.writeFileSync(reportFile, '', { mode: 0o600 }); fs.chmodSync(reportFile, 0o600);
   const args = ['detect', '--source', dir, '--redact', '--no-banner', '--log-level', 'error', '--exit-code', '0', '--ignore-gitleaks-allow',
     ...(extraToml || keysOnly ? [] : ['--config', rules]), '--gitleaks-ignore-path', ign, '--report-format', 'json', '--report-path', reportFile];
   if (noGit) args.push('--no-git');
   if (logOpts) args.push('--log-opts', logOpts);
-  const r = spawnSync('/bin/sh', ['-c', 'umask 077; exec "$0" "$@"', bin(), ...args], { env: keysOnly ? cleanEnv() : extraToml ? { ...cleanEnv(), GITLEAKS_CONFIG_TOML: fs.readFileSync(PUBLIC_RULES, 'utf8') + extraToml } : cleanEnv(), encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
+  limit = limit || process.env.SPILLPROOF_LIMIT === '1';
+  // An audit runs gitleaks on at most 2 cores and at the lowest priority, so the machine stays usable.
+  const base = keysOnly ? cleanEnv() : extraToml ? { ...cleanEnv(), GITLEAKS_CONFIG_TOML: fs.readFileSync(PUBLIC_RULES, 'utf8') + extraToml } : cleanEnv();
+  const r = spawnSync('/bin/sh', ['-c', limit ? 'umask 077; exec nice -n 19 "$0" "$@"' : 'umask 077; exec "$0" "$@"', bin(), ...args], { env: limit ? { ...base, GOMAXPROCS: '2' } : base, encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
   const why = extraToml ? '' : String(r.stderr || '').split('\n').map((l) => l.trim()).find(Boolean);
   const said = why ? `: ${why.slice(0, 200)}` : '';
   try { fs.chmodSync(reportFile, 0o600); } catch { /* absent */ }
@@ -75,21 +78,22 @@ export function runGitleaksRange({ dir, logOpts, findingsDir, runId, extraToml, 
 }
 
 // Returns { findings, raw, fault? } ; raw only goes into the private findings file.
-export function runGitleaks({ dir, isGit, findingsDir, runId, extraToml }) {
+export function runGitleaks({ dir, isGit, findingsDir, runId, extraToml, limit, history }) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-'));
   const ign = path.join(tmp, 'ignore'); fs.mkdirSync(ign);
   const findings = []; const raw = {};
   const early = toolFault();
   if (early) { fs.rmSync(tmp, { recursive: true, force: true }); return { findings: [], raw, fault: early }; }
-  const passes = [{ name: 'tree', noGit: true }, ...(isGit ? [{ name: 'history', noGit: false }] : [])];
+  // With `history` (the history read once, as a folder of distinct added lines) gitleaks reads that folder instead of every patch.
+  const passes = [{ name: 'tree', noGit: true }, ...(isGit && history ? (history.dir ? [{ name: 'history', noGit: true, dir: history.dir }] : []) : isGit ? [{ name: 'history', noGit: false }] : [])];
   for (const p of passes) {
     const reportFile = path.join(findingsDir, `${runId}-gitleaks-${p.name}.json`);
     // -m: a merge's own changes (text added only by a conflict resolution) are read too.
-    const res = pass({ dir, noGit: p.noGit, reportFile, ign, extraToml, logOpts: p.noGit ? undefined : '--all -m' });
+    const res = pass({ dir: p.dir || dir, noGit: p.noGit, reportFile, ign, extraToml, logOpts: p.noGit ? undefined : '--all -m', limit });
     if (res.error) { fs.rmSync(tmp, { recursive: true, force: true }); return { findings: [], raw, fault: failedFault(res.error) }; }
     raw[p.name] = reportFile;
     for (const e of res.entries) {
-      const file = p.name === 'history' ? `history:${String(e.Commit || '').slice(0, 8)}:${e.File}` : String(e.File).replace(`${dir}/`, '');
+      const file = p.name === 'history' ? (history ? (history.labels.get(path.relative(history.dir, String(e.File)).split(path.sep)[0]) || 'history') : `history:${String(e.Commit || '').slice(0, 8)}:${e.File}`) : String(e.File).replace(`${dir}/`, '');
       findings.push({ rule: String(e.RuleID), file, line: Number(e.StartLine) || 0 });
     }
   }
