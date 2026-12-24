@@ -16,6 +16,45 @@ const TAILSCALE_IP_RE = /(?<![\d.])100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1
 const TAILSCALE_HOST_RE = /(?<![a-z0-9-])(?:[a-z0-9-]+\.)+ts\.net(?![a-z0-9-])/i;
 
 // { patterns, problems: [{ rule, line }] }: an unreadable file or a line that does not compile is a problem, never a silent skip.
+const CODE_FILE_RE = /\.(?:mjs|cjs|js|jsx|ts|tsx)$/i;
+const HOST_RE_G = /\b[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)\b/gi;
+
+// Blanks the strings and comments of one code line (same length), so what is left is code only. A line that
+// ends inside a string, a template or a block comment, or that starts like a comment continuation, cannot be
+// told from prose: it returns null and the caller refuses.
+function codeOnly(line) {
+  if (/^\s*(?:\*|\/\*|\/\/)/.test(line)) return null;
+  let out = ''; let q = null;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '\\') { out += '  '; i++; continue; }
+      if (c === q) q = null;
+      out += ' '; continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { q = c; out += ' '; continue; }
+    if (c === '/' && line[i + 1] === '/') { out += ' '.repeat(line.length - i); return out; }
+    if (c === '/' && line[i + 1] === '*') { const e = line.indexOf('*/', i + 2); if (e < 0) return null; out += ' '.repeat(e + 2 - i); i = e + 1; continue; }
+    out += c;
+  }
+  return q ? null : out;
+}
+
+// In a code file, a name ending in local, lan or internal that sits in code (not in a string, a comment or a URL)
+// is a property access. Anything that cannot be told apart from a machine name stays a hostname.
+function hostInCode(text) {
+  const code = codeOnly(text);
+  if (code === null) return true;
+  HOST_RE_G.lastIndex = 0; let m;
+  while ((m = HOST_RE_G.exec(text))) {
+    if (code.slice(m.index, m.index + m[0].length) !== m[0]) return true;
+    const next = code[m.index + m[0].length];
+    const ok = next === undefined ? /[=(;{]/.test(code) : /[.()[\],;:?=<>!&|+\-*/%}]/.test(next) || /\s/.test(next) && /[=(;{]/.test(code);
+    if (!ok) return true;
+  }
+  return false;
+}
+
 export function loadPatterns(file) {
   const patterns = []; const problems = [];
   if (!file) return { patterns, problems };
@@ -48,7 +87,8 @@ export function makeTextScanner({ lists = [], patterns = [], allowedUsers = [], 
       re.lastIndex = 0; let m;
       while ((m = re.exec(text))) { if (!okUsers.has(m[1].toLowerCase())) { rules.push('private-path'); break; } }
     }
-    if (hostRe.test(hostIgnore ? text.replace(hostIgnore, ' ') : text)) rules.push('hostname');
+    const hostText = hostIgnore ? text.replace(hostIgnore, ' ') : text;
+    if (hostRe.test(hostText) && !(CODE_FILE_RE.test(file || '') && !hostInCode(hostText))) rules.push('hostname');
     const ipText = text.replace(rangeNames, ' ');
     if (ipRe.test(ipText) || ipRe2.test(ipText)) rules.push('private-ip');
     PERSONAL_RE.lastIndex = 0; let em;
