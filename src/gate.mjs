@@ -14,6 +14,7 @@ import { diffAdded } from './diffscan.mjs';
 import { imageMetadata, exiftoolPath, exiftoolHasMeta } from './images.mjs';
 import { packList } from './tarball.mjs';
 import { runGitleaks, textFindings } from './gitleaks.mjs';
+import { readHistory, blobSizes, blobHead } from './history.mjs';
 import { loadRepoSettings, REPO_SETTINGS_FILE } from './reposettings.mjs';
 import { nameRule, bytesRule, textRule } from './exports.mjs';
 import { splitFindings } from './packs.mjs';
@@ -89,7 +90,15 @@ export function runGate(target, opts = {}) {
   };
 
   // 1. gitleaks: working tree and full history
-  const gl = runGitleaks({ dir, isGit, findingsDir: outDir, runId, extraToml });
+  // An audit (opts.dedupHistory) reads each distinct change and each distinct added line once, on a limited gitleaks.
+  const dedup = Boolean(opts.dedupHistory) && isGit;
+  let hist = null;
+  if (dedup) {
+    const cs = readCommits(dir);
+    hist = cs ? readHistory(dir, cs.map((c) => c.sha), { onAdded: (label, line, text) => scanLine(label, line, text), progress: opts.progress }) : { fault: 'the commit list could not be read' };
+    if (hist.fault) { findings.push(unreadable('history-changes')); notes.push(`history: ${hist.fault}`); }
+  }
+  const gl = runGitleaks({ dir, isGit, findingsDir: outDir, runId, extraToml, limit: dedup, history: dedup ? (hist.fault ? {} : hist) : undefined });
   findings.push(...gl.findings);
 
   // file set: tree files plus anything that would ship
@@ -161,12 +170,12 @@ export function runGate(target, opts = {}) {
     if (!commits) findings.push(unreadable('history-log'));
     else {
       // Every commit's diff comes from one `diff-tree --stdin`. When that read fails, each commit is read on its own, so the finding names the commit.
-      const diffs = historyDiff(dir, commits.map((c) => c.sha));
+      const diffs = dedup ? null : historyDiff(dir, commits.map((c) => c.sha));
       for (const { sha: full, body } of commits) {
         const commit = full.slice(0, 8);
         body.split('\n').forEach((l, i) => scanLine(`commit:${commit}`, i + 1, l));
         // A patch that cannot be read (a missing blob) falls back to the raw list and one patch read per file, so the finding names the file.
-        let sections = diffs ? diffs.get(full) || [] : commitDiff(dir, full, true); const perFile = !sections;
+        let sections = dedup ? [{ raw: (hist.raw && hist.raw.get(full)) || [], blocks: [] }] : diffs ? diffs.get(full) || [] : commitDiff(dir, full, true); const perFile = !dedup && !sections;
         if (perFile) sections = commitDiff(dir, full, false);
         if (!sections) { findings.push(unreadable(`commit:${commit}`)); continue; }
         for (const { raw } of sections) for (const [metaLine, file] of raw) {
@@ -182,6 +191,7 @@ export function runGate(target, opts = {}) {
           }
           // What `diff-tree <commit> -- :(literal)<file>` prints: this file's blocks (and any below it as a folder), every parent in order.
           let lines;
+          if (dedup) continue;
           if (perFile) {
             const d = git(dir, ['diff-tree', '-p', '-m', '-U0', '--root', '--no-commit-id', '--no-renames', '--no-color', '--no-ext-diff', full, '--', `:(literal)${file}`]);
             if (d.error || d.status !== 0) { findings.push(unreadable(`history:${commit}:${file}`)); continue; }
@@ -194,8 +204,35 @@ export function runGate(target, opts = {}) {
     // gitleaks does not read commit messages or tag messages: its rules meet them as plain text.
     const msgTexts = [...(commits || []).map(({ sha, body }) => [`commit:${sha.slice(0, 8)}`, body]), ...tags.filter((t) => !t.unreadable).map((t) => [`tag:${t.oid.slice(0, 8)}`, t.message])];
     if (msgTexts.length) { const tf = textFindings(msgTexts, process.env, extraToml); if (tf.fault) notes.push(tf.fault); else findings.push(...tf.findings); }
-    const blobs = readBlobs(dir, [...new Set(pending.map((p) => p[2]))]);
-    for (const [id, file, oid, pathOnly] of pending) checkHistoryBlob(id, file, blobs.get(oid), pathOnly);
+    if (!dedup) {
+      const blobs = readBlobs(dir, [...new Set(pending.map((p) => p[2]))]);
+      for (const [id, file, oid, pathOnly] of pending) checkHistoryBlob(id, file, blobs.get(oid), pathOnly);
+    } else {
+      // Blobs are read in batches. A version over 1 MiB that is no image is read by its first bytes (its text came from the changes above).
+      const sizes = blobSizes(dir, [...new Set(pending.map((p) => p[2]))]);
+      const BIG = 1024 * 1024; const BATCH = 128 * 1024 * 1024; let headOnly = 0;
+      const byOid = new Map();
+      for (const p of pending) { if (!byOid.has(p[2])) byOid.set(p[2], []); byOid.get(p[2]).push(p); }
+      let batch = []; let bytes = 0;
+      const drain = () => {
+        const blobs = readBlobs(dir, batch);
+        for (const o of batch) for (const [id, file, oid, pathOnly] of byOid.get(o)) checkHistoryBlob(id, file, blobs.get(oid), pathOnly);
+        batch = []; bytes = 0;
+      };
+      for (const [oid, list] of byOid) {
+        const size = sizes.get(oid);
+        const image = list.some((p) => IMAGE_EXT.has(path.extname(p[1]).slice(1).toLowerCase()));
+        if (size !== null && size > BIG && !image) {
+          const head = blobHead(dir, oid);
+          for (const [id, file, , pathOnly] of list) { checkHistoryBlob(id, file, head, pathOnly); headOnly++; }
+          continue;
+        }
+        batch.push(oid); bytes += size || 0;
+        if (bytes >= BATCH) drain();
+      }
+      if (batch.length) drain();
+      if (headOnly) notes.push(`history: ${headOnly} file versions over 1 MiB were read by their changes, not as whole files`);
+    }
     // Annotated tags travel with the repository: the message goes through the text rules (identity and unreadable tags are in checkIdentities).
     for (const t of tags) if (!t.unreadable) t.message.split('\n').forEach((l, i) => scanLine(`tag:${t.oid.slice(0, 8)}`, i + 1, l));
   } else notes.push('not a git repo: history checks skipped');

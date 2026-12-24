@@ -93,7 +93,7 @@ test('the audit reads a whole repository and its history; before-public refuses 
   const d = repo(); stage(d, 'export const a = 1;\n'); sh(d, ['commit', '-q', '-m', `old ${WORD}`]);
   const run = (flag, command) => spawnSync('node', [CLI, flag, d, '--json'], { encoding: 'utf8', env: { ...env, ...(command ? { SPILLPROOF_PRIVATE_LIST_COMMAND: command } : {}), SPILLPROOF_FINDINGS_DIR: mk('f-') } });
   const withList = JSON.parse(run('--audit', cmd([WORD])).stdout);
-  assert.ok(withList.findings.some((f) => f.rule === 'private-word' && f.file.startsWith('commit:')));
+  assert.ok(withList.findings.some((f) => f.rule === 'private-word' && f.where.startsWith('commit:')));
   const none = JSON.parse(run('--before-public').stdout);
   assert.ok(none.findings.some((f) => f.rule === 'private-list-missing'));
 });

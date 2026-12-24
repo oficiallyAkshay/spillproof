@@ -17,16 +17,17 @@ import { setup } from '../src/setup.mjs';
 import { parseSourceSpec } from '../src/privatesources.mjs';
 import { setupConfigRepo, readConfigRepo, withDefaultList, ghRunner, tailnetName } from '../src/configrepo.mjs';
 import { fileURLToPath } from 'node:url';
+import { runAudit, auditLines, parseTarget, defaultGh, defaultClone, defaultFetchBytes } from '../src/audit.mjs';
 import { runPreCommit, runCommitMsg } from '../src/precommit.mjs';
 import { recordActivity } from '../src/activity.mjs';
 
 const NAME = 'spillproof';
 const CLI = fileURLToPath(import.meta.url);
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path] | --before-public [path] | --packs | --selfcheck`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path|owner/name|url] [--resume] [--json] | --before-public [path|owner/name|url] | --packs | --selfcheck`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, resume: { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
 if (flags.packs) { console.log(packsMarkdown()); process.exit(0); }
@@ -136,8 +137,22 @@ if (flags.config) {
 }
 if (flags['allow-no-wordlist']) opts.allowNoWordlist = true;
 if (flags.package) opts.packageMode = true;
-// --audit reads the whole tree and history at any time; --before-public is the same audit and refuses to run without a private list. Run it before a repository goes public (GitHub has no hook for that switch).
-if (flags.audit || flags['before-public']) { opts.requirePrivateList = Boolean(flags['before-public']); }
+// --audit reads a whole repository at any time: a folder, or a GitHub repository (owner/name or its address), with all its history and its text on GitHub.
+// --before-public is the same audit and refuses to run without a private list. Run it before a repository goes public (GitHub has no hook for that switch).
+// Exit 0 clean, 1 finds, 2 a part could not be read (or a usage fault). --resume goes on from the parts an earlier stopped run finished.
+if (flags.audit || flags['before-public']) {
+  opts.requirePrivateList = Boolean(flags['before-public']);
+  const t = parseTarget(positionals[0] || '.');
+  if (t.fault) usageFail(NAME, t.fault, USAGE);
+  const g = t.kind === 'folder' ? spawnSync('git', ['-C', t.dir, 'remote', 'get-url', 'origin'], { encoding: 'utf8' }) : null;
+  const dl = withDefaultList({ opts, dir: t.dir, remoteUrl: t.kind === 'github' ? `https://github.com/${t.full}` : g && g.status === 0 ? g.stdout.trim() : '', cli: CLI });
+  if (dl.fault) { console.error(`${NAME}: refused: ${dl.fault}`); process.exit(2); }
+  let res;
+  try { res = runAudit({ target: positionals[0] || '.', opts: dl.opts, gh: defaultGh(), clone: defaultClone(), fetchBytes: defaultFetchBytes(), log: (l) => console.error(`${NAME} audit: ${l}`), resume: Boolean(flags.resume) }); } catch (e) { usageFail(NAME, e.message, USAGE); }
+  if (flags.json) console.log(JSON.stringify({ pass: res.pass, finds: res.findings.reduce((s, f) => s + f.count, 0), findings: res.findings, unreadable: res.unreadable, notes: res.notes, parts: res.parts, target: res.target }));
+  else { for (const l of auditLines(res)) console.log(l); for (const n of res.notes) console.log(`note: ${n}`); }
+  process.exit(res.pass ? 0 : res.findings.length ? 1 : 2);
+}
 const json = flags.json;
 const report = flags.report;
 const target = positionals[0];
