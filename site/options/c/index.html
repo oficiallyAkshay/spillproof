@@ -18,11 +18,12 @@ h1{font:700 clamp(2.6rem,6.4vw,5.2rem)/1 var(--sans);letter-spacing:-.035em;marg
 .held{position:absolute;left:56%;top:50%;width:min(30rem,40vw);margin-top:-6rem;border:1px solid #5b2a2a;background:rgba(32,14,20,.92);border-radius:12px;padding:1.2rem 1.4rem;font:.9rem/1.7 var(--mono);box-shadow:0 0 0 1px rgba(255,255,255,.04) inset;transform:perspective(800px) rotateY(-14deg);box-shadow:0 30px 60px -20px #000;}.held b{color:var(--red)}
 .day{height:620vh;position:relative}.dpin{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;justify-content:center;max-width:72rem;margin:0 auto;padding:4.5rem 1.6rem 0;gap:1.6rem}
 .clock{font:700 clamp(3.4rem,12vw,9rem)/1 var(--mono);letter-spacing:-.04em;color:var(--ink)}.clock small{font-size:.22em;color:var(--soft);font-weight:400;letter-spacing:0;margin-left:.6rem}
-.cap{position:relative;height:12rem}.cap h2,.cap p{text-shadow:0 0 12px var(--bg)}.cap div{position:absolute;inset:0;opacity:0;transition:opacity .6s cubic-bezier(.23,1,.32,1),transform .6s cubic-bezier(.23,1,.32,1);transform:scale(.97)}.cap div.on{opacity:1;transform:none}
+.cap{position:relative;height:10rem}.cap h2,.cap p{text-shadow:0 0 12px var(--bg)}.cap div{position:absolute;inset:0;opacity:0;transition:opacity .6s cubic-bezier(.23,1,.32,1),transform .6s cubic-bezier(.23,1,.32,1);transform:scale(.97)}.cap div.on{opacity:1;transform:none}
 .cap h2{font:700 clamp(1.6rem,3.2vw,2.6rem)/1.1 var(--sans);margin:0 0 .5rem;letter-spacing:-.02em}.cap p{color:var(--soft);margin:0;max-width:34rem}
 .track{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--bg2);padding:1.2rem;display:grid;gap:.7rem;box-shadow:0 40px 70px -30px #000,0 1px 0 rgba(255,255,255,.07) inset}.hc{margin-top:.8rem;display:inline-block;border:1px solid #5b2a2a;background:rgba(32,14,20,.95);border-radius:8px;padding:.5rem .9rem;font:.8rem/1.6 var(--mono);color:var(--red);box-shadow:0 20px 40px -20px #000}
-.tl{display:grid;grid-template-columns:7rem 1fr;align-items:center;gap:1rem;font:.78rem var(--mono);color:var(--soft)}.bar{position:relative;height:2.1rem;background:#0c1226;border-radius:6px;overflow:hidden}
+.tl{transition:opacity .6s cubic-bezier(.23,1,.32,1);display:grid;grid-template-columns:7rem 1fr;align-items:center;gap:1rem;font:.78rem var(--mono);color:var(--soft)}.bar{position:relative;height:2.1rem;background:#0c1226;border-radius:6px;overflow:hidden}
 .fill{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(90deg,#3a4260 0 6px,#2a3150 6px 9px)}.fill.ok{background:repeating-linear-gradient(90deg,#5d7a35 0 6px,#3b4d26 6px 9px)}
+.late{opacity:0}.late.show{opacity:1}.track.dim .tl:not(.hl){opacity:.45}.chip{position:absolute;top:50%;transform:translateY(-50%);margin-left:.6rem;background:var(--red);color:#1a0a0a;font:700 .72rem var(--mono);padding:.15rem .5rem;border-radius:4px;opacity:0;transition:opacity .4s cubic-bezier(.23,1,.32,1)}.chip.on{opacity:1}.pass{font:.78rem var(--mono);color:var(--lime);opacity:0;transition:opacity .5s cubic-bezier(.23,1,.32,1);height:1rem}.pass.on{opacity:1}
 .mk{position:absolute;top:0;bottom:0;width:3px;background:var(--red);opacity:0}.mk.on{opacity:1}
 .cnt{display:flex;gap:2rem;font:.82rem var(--mono);color:var(--soft)}.cnt b{color:var(--ink);font-size:1.3rem;display:block}.cnt .h b{color:var(--red)}
 .value{padding:7rem 0;background:var(--bg2)}.wrap{max-width:72rem;margin:0 auto;padding:0 1.6rem}
@@ -33,11 +34,11 @@ h1{font:700 clamp(2.6rem,6.4vw,5.2rem)/1 var(--sans);letter-spacing:-.035em;marg
 .pane .bad{color:var(--red)}.pane .good{color:var(--lime)}.pane .d{color:var(--soft)}
 .install{padding:6rem 0 4rem}.install h2{font:700 clamp(1.9rem,3.6vw,2.7rem) var(--sans);letter-spacing:-.025em;margin:0 0 1.5rem}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.step{border:1px solid var(--line);border-radius:10px;background:var(--bg2);padding:1.1rem 1.2rem}.step p{margin:0 0 .8rem;color:var(--soft);font-size:.95rem}
-.step code[data-done]:after{content:"  Copied";color:var(--ink)}.step code:before{content:"Copy  ";color:var(--soft)}.step code{display:block;background:#0a0f1e;border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem;font:.78rem/1.5 var(--mono);word-break:break-all;cursor:pointer;color:var(--lime)}
+.step code[data-done]:after{content:"  Copied";color:var(--ink)}.step code:before{content:"Copy  ";color:var(--soft)}.step code{display:block;background:#0a0f1e;border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem;font:.78rem/1.5 var(--mono);overflow-x:auto;white-space:pre;cursor:pointer;color:var(--lime)}
 .note{margin-top:1rem;color:var(--soft);font:.82rem var(--mono)}
 .close{padding:7rem 0;text-align:center;background:var(--bg2);border-top:1px solid var(--line)}.close h2{font:700 clamp(2rem,4.6vw,3.6rem)/1.05 var(--sans);letter-spacing:-.03em;margin:0 0 1.6rem}
 footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;color:var(--soft);font:.82rem var(--mono)}
-@media(max-width:860px){.held{position:relative;left:0;top:auto;width:100%;transform:none;animation:none;margin-top:1.5rem}.hero{flex-direction:column;align-items:flex-start;justify-content:center}.split,.steps{grid-template-columns:1fr}.tl{grid-template-columns:4.5rem 1fr}.cap{height:14rem}.streams:after{background:linear-gradient(rgba(10,15,30,.85),rgba(10,15,30,.85))}header .r a:not(.btn){display:none}.day{height:560vh}}
+@media(max-width:860px){.held{position:relative;left:0;top:auto;width:100%;transform:none;animation:none;margin-top:1.5rem}.hero{flex-direction:column;align-items:flex-start;justify-content:center}.split,.steps{grid-template-columns:1fr}.tl{grid-template-columns:4.5rem 1fr}.cap{height:14rem}.streams:after{background:linear-gradient(rgba(10,15,30,.85),rgba(10,15,30,.85))}header .r a:not(.btn){display:none}.hi{display:none}.day{height:560vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
 </style></head><body>
 <header><span class="mark" data-mark-slot title="The mark goes here" aria-label="Place for the mark"></span><b>Spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
@@ -45,17 +46,17 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 <div class="hero"><div class="streams" aria-hidden="true"><div class="pl" id="pl"></div></div>
 <div class="c"><h1>Ship all day. <em>Nothing private</em> gets out.</h1>
 <p class="sub">You push across a fleet of repositories, private and public, with agents writing half of it. Spillproof reads every push against your own private list and holds the one that would leak.</p>
-<div class="cta"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">View on GitHub</a><a class="btn ghost" href="#install">Install</a><a class="btn ghost" href="#try">Replay a day</a><small>MIT · Runs on your machine</small></div></div>
-<div class="held"><span style="color:#8c97b8">$ git push origin main</span><br><b>Push to billing held</b><br>private-word  config/deploy.yml:3<br><span style="color:#8c97b8">The word is not shown. The other repositories keep shipping.</span></div></div>
+<div class="cta"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">View on GitHub</a><a class="btn ghost hi" href="#install">Install</a><a class="btn ghost" href="#try">Replay a day</a><small>MIT · Runs on your machine</small></div></div>
+<div class="held"><span style="color:#8c97b8">$ git push origin main</span><br><b>Push to billing held</b><br>private-path  deploy.sh:2<br><span style="color:#8c97b8">The word is not shown. The other repositories keep shipping.</span></div></div>
 
-<section class="day" id="day"><div class="dpin"><div class="clock" id="clock">09:00<small>A day of building</small></div>
+<section class="day" id="day"><div class="dpin"><div class="clock" id="clock">09:00</div>
 <div class="cap" id="cap">
 <div class="on"><h2>Morning: five repositories, about forty pushes.</h2><p>Agents write, you review, you push. Nobody checks names by hand at this speed.</p></div>
 <div><h2>Midday: the pace doubles.</h2><p>Public and private repositories side by side. The private list is the only thing you maintain.</p></div>
 <div><h2>Afternoon: agents finish three features.</h2><p>Each push is read against the list, including the full history. Your home path and customer names are on it.</p></div>
 <div><h2>16:42: one push carries a private path.</h2><p>It is held before it leaves. Nothing else slows down.</p><span class="hc">Push to billing held · private-path deploy.sh:2</span></div>
 <div><h2>End of day: 312 pushes read, 1 held.</h2><p>You did not look at it once.</p></div></div>
-<div class="track" id="track"></div>
+<div class="track" id="track"><div class="pass" id="pass">Every push is read against your private list</div></div>
 <div class="cnt"><div>Pushes read<b id="n1">0</b></div><div class="h">Held<b id="n2">0</b></div><div>Left public<b>0</b></div></div></div></section>
 
 <section class="value" id="try"><div class="wrap"><h2>Replay the same push. With and without.</h2><p class="lead">One push to a public repository, carrying a made-up private path. Switch Spillproof on and off.</p>
@@ -75,13 +76,13 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 const pl=document.getElementById('pl'),rp="api web app cli docs infra notes billing sdk worker queue auth mailer cron admin mobile".split(' ');
 for(let i=0;i<22;i++){const d=document.createElement('div');d.className='lane'+(i%3==0?' l2':'');d.style.top=(i*4.4)+'%';let s='';for(let j=0;j<40;j++)s+='push '+rp[(i*5+j*3)%rp.length]+' ok   ';const sp=document.createElement('span');sp.textContent=s+s;if(i%2)sp.style.transform='translateX(-25%)';d.appendChild(sp);pl.appendChild(d)}
 // day scroll
-const R=[["api",[.04,.4]],["web",[.1,.55]],["cli",[.2,.7]],["billing",[.3,.9],.55],["docs",[.45,.95]]];const tr=document.getElementById('track'),F=[];
-R.forEach(([n,[a,b],m])=>{const l=document.createElement('div');l.className='tl';l.innerHTML='<span>'+n+'</span><div class="bar"><div class="fill'+(m?'':' ok')+'"></div>'+(m?'<div class="mk"></div>':'')+'</div>';tr.appendChild(l);F.push([l.querySelector('.fill'),a,b,m?l.querySelector('.mk'):null,m])});
+const R=[["api · Public",[.04,.4]],["web · Public",[.1,.55]],["cli · Private",[.2,.7],0,1],["billing · Private",[.3,.9],.55,1],["docs · Public",[.45,.95],0,1]];const tr=document.getElementById('track'),F=[];
+R.forEach(([n,[a,b],m,late])=>{const l=document.createElement('div');l.className='tl'+(late?' late':'')+(m?' hl':'');l.innerHTML='<span>'+n+'</span><div class="bar"><div class="fill'+(m?'':' ok')+'"></div>'+(m?'<div class="mk"></div><span class="chip">Held</span>':'')+'</div>';tr.appendChild(l);F.push([l.querySelector('.fill'),a,b,m?l.querySelector('.mk'):null,m]);if(m)window.CH=l.querySelector('.chip')});const LT=[...document.querySelectorAll('.late')],PS=document.getElementById('pass');
 const day=document.getElementById('day'),ck=document.getElementById('clock'),caps=[...document.querySelectorAll('#cap div')],n1=document.getElementById('n1'),n2=document.getElementById('n2');
 function sc(){const r=day.getBoundingClientRect(),p=Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)));const K=[[0,540],[.18,660],[.4,780],[.6,960],[.63,1002],[.85,1004],[1,1080]];let mins=1080;for(let i=1;i<K.length;i++)if(p<=K[i][0]){const a=K[i-1],b=K[i];mins=a[1]+(b[1]-a[1])*(p-a[0])/(b[0]-a[0]);break}const h=Math.floor(mins/60),m=Math.floor(mins%60);ck.firstChild.textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
  caps.forEach((c,i)=>c.classList.toggle('on',i==(p<.18?0:p<.4?1:p<.6?2:p<.85?3:4)));
  F.forEach(([f,a,b,mk,at])=>{const w=Math.min(1,Math.max(0,(p-a)/(b-a)));f.style.width=(mk?Math.min(w,at)/1:w)*100+'%';if(mk)mk.style.left=(at*100)+'%',mk.classList.toggle('on',p>(a+(at*(b-a))))});
- n1.textContent=Math.round(p*312);n2.textContent=p>.63?1:0}
+ LT.forEach(x=>x.classList.toggle('show',p>=.18));PS.classList.toggle('on',p>=.4);tr.classList.toggle('dim',p>.63);if(window.CH){CH.classList.toggle('on',p>.63);CH.style.left=(.55*100)+'%'}n1.textContent=Math.round(p*312);n2.textContent=p>.63?1:0}
 addEventListener('scroll',sc,{passive:true});sc();
 // with / without
 const p1=document.getElementById('p1'),p2=document.getElementById('p2'),b0=document.getElementById('b0'),b1=document.getElementById('b1');let tm=[];
