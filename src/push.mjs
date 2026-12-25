@@ -109,6 +109,9 @@ function parseLines(text) {
 
 // What the remote has: { empty } or { main } (the sha of its HEAD) or { fault }. Runs with the user's own git settings, so a remote that
 // needs a sign-in answers; it never asks for a password on the terminal.
+// A remote that takes the call and says nothing: git's own helper process outlives a kill of git and holds the pipe open, so the helper is also
+// told to give up after the same wait (a speed floor), and the caller never waits on the pipe closing.
+const lowSpeed = () => ['-c', 'http.lowSpeedLimit=1', '-c', `http.lowSpeedTime=${Math.max(1, Math.ceil(limitMs('SPILLPROOF_REMOTE_TIMEOUT_MS', REMOTE_WAIT_MS) / 1000))}`];
 const remoteEnv = (env) => ({ ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: env.GIT_ASKPASS || 'true' });
 // The same question started now without waiting: a promise of the raw answer { error, status, stdout }, never rejected. The caller gives it to
 // runPush as opts.remoteAnswer, so the question and the read of the private list wait on the network together.
@@ -117,16 +120,16 @@ export function startAskRemote(dir, url, env = process.env) {
     let out = ''; let done = false;
     const end = (status, error) => { if (!done) { done = true; resolve({ error, status, stdout: out }); } };
     try {
-      const c = spawn('git', ['-C', dir, 'ls-remote', '--symref', url], { env: remoteEnv(env), stdio: ['ignore', 'pipe', 'ignore'], timeout: limitMs('SPILLPROOF_REMOTE_TIMEOUT_MS', REMOTE_WAIT_MS), killSignal: 'SIGKILL' });
+      const c = spawn('git', [...lowSpeed(), '-C', dir, 'ls-remote', '--symref', url], { env: remoteEnv(env), stdio: ['ignore', 'pipe', 'ignore'], timeout: limitMs('SPILLPROOF_REMOTE_TIMEOUT_MS', REMOTE_WAIT_MS), killSignal: 'SIGKILL' });
       c.stdout.on('data', (d) => { out += d; });
       c.on('error', (e) => end(null, e));
-      c.on('close', (code) => end(code, code === null ? new Error('timeout') : undefined));
+      c.on('exit', (code) => { end(code, code === null ? new Error('timeout') : undefined); c.stdout.destroy(); });
     } catch (e) { end(null, e); }
   });
 }
 
 function askRemote(dir, url, env, answer = null) {
-  const r = answer || spawnSync('git', ['-C', dir, 'ls-remote', '--symref', url], { env: remoteEnv(env), encoding: 'utf8', timeout: limitMs('SPILLPROOF_REMOTE_TIMEOUT_MS', REMOTE_WAIT_MS), killSignal: 'SIGKILL', maxBuffer: 1 << 28 });
+  const r = answer || spawnSync('git', [...lowSpeed(), '-C', dir, 'ls-remote', '--symref', url], { env: remoteEnv(env), encoding: 'utf8', timeout: limitMs('SPILLPROOF_REMOTE_TIMEOUT_MS', REMOTE_WAIT_MS), killSignal: 'SIGKILL', maxBuffer: 1 << 28 });
   if (r.error || r.status !== 0) return { fault: 'the remote did not answer, so its main is unknown: check the network and your sign-in, then push again' };
   const rows = r.stdout.split('\n').filter(Boolean);
   if (!rows.length) return { empty: true };
@@ -137,7 +140,7 @@ function askRemote(dir, url, env, answer = null) {
 }
 
 function fetchMain(dir, url, env) {
-  spawnSync('git', ['-C', dir, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--no-auto-maintenance', url, 'HEAD'], { env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: env.GIT_ASKPASS || 'true' }, stdio: 'ignore', timeout: waitLeft(limitMs('SPILLPROOF_REMOTE_TIMEOUT_MS', REMOTE_WAIT_MS)), killSignal: 'SIGKILL' });
+  spawnSync('git', [...lowSpeed(), '-C', dir, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--no-auto-maintenance', url, 'HEAD'], { env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: env.GIT_ASKPASS || 'true' }, stdio: 'ignore', timeout: waitLeft(limitMs('SPILLPROOF_REMOTE_TIMEOUT_MS', REMOTE_WAIT_MS)), killSignal: 'SIGKILL' });
 }
 
 const hasCommit = (dir, sha) => git(dir, ['cat-file', '-e', `${sha}^{commit}`]).status === 0;
