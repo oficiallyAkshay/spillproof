@@ -5,6 +5,7 @@
 import path from 'node:path';
 import { git } from './files.mjs';
 import { diffAdded } from './diffscan.mjs';
+import { makeTextScanner } from './content.mjs';
 import { textFindings, gitleaksFault } from './gitleaks.mjs';
 import { readConfigured, privateToml } from './privaterules.mjs';
 
@@ -12,7 +13,14 @@ export const COMMIT_LIST_WAIT_MS = 800;
 
 const repoNameOf = (dir) => { const r = git(dir, ['remote', 'get-url', 'origin']); return r.status === 0 ? path.basename(r.stdout.trim().replace(/\.git$/, '')).toLowerCase() : ''; };
 
-// { code, lines }: code 1 refuses, 0 lets the commit through. `texts` is [[label, text]].
+// The text rules of the push check that are no gitleaks rule (a dated remark, a ticket id, a private repository's name): the author
+// hears of them here, with file and line, and not only when the push is refused.
+function classFindings(texts, opts) {
+  const scan = makeTextScanner({ contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } });
+  return texts.flatMap(([label, text, at]) => text.split('\n').flatMap((l, i) => scan(l, label.replace(/^staged:/, '')).map((rule) => ({ rule, file: label, line: at?.[i] ?? i + 1 }))));
+}
+
+// { code, lines }: code 1 refuses, 0 lets the commit through. `texts` is [[label, text, line numbers]].
 function judge({ dir, texts, opts = {}, env = process.env }) {
   const say = []; if (!texts.length) return { code: 0, lines: say, findings: [], places: [] };
   const priv = (opts.privateRepoNames || []).map((n) => n.toLowerCase()).includes(repoNameOf(dir));
@@ -22,20 +30,35 @@ function judge({ dir, texts, opts = {}, env = process.env }) {
     const l = readConfigured({ command, sources: opts.privateSources }, env, COMMIT_LIST_WAIT_MS);
     if (l.fault) say.push('warning: the private list could not be read in time: the push check will still read it'); else extraToml = privateToml(l.lines);
   } else if (!priv) say.push('warning: no private list is set: the push check reads the public rules only');
-  const tool = gitleaksFault(); if (tool) { say.push(`warning: ${tool.split('.')[0]}: the push check will still run`); return { code: 0, lines: say }; }
+  const own = priv ? [] : classFindings(texts, opts);
+  for (const f of own) say.push(`${f.rule} ${f.file}:${f.line}`);
+  const end = (found) => { const all = [...own, ...found]; return { code: all.length ? 1 : 0, lines: all.length ? [...say, `FAIL (${all.length} finding${all.length === 1 ? '' : 's'})`] : say, findings: all }; };
+  const tool = gitleaksFault(); if (tool) { say.push(`warning: ${tool.split('.')[0]}: the push check will still run`); return end([]); }
   const r = textFindings(texts, env, extraToml, priv ? 'keys' : undefined);
-  if (r.fault) { say.push('warning: gitleaks failed: the push check will still run'); return { code: 0, lines: say }; }
+  if (r.fault) { say.push('warning: gitleaks failed: the push check will still run'); return end([]); }
   for (const f of r.findings) say.push(`${f.rule} ${f.file}`);
-  return { code: r.findings.length ? 1 : 0, lines: r.findings.length ? [...say, `FAIL (${r.findings.length} finding${r.findings.length === 1 ? '' : 's'})`] : say, findings: r.findings, places: texts.map((t) => t[0]), checked: true };
+  return { ...end(r.findings), places: texts.map((t) => t[0]), checked: true };
 }
 
-// The staged changes: each file's added lines, as one text for each file.
-export function runPreCommit({ dir, opts, env }) {
-  const d = git(dir, ['diff', '--cached', '-U0', '--no-color', '--no-ext-diff', '--no-renames']);
-  if (d.status !== 0) return { code: 0, lines: ['warning: the staged changes could not be read: the push check will still run'] };
+// The lines a diff adds, by file: [[text, line]]. null when the diff cannot be read.
+function added(dir, ...against) {
+  const d = git(dir, ['diff', '--cached', '-U0', '--no-color', '--no-ext-diff', '--no-renames', ...against]);
+  if (d.status !== 0) return null;
   const by = new Map();
-  for (const e of diffAdded(d.stdout.split('\n'))) { if (e.text === undefined) { if (!by.has(e.file)) by.set(e.file, []); } else (by.get(e.file) || by.set(e.file, []).get(e.file)).push(e.text); }
-  return judge({ dir, texts: [...by].filter(([f, t]) => f !== '/dev/null' && t.length).map(([f, t]) => [`staged:${f}`, t.join('\n')]), opts, env });
+  for (const e of diffAdded(d.stdout.split('\n'))) { if (!by.has(e.file)) by.set(e.file, []); if (e.text !== undefined) by.get(e.file).push([e.text, e.line]); }
+  return by;
+}
+
+// The staged changes: each file's added lines, as one text for each file. In a merge only the lines the other side lacks too are the
+// author's: the rest came in with that side.
+export function runPreCommit({ dir, opts, env }) {
+  const by = added(dir); const unread = { code: 0, lines: ['warning: the staged changes could not be read: the push check will still run'] };
+  if (!by) return unread;
+  if (git(dir, ['rev-parse', '-q', '--verify', 'MERGE_HEAD']).status === 0) {
+    const other = added(dir, 'MERGE_HEAD'); if (!other) return unread;
+    for (const [f, rows] of by) { const theirs = new Set((other.get(f) || []).map(([t]) => t)); by.set(f, rows.filter(([t]) => theirs.has(t))); }
+  }
+  return judge({ dir, texts: [...by].filter(([f, t]) => f !== '/dev/null' && t.length).map(([f, t]) => [`staged:${f}`, t.map((x) => x[0]).join('\n'), t.map((x) => x[1])]), opts, env });
 }
 
 export function runCommitMsg({ dir, file, opts, env, read }) {
