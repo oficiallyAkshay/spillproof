@@ -22,10 +22,10 @@ const KINDS = {
   'personal-email': [[`mail ${['zed.fake', 'gmail.com'].join('@')}`, `mail ${['zedfake', 'icloud.com'].join('@')}`], [`mail ${['noreply', 'gmail.com'].join('@')}`, `mail ${['team', 'example.org'].join('@')}`]],
 };
 // What the old scan did that gitleaks plus the public rules does not (named in docs/comparison.md).
-const LOST = ['a line waived by its hash', 'the allowed-users setting', 'the policy placeholder users and ignored host names', 'a code property named local, lan or internal in a code file', 'a generic sk- key shape'];
+const LOST = ['a line waived by its hash', 'the allowed-users setting', 'the policy placeholder users and ignored host names', 'a generic sk- key shape'];
 
-const gitleaks = (text) => {
-  const dir = mk('pub-'); fs.writeFileSync(path.join(dir, 'f.txt'), `${text}\n`);
+const gitleaks = (text, file = 'f.txt') => {
+  const dir = mk('pub-'); fs.writeFileSync(path.join(dir, file), `${text}\n`);
   const report = path.join(mk('pubr-'), 'r.json');
   const r = spawnSync('gitleaks', ['detect', '--no-git', '--source', dir, '--config', RULES, '--redact', '--no-banner', '--log-level', 'error', '--exit-code', '0', '--report-format', 'json', '--report-path', report], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -50,7 +50,7 @@ test('a finding of the public rules never holds the matched text', () => {
   assert.ok(!r.stdout.includes(secret));
 });
 
-test('the losses are named', () => { assert.equal(LOST.length, 5); });
+test('the losses are named', () => { assert.equal(LOST.length, 4); });
 
 test('a file full of normal public names, example and reserved names, documentation ranges and published test values gives no find', () => {
   const j = (...p) => p.join('');
@@ -66,4 +66,21 @@ test('a file full of normal public names, example and reserved names, documentat
     `paths ${homeOf('you', 'project')} ${["", "home", "runner", "work"].join('/')} ${winHomeOf('Public')}`,
   ];
   assert.deepEqual(gitleaks(lines.join('\n')), []);
+});
+
+// A property read in code is not a host; the same words as a host are. A host shape is built while the test runs.
+const prop = (...p) => p.join('.');
+const HOSTS = (name) => [`const h = "${name}";`, `const h = 'x' + "see ${name} now";`, `fetch("http://${name}/x"); // a`, `// ask ${name}`, `/* ${name} */`, `const u = a@${name};`, `connect(${name}:8080)`, `const h = \`${name}\`;`];
+const hit = (t, f) => gitleaks(t, f).some((r) => r === 'hostname' || r === 'hostname-in-code');
+test('hostname: property reads of local, lan and internal in a code file pass', () => {
+  for (const t of [`const a = ${prop('c', 'local')};`, `x(${prop('view', 'cellsWant', 'local')}, ${prop('o', 'lan')}) + ${prop('p', 'internal')}`, `const s = "it's" + ${prop('c', 'local')} + 'z';`, `const t = \`\${${prop('v', 'x', 'local')}}\`;`, `const f = ".env.local"; const g = 'settings.local.json';`]) {
+    for (const file of ['a.mjs', 'b.ts']) assert.equal(hit(t, file), false, `${file}: ${t}`);
+  }
+});
+test('hostname: the same words as a quoted host, a URL, a comment, a mail address or a host with a port are refused in code, and in a config file or text', () => {
+  const name = prop('printer', 'local');
+  for (const t of HOSTS(name)) assert.equal(hit(t, 'a.mjs'), true, `code: ${t}`);
+  assert.equal(hit(`const a = ${prop('c', 'local')}; const h = "${name}";`, 'a.mjs'), true, 'a host after a property on one line');
+  for (const f of ['c.json', 'c.toml', 'c.yaml', 'notes.txt', 'README.md']) assert.equal(hit(`host: ${name}\n"${name}"`, f), true, f);
+  assert.equal(hit(`# ${name}`, 'a.py'), true, 'python comment');
 });

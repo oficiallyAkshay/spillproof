@@ -85,7 +85,7 @@ for (const [id, [name, bad, good]] of Object.entries(CASES)) {
 test('every rule of a pack has a case here, and a one-line message that says what, why and what to do', () => {
   for (const r of rules.values()) {
     if (r.pack === 'keys' && !CASES[r.id]) continue;
-    assert.ok(CASES[r.id] || ['private-ip', 'tailscale-ip', 'tailscale-host', 'hostname', 'private-path', 'personal-email'].includes(r.id), `${r.id} has no case`);
+    assert.ok(CASES[r.id] || ['private-ip', 'tailscale-ip', 'tailscale-host', 'hostname', 'hostname-in-code', 'private-path', 'personal-email'].includes(r.id), `${r.id} has no case`);
     assert.ok(r.message.length > 30 && r.message.length < 220 && !r.message.includes('\n'), `${r.id} message`);
     assert.ok((r.message.match(/\./g) || []).length >= 2, `${r.id} message needs a found, a why and a do`);
   }
