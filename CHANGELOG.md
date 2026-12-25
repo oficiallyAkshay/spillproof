@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0
+
 - The action has a mode for the `public` event and the command `spillproof --on-public owner/name`: a whole-repository audit by the general rules, right after a repository goes public. Without `admin-token` it only reports and fails the run. With an admin token the owner set, a sure find makes the repository private at once, reads it back and writes the time it was public; a doubtful find only reports. The guide says that a found key must be changed and that the token must reach one repository and live in a protected environment.
 
 - `spillproof --setup` no longer chains to a hooks folder that is gone, so running it again puts the global hooks path back after a removed folder replaced it. `setup()` takes an `env` for its git calls, and the two tests that call it in process now use their own `GIT_CONFIG_GLOBAL`; before, one of them wrote its temporary home as the real global `core.hooksPath`.
