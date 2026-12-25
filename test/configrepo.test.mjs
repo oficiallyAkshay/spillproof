@@ -133,9 +133,25 @@ test('a scan with the default command refuses the private word and prints none o
 test('a push uses the lines already read from the config repository and does not read it again through the command', () => {
   const g = fakeGh({ repo: 'private', files: { 'words.txt': `${SECRET}\n` } });
   const d = withDefaultList({ opts: {}, env: {}, remoteUrl: `https://github.com/${OWNER}/app`, gh: g.gh, cli: '/x/spillproof.mjs', node: '/x/node' });
-  assert.equal(g.st.calls.length, 3); // the private check, words.txt, exceptions.txt: once
+  assert.equal(g.st.calls.length, 4); // the one-call try, then the private check, words.txt, exceptions.txt: once
   assert.equal(d.opts.privateLines.length, 1);
   // the command is a program that cannot answer: held lines still give the list
   const r = readConfigured({ command: 'exit 3', lines: d.opts.privateLines }, {});
   assert.deepEqual(r.lines, d.opts.privateLines);
+});
+
+test('the private list is read in one call to GitHub, and a public repository falls back to the refusal', () => {
+  const calls = [];
+  const reply = (priv) => (args) => {
+    calls.push(args[1]);
+    if (args[1] === 'graphql') return { status: 0, stdout: JSON.stringify({ data: { repository: { isPrivate: priv, w: { text: `${SECRET}\nre:^zz[0-9]+\n` }, x: null } } }), stderr: '' };
+    return { status: 0, stdout: 'false', stderr: '' };
+  };
+  const r = readConfigRepo({ gh: reply(true), owner: OWNER });
+  assert.deepEqual(calls, ['graphql']);
+  assert.equal(r.lines.length, 2);
+  calls.length = 0;
+  const p = readConfigRepo({ gh: reply(false), owner: OWNER });
+  assert.equal(p.rule, 'config-repo-public');
+  assert.ok(calls.length > 1);
 });

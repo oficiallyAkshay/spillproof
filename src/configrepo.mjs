@@ -61,11 +61,27 @@ export function parseConfig(wordsText, exceptionsText = '') {
 
 const readFile = (gh, full, name) => gh(['api', `repos/${full}/contents/${name}`, '-H', 'Accept: application/vnd.github.raw']);
 
+const ONE_CALL = 'query($o:String!,$n:String!){repository(owner:$o,name:$n){isPrivate w:object(expression:"HEAD:words.txt"){...on Blob{text}} x:object(expression:"HEAD:exceptions.txt"){...on Blob{text}}}}';
+
+// One call to GitHub for the privacy of the repository and both files, or null when the answer is not the one expected
+// (the three separate reads then give the precise fault).
+function readInOneCall(gh, owner, name) {
+  const r = gh(['api', 'graphql', '-f', `query=${ONE_CALL}`, '-f', `o=${owner}`, '-f', `n=${name}`]);
+  if (r.status !== 0) return null;
+  try {
+    const repo = JSON.parse(r.stdout).data.repository;
+    if (!repo || repo.isPrivate !== true || !repo.w || typeof repo.w.text !== 'string') return null;
+    return { words: repo.w.text, exceptions: repo.x && typeof repo.x.text === 'string' ? repo.x.text : '' };
+  } catch { return null; }
+}
+
 // { lines } held in memory, or { rule, why }: each word as a pattern that matches it as it is, each `re:` entry as its own pattern.
 // Checks the repository is private before it reads a file.
 export function readConfigRepo({ gh, owner }) {
   const full = configRepoName(owner);
   if (!full) return { rule: 'config-repo-missing', why: 'no owner to look for a config repository' };
+  const one = readInOneCall(gh, owner, `${owner}-spillproof-config`);
+  if (one) { const { words, patterns } = parseConfig(one.words, one.exceptions); return { lines: [...words.map(escapeRe), ...patterns] }; }
   const s = inspectRepo(gh, full);
   if (s !== 'private') return stateFault(s);
   const w = readFile(gh, full, 'words.txt');
