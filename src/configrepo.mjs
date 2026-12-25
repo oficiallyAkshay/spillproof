@@ -83,7 +83,8 @@ export function withDefaultList({ opts, env = process.env, remoteUrl, gh, cli, n
   if (!owner || !configRepoName(owner)) return { opts };
   const r = readConfigRepo({ gh: gh || ghRunner(env), owner });
   if (r.rule) return { fault: `${r.rule}: ${r.why}` };
-  return { opts: { ...opts, privateListCommand: `'${node}' '${cli}' --config-list ${owner}` } };
+  // The lines read here also go on in memory (privateLines), so a push does not read the repository a second time through the command.
+  return { opts: { ...opts, privateListCommand: `'${node}' '${cli}' --config-list ${owner}`, privateLines: r.lines } };
 }
 
 // First entries found on this machine: { kind, value }. Names only; no key, no password, no file text.

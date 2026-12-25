@@ -31,11 +31,12 @@ export const PRIVATE_SOURCES = { command: (cfg, env, timeout) => readPrivateList
 export const readPrivate = (cfg, env, timeout) => (PRIVATE_SOURCES[cfg?.type || 'command'] || (() => ({ fault: 'the private list source is not known' })))(cfg, env, timeout);
 
 // The private list of the settings: the command and the saved sources, joined. -> { lines } or { fault }, or null when nothing is set.
-export function readConfigured({ command, sources } = {}, env = process.env, timeout = 30000) {
+export function readConfigured({ command, sources, lines } = {}, env = process.env, timeout = 30000) {
   const list = Array.isArray(sources) ? sources : [];
-  if (!command && !list.length) return null;
+  const held = Array.isArray(lines) && lines.length ? lines : null;
+  if (!command && !list.length && !held) return null;
   const parts = [];
-  if (command) { const c = readPrivateList(command, env, timeout); if (c.fault) return c; parts.push(...c.lines); }
+  if (held) parts.push(...held); else if (command) { const c = readPrivateList(command, env, timeout); if (c.fault) return c; parts.push(...c.lines); }
   if (list.length) { const r = readSources(list, env, timeout); if (r.fault) return r; parts.push(...r.lines); }
   return { lines: [...new Set(parts)] };
 }
