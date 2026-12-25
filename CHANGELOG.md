@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A push of a branch that takes in main is no longer refused for text the remote's main already holds. A merge is read for what is new against every parent; each parent the remote lacks is still read by itself, so text that only the merge adds, or that an unpushed side brings, still stops the push. The private list and the gitleaks rules now also read what a merge itself adds; gitleaks reads no merge, so before, a private word added in one went out.
 - A push reads the private list from GitHub and asks the remote for its main at the same time, not one after the other, so the two waits on the network overlap and a normal push is faster by the shorter of them. A failed early read falls back to the separate reads as before.
 
 ## 0.3.0

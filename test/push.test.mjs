@@ -232,6 +232,36 @@ test('a file that a later commit of the same push removes is still refused', () 
   NOTHING_PRINTED(r);
 });
 
+test('a branch that takes in main is not refused for text main already holds, and text only the merge adds still is', () => {
+  const REMARK = ['one order for a slot (owner, 2026-', '01-02)'].join('');
+  const w = world();
+  sh(w.work, ['switch', '-q', '-c', 'work']);
+  write(w.work, 'src/b.mjs', 'export const b = 1;\n'); commit(w.work, 'work');
+  // Main gets the word with no check, as a merge on the web does.
+  const other = path.join(w.base, 'other'); sh(w.base, ['clone', '-q', w.remote, other]);
+  write(other, 'src/a.mjs', `export const a = 1;\n// ${REMARK}\n// ${WORD}\n`); write(other, 'src/new.mjs', `// ${REMARK}\n`); commit(other, 'on main');
+  sh(other, ['push', '-q', 'origin', 'main']);
+  sh(w.work, ['fetch', '-q', 'origin']); sh(w.work, ['merge', '-q', '--no-edit', 'origin/main']);
+  const ok = w.push(['origin', 'work']);
+  assert.equal(ok.status, 0, ok.stderr);
+  // The same merge with a line of its own, in a file both sides have and in a new one.
+  for (const [branch, file, text, rule] of [
+    ['own-line', 'src/b.mjs', `export const b = 1;\n// ${WORD}\n`, /private-word x\d+/], ['own-file', 'src/c.mjs', `// ${WORD}\n`, /private-word x\d+/],
+    ['own-remark', 'src/b.mjs', `export const b = 1;\n// ${REMARK} again\n`, /owner-remark x1$/m],
+  ]) {
+    sh(w.work, ['switch', '-q', '-c', branch, 'work^1']);
+    sh(w.work, ['merge', '-q', '--no-ff', '--no-commit', 'origin/main']);
+    write(w.work, file, text); commit(w.work, 'merge');
+    const r = w.push(['origin', branch]);
+    assert.notEqual(r.status, 0, branch);
+    assert.match(r.stderr, rule);
+  }
+  // A side branch that was never pushed is read by itself, so its merge hides nothing.
+  sh(w.work, ['switch', '-q', '-c', 'side', 'origin/main']); write(w.work, 'src/d.mjs', `// ${WORD}\n`); commit(w.work, 'side');
+  sh(w.work, ['switch', '-q', '-c', 'joined', 'work']); sh(w.work, ['merge', '-q', '--no-edit', 'side']);
+  assert.notEqual(w.push(['origin', 'joined']).status, 0);
+});
+
 test('a private word in a file name, a commit message, an author name or an annotated tag is refused', () => {
   const cases = {
     'file name': (w) => { write(w.work, `src/${WORD}.mjs`, 'export const a = 1;\n'); commit(w.work, 'add'); return null; },

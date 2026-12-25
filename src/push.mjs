@@ -80,6 +80,21 @@ export function loadPushConfig(flag, env = process.env) {
   return { opts };
 }
 
+// What a merge brings that no parent has. Git compares a merge with each parent, so a branch that takes in main shows all of main's new
+// lines as added. Each parent is a commit the remote holds, or one this push or an earlier one reads by itself, so only a file or a line
+// that is new against every parent is new here. A parent with no section has the merge's own files, so then nothing is new.
+// Returns (file, text) => whether to read it; a commit that is no merge is read whole.
+function mergeNews(sections, parents) {
+  if (parents < 2) return () => true;
+  if (sections.length < parents) return () => false;
+  const sides = sections.map((sec) => {
+    const files = new Set(sec.raw.filter(([meta]) => meta.split(' ')[4][0] !== 'D').map(([, file]) => file)); const lines = new Set();
+    for (const e of diffAdded(sec.blocks.flatMap((b) => b.lines))) if (e.text !== undefined) lines.add(`${e.file}\0${e.text}`);
+    return { files, lines };
+  });
+  return (file, text) => sides.every((s) => (text === undefined ? s.files.has(file) : s.lines.has(`${file}\0${text}`)));
+}
+
 function parseLines(text) {
   const out = [];
   for (const l of String(text || '').split('\n')) {
@@ -227,9 +242,10 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   }
   const revs = [...new Set(tips.map((t) => t.tip))];
   const range = [...revs, ...remoteExcl, ...cached];
-  const scanned = revs.length ? git(dir, ['rev-list', ...range]) : { status: 0, stdout: '' };
+  const scanned = revs.length ? git(dir, ['rev-list', '--parents', ...range]) : { status: 0, stdout: '' };
   if (scanned.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); return finish(); }
-  const shas = scanned.stdout.split('\n').filter(Boolean);
+  const rows = scanned.stdout.split('\n').filter(Boolean).map((l) => l.split(' '));
+  const shas = rows.map((r) => r[0]); const parents = new Map(rows.map((r) => [r[0], r.length - 1]));
   const out = { scanned: shas.length };
   if (shas.length) placesRead.add('commit-message');
   for (const t of tips) placesRead.add(`branch:${t.rref}`);
@@ -265,19 +281,20 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       if (!diffs) add('history-unreadable', 'history-diff');
       else for (const sha of shas) {
         const label = sha.slice(0, 8);
-        for (const sec of diffs.get(sha) || []) {
+        const sections = diffs.get(sha) || []; const isNew = mergeNews(sections, parents.get(sha) ?? 0);
+        for (const sec of sections) {
           const seen = new Set();
           for (const [meta, file] of sec.raw) {
-            if (meta.split(' ')[4][0] === 'D' || seen.has(file)) continue;
+            if (meta.split(' ')[4][0] === 'D' || seen.has(file) || !isNew(file)) continue;
             seen.add(file); placesRead.add(file);
             scanLine(`history:${label}:${file}`, 0, file); nameTexts.push([`history:${label}:${file}`, file]);
             const byName = nameRule(file); if (byName) add(byName, `history:${label}:${file}`);
           }
           const texts = new Map(); const binary = []; const addedBy = new Map();
           for (const b of sec.blocks) if (b.lines.some((l) => l.startsWith('Binary files '))) binary.push(b.file);
-          for (const [meta, file] of sec.raw) if (meta.split(' ')[4][0] !== 'D' && binary.includes(file)) blobs.push([`history:${label}:${file}`, meta.split(' ')[3]]);
+          for (const [meta, file] of sec.raw) if (meta.split(' ')[4][0] !== 'D' && binary.includes(file) && isNew(file)) blobs.push([`history:${label}:${file}`, meta.split(' ')[3]]);
           for (const e of diffAdded(sec.blocks.flatMap((b) => b.lines))) {
-            if (e.text === undefined) continue;
+            if (e.text === undefined || !isNew(e.file, e.text)) continue;
             if (!addedBy.has(e.file)) addedBy.set(e.file, []);
             addedBy.get(e.file).push(e.text);
             const f = `history:${label}:${e.file}`;
@@ -285,9 +302,11 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
             texts.set(e.file, `${texts.get(e.file) || ''}${e.text}\n`);
           }
           for (const [file, text] of texts) { const r = textRule(text); if (r) add(r, `history:${label}:${file}`); }
+          // gitleaks reads no merge, so what a merge itself adds meets its rules and the private list as plain text.
+          if (parents.get(sha) > 1) for (const [file, text] of texts) nameTexts.push([`history:${label}:${file}`, text]);
         }
       }
-      // gitleaks does not read file names either: the private list meets them as plain text.
+      // gitleaks does not read file names either: the private list meets them, and the lines of a merge, as plain text.
       if (nameTexts.length) { const nf = textFindings(nameTexts, env, extraToml); if (nf.fault) return fail(nf.fault); findings.push(...nf.findings); }
       // A binary file a push adds is read for the first bytes of a database.
       const bin = readBlobs(dir, [...new Set(blobs.map((x) => x[1]))]);
