@@ -30,13 +30,14 @@ test('a clean pull request passes with no private list', () => {
   assert.match(r.stderr, /1 new commit scanned, clean/);
 });
 
-test('a planted fake key is refused and only the rule and a count are printed', () => {
+test('a planted fake key is refused with its rule, file and line, and the key is never printed', () => {
   const d = repo(); const base = rev(d);
   write(d, 'src/cloud.mjs', "export const k = 'AKIA" + "Q7ZXKD4MWPLN3RTB';\n"); commit(d, 'add');
   const r = run(d, ['--base', base]);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /refused: aws-access-token x1/);
-  assert.ok(!(r.stdout + r.stderr).includes('cloud.mjs'));
+  assert.match(r.stderr, /ci:   at aws-access-token history:[0-9a-f]{8}:src\/cloud\.mjs:1$/m);
+  assert.ok(!(r.stdout + r.stderr).includes('Q7ZXKD4MWPLN3RTB'));
 });
 
 test('a key committed before the base is not read again', () => {

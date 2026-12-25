@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync, spawn } from 'node:child_process';
-import { findingsDir as defFindingsDir, baseDir } from './env.mjs';
+import { findingsDir as defFindingsDir, baseDir, limitMs, waitLeft, REMOTE_WAIT_MS } from './env.mjs';
 import { nameRule, bytesRule, textRule, isNotePath } from './exports.mjs';
 import { git, readBlobs } from './files.mjs';
 import { readCommits, checkIdentities, readTagChain } from './identity.mjs';
@@ -115,7 +115,7 @@ export function startAskRemote(dir, url, env = process.env) {
     let out = ''; let done = false;
     const end = (status, error) => { if (!done) { done = true; resolve({ error, status, stdout: out }); } };
     try {
-      const c = spawn('git', ['-C', dir, 'ls-remote', '--symref', url], { env: remoteEnv(env), stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 });
+      const c = spawn('git', ['-C', dir, 'ls-remote', '--symref', url], { env: remoteEnv(env), stdio: ['ignore', 'pipe', 'ignore'], timeout: limitMs('SPILLPROOF_REMOTE_TIMEOUT_MS', REMOTE_WAIT_MS), killSignal: 'SIGKILL' });
       c.stdout.on('data', (d) => { out += d; });
       c.on('error', (e) => end(null, e));
       c.on('close', (code) => end(code, code === null ? new Error('timeout') : undefined));
@@ -124,7 +124,7 @@ export function startAskRemote(dir, url, env = process.env) {
 }
 
 function askRemote(dir, url, env, answer = null) {
-  const r = answer || spawnSync('git', ['-C', dir, 'ls-remote', '--symref', url], { env: remoteEnv(env), encoding: 'utf8', timeout: 30000, maxBuffer: 1 << 28 });
+  const r = answer || spawnSync('git', ['-C', dir, 'ls-remote', '--symref', url], { env: remoteEnv(env), encoding: 'utf8', timeout: limitMs('SPILLPROOF_REMOTE_TIMEOUT_MS', REMOTE_WAIT_MS), killSignal: 'SIGKILL', maxBuffer: 1 << 28 });
   if (r.error || r.status !== 0) return { fault: 'the remote did not answer, so its main is unknown: check the network and your sign-in, then push again' };
   const rows = r.stdout.split('\n').filter(Boolean);
   if (!rows.length) return { empty: true };
@@ -135,7 +135,7 @@ function askRemote(dir, url, env, answer = null) {
 }
 
 function fetchMain(dir, url, env) {
-  spawnSync('git', ['-C', dir, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--no-auto-maintenance', url, 'HEAD'], { env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: env.GIT_ASKPASS || 'true' }, stdio: 'ignore', timeout: 120000 });
+  spawnSync('git', ['-C', dir, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--no-auto-maintenance', url, 'HEAD'], { env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: env.GIT_ASKPASS || 'true' }, stdio: 'ignore', timeout: waitLeft(limitMs('SPILLPROOF_REMOTE_TIMEOUT_MS', REMOTE_WAIT_MS)), killSignal: 'SIGKILL' });
 }
 
 const hasCommit = (dir, sha) => git(dir, ['cat-file', '-e', `${sha}^{commit}`]).status === 0;
@@ -210,6 +210,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   if (remoteInfo.main) {
     // Main moved on the remote since the last fetch: read its commits now, into no branch, so the push need not stop for it.
     if (!hasCommit(dir, remoteInfo.main)) fetchMain(dir, url || remote, env);
+    if (!hasCommit(dir, remoteInfo.main) && ci) return fail('the base commit of this change is not in the clone: fetch the whole history (in actions/checkout set fetch-depth: 0), then run again');
     if (!hasCommit(dir, remoteInfo.main)) return fail(`the remote's main cannot be fetched, so its first commit cannot be read: run git fetch ${/^[\w.-]+$/.test(remote) ? remote : ''} and push again`);
     const roots = git(dir, ['rev-list', '--max-parents=0', remoteInfo.main]);
     if (roots.status !== 0) return fail('the first commit of the remote main cannot be read: fetch again, then push again');
@@ -219,7 +220,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   // 3. The commits the remote lacks: reachable from a pushed tip, not from anything the remote is known to hold.
   const held = localCommits(dir, [...(remoteInfo.main ? [remoteInfo.main] : []), ...(remoteInfo.holds || []), ...refs.map((e) => e.rsha)]);
   const remoteExcl = ['--not', ...held];
-  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digestText(extraToml), digest(opts.patternFile || ''), digestText(opts.patternText), digest(opts.policyFile || path.join(ROOT, 'policy.json')), opts.allowedNames || [], opts.allowedEmails || []])).digest('hex');
+  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digestText(extraToml), digest(opts.patternFile || ''), digestText(opts.patternText), digest(opts.policyFile || path.join(ROOT, 'policy.json')), digest(path.join(ROOT, 'rules', 'public.toml')), opts.allowedNames || [], opts.allowedEmails || []])).digest('hex');
   const cachedAll = ci ? [] : readCache(env, cacheKey);
   const cached = localCommits(dir, cachedAll);
   const tips = [];
@@ -233,6 +234,8 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
     const fresh = git(dir, ['rev-list', '-n', '1', t.tip, ...remoteExcl]);
     if (fresh.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); continue; }
     if (!fresh.stdout.trim() || !mainRoots) continue;
+    // A shallow clone ends its history at a cut: the first commit of this branch cannot be told from it.
+    if (git(dir, ['rev-parse', '--is-shallow-repository']).stdout.trim() === 'true') return fail('this clone is shallow, so the first commit of the branch cannot be read: run git fetch --unshallow, then push again');
     // The branch it becomes on the remote decides, not its local name: `git push origin badges:main` is a push to main.
     const short = t.rref.startsWith('refs/heads/') ? t.rref.slice(11) : null;
     if (short && own.has(short)) continue;
@@ -307,7 +310,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
         }
       }
       // gitleaks does not read file names either: the private list meets them, and the lines of a merge, as plain text.
-      if (nameTexts.length) { const nf = textFindings(nameTexts, env, extraToml); if (nf.fault) return fail(nf.fault); findings.push(...nf.findings); }
+      if (nameTexts.length) { const nf = textFindings(nameTexts, env, extraToml); if (nf.fault) return fail(nf.fault); findings.push(...nf.findings.map((f) => (f.file.startsWith('history:') && nameTexts.some(([l, t]) => l === f.file && t === l.replace(/^history:[0-9a-f]{8}:/, '')) ? { ...f, named: true } : f))); }
       // A binary file a push adds is read for the first bytes of a database.
       const bin = readBlobs(dir, [...new Set(blobs.map((x) => x[1]))]);
       for (const [id, oid] of blobs) { const r = bytesRule(bin.get(oid)); if (r) add(r, id); }
@@ -327,6 +330,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   function finish(extra = {}) {
     const seen = new Set(); const dedup = [];
     for (const f of findings) { const k = `${f.rule}\0${f.file}\0${f.line}`; if (!seen.has(k)) { seen.add(k); dedup.push(f); } }
+    dedup.splice(0, dedup.length, ...redactNames(dedup).filter((f, i, a) => a.findIndex((g) => g.rule === f.rule && g.file === f.file && g.line === f.line) === i));
     dedup.sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line);
     // A doubtful rule warns and lets the push pass; a pack the repository turned off is not read.
     let off = new Set(); try { off = loadRepoSettings(dir, true).packsOff; } catch { /* no settings */ }
@@ -348,12 +352,32 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
 }
 
 // Human lines for a result: one for each fault, one for each rule with its count. No file name, no text.
+const STRUCTURAL = new Set(['old-history', 'history-unreadable']);
+// The findings as the person may read them. A file name, a branch name that is itself what was found (a private word in a name) is
+// named by its kind only: `history:<sha8>:(file name)`, `branch:(name)`. A rule about a name as such (a database name) keeps it.
+export function redactNames(findings) {
+  const hidden = new Set();
+  const fileOf = (f) => /^(history:[0-9a-f]{8}):(.*)$/s.exec(f.file);
+  for (const f of findings) { const m = fileOf(f); if (m && (f.line === 0 || f.named) && !STRUCTURAL.has(f.rule) && nameRule(m[2]) !== f.rule) hidden.add(f.file); }
+  return findings.map((f) => {
+    const m = fileOf(f);
+    if (m && (hidden.has(f.file) || f.named)) return { rule: f.rule, file: `${m[1]}:(file name)`, line: f.named ? 0 : f.line };
+    if (f.file.startsWith('branch:') && !STRUCTURAL.has(f.rule)) return { rule: f.rule, file: 'branch:(name)', line: 0 };
+    return f;
+  });
+}
+const SHOWN = 200;
+// Human lines for a result: one for each fault, one for each rule with its count, then the rule, file and line of each finding.
+// Never the found text. (A name that is itself the finding is not printed: redactNames.)
 export function pushReport(res) {
   const lines = res.faults.map((f) => `refused: ${f}`);
   const count = new Map();
   for (const f of res.findings) count.set(f.rule, (count.get(f.rule) || 0) + 1);
   const said = new Map((res.findings || []).filter((f) => messageOf(f.rule)).map((f) => [f.rule, messageOf(f.rule)]));
   for (const [rule, n] of [...count].sort()) lines.push(`refused: ${rule} x${n}${said.has(rule) ? ` - ${said.get(rule)}` : ''}`);
+  const where = [...res.findings].sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line);
+  for (const f of where.slice(0, SHOWN)) lines.push(`  at ${f.rule} ${f.file}${f.line ? `:${f.line}` : ''}`);
+  if (where.length > SHOWN) lines.push(`  and ${where.length - SHOWN} more: all of them are in the private findings record on this machine`);
   const wcount = new Map(); const wsaid = new Map();
   for (const f of res.warnings || []) { wcount.set(f.rule, (wcount.get(f.rule) || 0) + 1); wsaid.set(f.rule, messageOf(f.rule)); }
   for (const [rule, n] of [...wcount].sort()) lines.push(`warning: ${rule} x${n} - ${wsaid.get(rule)}`);
@@ -361,7 +385,7 @@ export function pushReport(res) {
     const ids = res.holds.filter((h) => h.kind === kind).map((h) => h.id);
     lines.push(`held for your read: ${kind} x${ids.length} (id ${ids.join(', ')}); on your machine: spillproof --show-read <id>, then spillproof --approve-read <id> to let exactly that text pass`);
   }
-  if (res.record) lines.push('the file and line of each finding are in the private findings record on this machine');
+  if (res.record) lines.push('the full record of each finding is in the private findings record on this machine');
   if (!lines.some((l) => !l.startsWith('warning:'))) lines.push(res.scanned ? `${res.scanned} new commit${res.scanned === 1 ? '' : 's'} scanned, clean` : 'nothing new to scan');
   return lines;
 }

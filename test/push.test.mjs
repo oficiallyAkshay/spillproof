@@ -58,7 +58,7 @@ function world() {
   };
 }
 const line = (ref, sha, rsha = ZERO) => `${ref} ${sha} ${ref} ${rsha}\n`;
-const NOTHING_PRINTED = (r) => { const t = r.stdout + r.stderr; for (const x of [WORD, 'MEMORY', 'inbox', '.claude', 'old.mjs', 'src/']) assert.ok(!t.includes(x), `output names "${x}": ${t}`); };
+const NOTHING_PRINTED = (r) => { const t = r.stdout + r.stderr; for (const x of [WORD]) assert.ok(!t.includes(x), `output holds "${x}": ${t}`); assert.match(t, /pre-push:   at \S+ \S+/, 'no rule and place'); };
 
 test('a normal branch goes out, and so does a branch that is not checked out', () => {
   const w = world();

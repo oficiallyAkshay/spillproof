@@ -135,7 +135,7 @@ function runHook({ dir, remote }, { extraEnv = {}, input } = {}) {
   const env = { ...GIT_ENV, SPILLPROOF_CLI: BIN, SPILLPROOF_FINDINGS_DIR: mk('find-'), SPILLPROOF_PRIVATE_LIST_COMMAND: TEST_CMD, ...extraEnv };
   return spawnSync('sh', [HOOK, 'origin', remote], { cwd: dir, env, encoding: 'utf8', input: input ?? `refs/heads/main ${head} refs/heads/main ${sh(dir, ['rev-parse', 'HEAD~1']).trim()}\n` });
 }
-test('pre-push hook: a clean push passes; a finding stops it and prints the rule with a count, never the file', () => {
+test('pre-push hook: a clean push passes; a finding stops it and prints the rule, file and line, never the found text', () => {
   const w = pushRepo();
   const ok = runHook(w);
   assert.equal(ok.status, 0, ok.stderr);
@@ -143,7 +143,8 @@ test('pre-push hook: a clean push passes; a finding stops it and prints the rule
   const r = runHook(w);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /refused: private-path x1/);
-  assert.ok(!(r.stdout + r.stderr).includes('jane') && !r.stderr.includes('leak.mjs'));
+  assert.ok(!(r.stdout + r.stderr).includes('jane') && !r.stderr.includes('/Users'));
+  assert.match(r.stderr, /pre-push:   at private-path history:[0-9a-f]{8}:src\/leak\.mjs:1$/m);
 });
 test('pre-push hook: a missing gitleaks stops the push and the refusal prints the tool fault line', () => {
   const r = runHook(pushRepo(), { extraEnv: { SPILLPROOF_GITLEAKS: '/nonexistent/gitleaks' } });

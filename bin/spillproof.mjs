@@ -12,6 +12,7 @@ import { runDiff } from '../src/diffscan.mjs';
 import { installHook } from '../src/hookinstall.mjs';
 import { settingsFault } from '../src/settings.mjs';
 import { packsMarkdown, messageOf } from '../src/packs.mjs';
+import { setDeadline, DEADLINE_MS } from '../src/env.mjs';
 import { runPush, startAskRemote, pushReport, loadPushConfig } from '../src/push.mjs';
 import { setup } from '../src/setup.mjs';
 import { parseSourceSpec } from '../src/privatesources.mjs';
@@ -116,6 +117,7 @@ if (flags.ci) {
 }
 // --push reads the lines git gives a pre-push hook on standard input and screens only the commits the remote lacks.
 if (flags.push) {
+  setDeadline(DEADLINE_MS);
   const repo = path.resolve(positionals[0] || '.');
   const say = (l) => console.error(`${NAME} pre-push: ${l}`);
   const cfg = loadPushConfig(flags.config);
@@ -131,7 +133,11 @@ if (flags.push) {
   let lines = '';
   try { lines = fs.readFileSync(0, 'utf8'); } catch { /* nothing to push */ }
   const t0 = Date.now();
-  const res = runPush({ dir: repo, lines, remote: flags.remote || '', url: flags.url || '', opts: cfg.opts });
+  let res;
+  // A fault the check did not plan for (a full disk, a folder it cannot write) stops the push with one line, never a stack trace.
+  try { res = runPush({ dir: repo, lines, remote: flags.remote || '', url: flags.url || '', opts: cfg.opts }); } catch (e) {
+    say(`refused: the check could not finish (${e && e.code ? e.code : 'internal error'}): free some disk space or fix the folder it writes to, then push again`); process.exit(1);
+  }
   const pass = res.pass;
   if (res.scanned || res.findings.length || res.faults.length) recordActivity({ dir: repo, url: urlOf, step: 'push', result: pass ? 'passed' : res.findings.length ? 'refused' : 'failed', ms: Date.now() - t0, finds: res.findings.map((f) => ({ rule: f.rule, place: f.file })), places: res.places });
   for (const l of pushReport(res)) say(l);

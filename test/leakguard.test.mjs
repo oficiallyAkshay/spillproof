@@ -132,13 +132,14 @@ function pushWorld() {
   return { push, work };
 }
 
-test('a push refuses unknown contact details, exports, notes files and databases; its report holds rule and count only', () => {
+test('a push refuses unknown contact details, exports, notes files and databases; its report holds rule, file and line and no found text', () => {
   const w = pushWorld();
   const r = w.push({ 'docs/a.md': `${PHONE}\n${EMAIL}\n${ADDRESS}\n`, 'docs/log.txt': CHAT, 'docs/n.md': NOTE, 'docs/rows.txt': 'INSERT INTO t VALUES (1);\nINSERT INTO t VALUES (2);\nINSERT INTO t VALUES (3);\n', 'docs/app.db': SQLITE });
   assert.deepEqual([...new Set(r.findings.map((f) => f.rule))].sort(), ['database-file', 'message-export', 'private-notes', 'unknown-address', 'unknown-email', 'unknown-phone']);
   const text = pushReport(r).join('\n');
-  for (const s of ['Evergreen', 'corp-mail', 'docs/', 'app.db']) assert.ok(!text.includes(s), `report names ${s}`);
+  for (const s of ['Evergreen', 'corp-mail']) assert.ok(!text.includes(s), `report names ${s}`);
   assert.match(text, /refused: unknown-email x1/);
+  assert.match(text, /at unknown-email history:[0-9a-f]{8}:docs\/a\.md:\d+/);
 });
 
 test('a binary database a push adds is refused by its first bytes', () => {
