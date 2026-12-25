@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A push reads the private list from GitHub and asks the remote for its main at the same time, not one after the other, so the two waits on the network overlap and a normal push is faster by the shorter of them. A failed early read falls back to the separate reads as before.
+
 ## 0.3.0
 
 - The action has a mode for the `public` event and the command `spillproof --on-public owner/name`: a whole-repository audit by the general rules, right after a repository goes public. Without `admin-token` it only reports and fails the run. With an admin token the owner set, a sure find makes the repository private at once, reads it back and writes the time it was public; a doubtful find only reports. The guide says that a found key must be changed and that the token must reach one repository and live in a protected environment.
