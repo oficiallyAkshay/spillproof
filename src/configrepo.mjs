@@ -56,12 +56,12 @@ export function parseConfig(wordsText, exceptionsText = '') {
     if (l.startsWith('re:')) { const p = l.slice(3).trim(); if (p) patterns.push(p); continue; }
     if (!skipped.has(norm(l))) words.push(l);
   }
-  return { words, patterns };
+  return { words, patterns, skipped: [...skipped] };
 }
 
 const readFile = (gh, full, name) => gh(['api', `repos/${full}/contents/${name}`, '-H', 'Accept: application/vnd.github.raw']);
 
-const ONE_CALL = 'query($o:String!,$n:String!){repository(owner:$o,name:$n){isPrivate w:object(expression:"HEAD:words.txt"){...on Blob{text}} x:object(expression:"HEAD:exceptions.txt"){...on Blob{text}}}}';
+const ONE_CALL = 'query($o:String!,$n:String!){repository(owner:$o,name:$n){isPrivate w:object(expression:"HEAD:words.txt"){...on Blob{text}} x:object(expression:"HEAD:exceptions.txt"){...on Blob{text}}} o:repositoryOwner(login:$o){repositories(privacy:PRIVATE,ownerAffiliations:OWNER,first:100){nodes{name} pageInfo{hasNextPage}}}}';
 
 // One call to GitHub for the privacy of the repository and both files, or null when the answer is not the one expected
 // (the three separate reads then give the precise fault).
@@ -90,8 +90,31 @@ function readInOneCall(gh, owner, name, first) {
   try {
     const repo = JSON.parse(r.stdout).data.repository;
     if (!repo || repo.isPrivate !== true || !repo.w || typeof repo.w.text !== 'string') return null;
-    return { words: repo.w.text, exceptions: repo.x && typeof repo.x.text === 'string' ? repo.x.text : '' };
+    const o = JSON.parse(r.stdout).data.o;
+    const conn = o && o.repositories;
+    // More than one page of private repositories: the names come from one listing instead.
+    const names = conn && Array.isArray(conn.nodes) && !(conn.pageInfo && conn.pageInfo.hasNextPage) ? conn.nodes.map((n) => n && n.name) : null;
+    return { words: repo.w.text, exceptions: repo.x && typeof repo.x.text === 'string' ? repo.x.text : '', names };
   } catch { return null; }
+}
+
+// The private repository names of an owner, from one listing (the fallback of the one call).
+function listPrivateNames(gh, owner) {
+  const r = gh(['repo', 'list', owner, '--visibility', 'private', '--limit', '1000', '--json', 'name', '--jq', '.[].name']);
+  return r.status === 0 ? r.stdout.split('\n') : [];
+}
+
+// Private repository names as words: no short name, not the config repository itself, and a term listed in exceptions.txt
+// (with its reason) is taken out, so an ordinary-word name is allowed on purpose.
+export function repoNameWords(names, exceptionsText, owner) {
+  const skipped = new Set(parseConfig('', exceptionsText).skipped);
+  const own = norm(`${owner}-spillproof-config`);
+  const seen = new Set();
+  return (names || []).map((n) => String(n || '').trim()).filter((n) => {
+    const k = norm(n);
+    if (n.length < 3 || k === own || skipped.has(k) || seen.has(k)) return false;
+    seen.add(k); return true;
+  });
 }
 
 // { lines } held in memory, or { rule, why }: each word as a pattern that matches it as it is, each `re:` entry as its own pattern.
@@ -100,14 +123,20 @@ export function readConfigRepo({ gh, owner, first = null }) {
   const full = configRepoName(owner);
   if (!full) return { rule: 'config-repo-missing', why: 'no owner to look for a config repository' };
   const one = readInOneCall(gh, owner, `${owner}-spillproof-config`, first);
-  if (one) { const { words, patterns } = parseConfig(one.words, one.exceptions); return { lines: [...words.map(escapeRe), ...patterns] }; }
+  if (one) {
+    const { words, patterns } = parseConfig(one.words, one.exceptions);
+    const names = repoNameWords(one.names || listPrivateNames(gh, owner), one.exceptions, owner);
+    return { lines: [...new Set([...words, ...names].map(escapeRe)), ...patterns] };
+  }
   const s = inspectRepo(gh, full);
   if (s !== 'private') return stateFault(s);
   const w = readFile(gh, full, 'words.txt');
   if (w.status !== 0) return { rule: 'config-repo-unreadable', why: 'the config repository holds no readable words.txt' };
   const x = readFile(gh, full, 'exceptions.txt');
-  const { words, patterns } = parseConfig(w.stdout, x.status === 0 ? x.stdout : '');
-  return { lines: [...words.map(escapeRe), ...patterns] };
+  const xt = x.status === 0 ? x.stdout : '';
+  const { words, patterns } = parseConfig(w.stdout, xt);
+  const names = repoNameWords(listPrivateNames(gh, owner), xt, owner);
+  return { lines: [...new Set([...words, ...names].map(escapeRe)), ...patterns] };
 }
 
 // Nothing set: the private list command is the one that reads the default repository of the checked repository's owner
