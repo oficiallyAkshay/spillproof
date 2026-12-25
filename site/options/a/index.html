@@ -65,6 +65,7 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,179,71,.45)}70%,100%{box-shadow:0 0 0 14px rgba(255,179,71,0)}}.bh .hl{color:var(--hold)}
 .beat{min-height:80vh}.js.sc .beat .vis{opacity:.4}.js.sc .list div,.js.sc .beat.on .list div{opacity:1;transform:none}
 @media(max-width:860px){.hero{padding-top:5rem}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tile{padding:.6rem}.board{--rx:8deg}}
+.lg{padding:.5rem 1rem 0;font:.74rem var(--mono);color:var(--soft)}.tile small{white-space:nowrap}
 </style></head><body>
 <header><span class="mark" data-mark-slot title="The mark goes here" aria-label="Place for the mark"></span><b>Spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
 
@@ -73,7 +74,7 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 <p class="sub">You build across many repositories, private and public. Spillproof stops the push that would leak, in any of them.</p>
 <div class="cta"><a class="btn" href="#install">Install Spillproof</a><small>MIT · Runs on your machine</small></div></div>
 <div class="stage"><div class="board" id="board"><div class="layer back"></div>
-<div class="layer main"><div class="bh"><span>Sample fleet · 12 repositories</span><span class="hl">3 held, nothing leaked</span></div><div class="tiles" id="rows"></div></div></div></div></div>
+<div class="layer main"><div class="bh"><span>Sample fleet · 12 repositories</span><span class="hl">3 held, nothing leaked</span></div><div class="lg">Solid: private · Dashed: public · Amber: held, it would have leaked</div><div class="tiles" id="rows"></div></div></div></div></div>
 
 <section data-beat><div class="wrap beat"><div><div class="k">1 · The fleet</div><h2>Twelve repositories. Some private, some public. One list of what must never leave.</h2><p>Some stay private. Some go public tomorrow. A public repository with one private name in it is already out.</p></div>
 <div class="vis"><div class="count" id="cnt">0<small> Repos</small></div><div class="dots" id="dots"></div><p class="note"><span style="color:#93a39d">■</span> Private &nbsp; <span style="color:#93a39d">□</span> Public. Amber marks a repository that holds a leak. One list guards both.</p></div></div></section>
