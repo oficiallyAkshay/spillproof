@@ -49,15 +49,18 @@ h1{text-wrap:balance;font:600 clamp(2.4rem,5.2vw,4.4rem)/1.02 var(--ser);letter-
 footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;color:var(--soft);font:.82rem var(--mono)}
 @media(max-width:860px){.hero{grid-template-columns:1fr}.scene{height:24rem}.lab{font-size:26px}.bar{position:static}.pin{padding-top:4.5rem;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);align-content:center;gap:.5rem}.cap{height:11rem}.fig{max-height:56vh;margin:0 auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:1fr}header .r a:not(.btn){display:none}.story{height:480vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}.story{height:auto;padding:5rem 0}.pin{position:static;height:auto;display:block}.cap{height:auto}.cap div{position:static;opacity:1;transform:none;margin-bottom:2rem}.fig{max-width:34rem;margin:0 auto}.readcap{font:600 .9rem var(--mono);color:var(--ink);text-align:center;margin:.5rem 0 0;opacity:0;position:absolute;left:0;right:0;transition:opacity .5s cubic-bezier(.23,1,.32,1)}.fig[data-s="2"] .readcap{opacity:1}.stopcap{opacity:1}.lst{opacity:1}}
+.hero{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;padding:6.5rem 1.6rem 0;max-width:none;overflow:hidden}.hero .c{max-width:46rem}.hero .sub{margin-left:auto;margin-right:auto}.hero .cta{justify-content:center}
+.hubart{margin-top:auto;width:min(66rem,100%);height:auto;max-height:40vh;display:block}.hubart .ring{stroke:#c9c1ab}.hubart .rg{opacity:.35}
+.pin{padding-top:5.5rem;padding-bottom:1rem}.fig{max-height:calc(100vh - 8rem)}
+@media(max-width:860px){.hero{padding-top:5.5rem}.hubart{max-height:31vh}.pin{padding-top:5rem}.fig{max-height:calc(100vh - 14rem)}}
 </style></head><body>
 <header><span class="mark" data-mark-slot title="The mark goes here" aria-label="Place for the mark"></span><b>Spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
 
 <div class="hero"><div class="c">
-<h1>Define private once. <em>No</em> push leaks it.</h1>
-<p class="sub">You build in public and in private, across many repositories. Write what is private once. Spillproof reads every push from this machine against it and stops the one that would leak.</p>
-<div class="cta"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">View on GitHub</a><a class="btn ghost" href="#install">Install</a><a class="btn ghost" href="#try">Try it on a fleet</a><small>MIT · Runs on your machine</small></div></div>
-<div class="scene"><div class="win back"><div class="wb"><i></i><i></i><i></i>&nbsp;Fleet · 30 repositories</div><div class="rl"><div>api<span>Pushed</span></div><div class="x">web<span>Stopped</span></div><div>cli<span>Pushed</span></div><div>docs<span>Pushed</span></div><div>infra<span>Pushed</span></div><div>notes<span>Pushed</span></div></div></div>
-<div class="win front"><div class="wb"><i></i><i></i><i></i>&nbsp;web</div><div class="tm"><span class="d">$ git push origin main</span><br><span class="d">Reading 41 files and 612 commits</span><br><span class="r">Private name  README.md:4</span><br><span class="r">Push stopped.</span><br><span class="d">The other repositories keep shipping.</span></div></div></div></div>
+<h1>Define private once. <em>No&nbsp;push</em> leaks it.</h1>
+<p class="sub">You build in public and in private, across many repositories. Write what is private one time. Every repository answers to it.</p>
+<div class="cta"><a class="btn" href="#install">Install Spillproof</a><small>MIT · Runs on your machine</small></div></div>
+<svg class="hubart" id="hubart" viewBox="-420 -20 840 340" role="img" aria-label="One private list at the centre, with private and public repositories around it. One repository is marked stopped."></svg></div>
 
 <section class="story" id="story"><div class="pin"><div class="cap" id="cap">
 <div class="on"><span class="k">1 · The list</span><h2>You define private. Once.</h2><p>Names of folders, packages and addresses. One list, read from a command you choose. Spillproof never stores it.</p></div>
@@ -79,6 +82,13 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 
 <script>
 const NS='http://www.w3.org/2000/svg';function E(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
+// hero hub
+(function(){const h=document.getElementById('hubart');if(innerWidth<700)h.setAttribute('viewBox','-215 -20 430 340');
+[130,210,290].forEach(r=>E('circle',{class:'ring',cx:0,cy:300,r},h));
+const NN=[[130,3],[210,5],[290,8]];let pub=0,stop;NN.forEach(([r,n],ri)=>{for(let i=0;i<n;i++){const a=Math.PI+(i+.5)/n*Math.PI,x=Math.cos(a)*r,y=300+Math.sin(a)*r;E('line',{x1:0,y1:300,x2:x,y2:y,class:'spoke',style:'opacity:.25'},h);const isP=(pub++%3==2);const c=E('circle',{cx:x,cy:y,r:9,class:'node'+(isP?' pub':'')},h);if(ri==2&&i==5)stop=[x,y,c]}});
+stop[2].setAttribute('class','node hit');E('circle',{cx:stop[0],cy:stop[1],r:18,fill:'none',stroke:'#d9421c','stroke-width':3},h);const l=E('text',{x:stop[0],y:stop[1]-28,'text-anchor':'middle',style:'font:600 20px ui-monospace,Menlo,monospace;fill:#d9421c;paint-order:stroke;stroke:#f5f1e8;stroke-width:6px'},h);l.textContent='Stopped';
+E('rect',{x:-130,y:228,width:260,height:110,rx:12,fill:'#fffdf7',stroke:'#14213d','stroke-width':2},h);const t0=E('text',{x:0,y:254,'text-anchor':'middle',style:'font:600 15px ui-monospace,Menlo,monospace;fill:#5b6478;letter-spacing:.1em'},h);t0.textContent='PRIVATE LIST';
+[['kestrel-ledger',282],['acme-prod',304]].forEach(([w,y])=>{const q=E('text',{x:0,y,'text-anchor':'middle',style:'font:600 20px ui-monospace,Menlo,monospace;fill:#14213d'},h);q.textContent=w})})();
 // story figure
 const f=document.getElementById('fsvg');const gst=document.createElement('style');gst.textContent='#fsvg g{transform-box:view-box;transform-origin:0 0}';document.head.appendChild(gst);[90,170,250].forEach(r=>E('circle',{class:'ring',r},f));
 const N=[];let k=0;const G=[E('g',{},f),E('g',{},f),E('g',{},f)];[[90,4],[170,10],[250,16]].forEach(([r,n],ri)=>{for(let i=0;i<n;i++){const a=i/n*Math.PI*2+ri*.3,x=Math.cos(a)*r,y=Math.sin(a)*r;E('line',{class:'spoke',x1:0,y1:0,x2:x,y2:y},G[ri]);N.push([x,y,k++,ri])}});

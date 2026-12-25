@@ -42,14 +42,19 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 @media(max-height:760px){.dpin{justify-content:flex-start;padding-top:4rem;gap:1rem}.cap{height:8rem}.track{padding:.8rem}.cap h2{font-size:1.5rem}}
 @media(max-width:860px){.held{position:relative;left:0;top:auto;width:100%;transform:none;animation:none;margin-top:1.5rem}.hero{flex-direction:column;align-items:flex-start;justify-content:center}.split,.steps{grid-template-columns:minmax(0,1fr)}.tl{grid-template-columns:7.5rem 1fr}.tl>span{font-size:.7rem;overflow-wrap:anywhere}.bigheld{position:relative;right:auto;top:auto;width:100%;max-width:100%;margin-bottom:.6rem;display:none}.bigheld.on{display:block}.dpin{justify-content:flex-start;padding-top:4.5rem}.clock{font-size:3rem}.cap{height:11rem}.pass{min-height:2.4rem}.cap{height:14rem}.streams:after{background:linear-gradient(rgba(10,15,30,.85),rgba(10,15,30,.85))}header .r a:not(.btn){display:none}.hi{display:none}.day{height:560vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+.hero{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:2rem;padding:6.2rem max(1.6rem,calc((100vw - 72rem)/2 + 1.6rem)) 1.5rem}.hero h1{font-size:clamp(2.4rem,5vw,4.2rem)}.hero .sub{margin-bottom:1.3rem}
+.dayart{margin-top:auto;position:relative;perspective:900px}.bigclock{font:700 clamp(5rem,19vw,17rem)/.9 var(--mono);letter-spacing:-.05em;background:linear-gradient(var(--ink),#3a4468);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:.6rem}
+.ticks{display:flex;align-items:flex-end;gap:3px;height:9rem;transform:rotateX(18deg);transform-origin:50% 100%}.ticks i{flex:1;background:#5d7a35;border-radius:2px 2px 0 0;transform-origin:bottom;animation:tk .5s cubic-bezier(.23,1,.32,1) both}.ticks i.r{background:var(--red);box-shadow:0 0 22px 4px rgba(255,107,91,.55);animation:tk .5s cubic-bezier(.23,1,.32,1) both,glow 2.4s 3.2s infinite}
+@keyframes tk{from{transform:scaleY(0)}to{transform:none}}@keyframes glow{50%{box-shadow:0 0 34px 8px rgba(255,107,91,.8)}}
+.tcap{display:flex;justify-content:space-between;gap:1rem;margin-top:.5rem;font:.78rem var(--mono);color:var(--soft)}.tcap .hold{color:var(--red)}
+@media(max-width:860px){.hero{padding:5.5rem 1.2rem 1.2rem}.ticks{height:4rem;gap:2px}.tcap{font-size:.7rem;flex-wrap:wrap}.tcap .hold{order:3;width:100%}.bigclock{font-size:4.2rem}}
 </style></head><body>
 <header><span class="mark" data-mark-slot title="The mark goes here" aria-label="Place for the mark"></span><b>Spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
 
-<div class="hero"><div class="streams" aria-hidden="true"><div class="pl" id="pl"></div></div>
-<div class="c"><h1>Ship all day. <em>Nothing private</em> gets out.</h1>
-<p class="sub">You push across a fleet of repositories, private and public, with agents writing half of it. Spillproof reads every push against your own private list and holds the one that would leak.</p>
-<div class="cta"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">View on GitHub</a><a class="btn ghost hi" href="#install">Install</a><a class="btn ghost" href="#day">Watch a day</a><small>MIT · Runs on your machine</small></div></div>
-<div class="held"><span style="color:#8c97b8">$ git push origin main</span><br><b>Push to billing held</b><br>private-path  deploy.sh:2<br><span style="color:#8c97b8">The path is not shown. The other repositories keep shipping.</span></div></div>
+<div class="hero"><div class="hc2"><h1>Ship all day. <em>Nothing private</em> gets out.</h1>
+<p class="sub">You push across a fleet of repositories, private and public, with agents writing half of it. Spillproof reads every push and holds the one that would leak.</p>
+<div class="cta"><a class="btn" href="#install">Install Spillproof</a><small>MIT · Runs on your machine</small></div></div>
+<div class="dayart" aria-label="A sample day of pushes. One push is held at 16:42."><div class="bigclock" id="hclock">16:42</div><div class="ticks" id="ticks"></div><div class="tcap"><span>09:00</span><span class="hold">16:42 · one push held, the rest shipped</span><span>18:00</span></div></div></div>
 
 <section class="day" id="day"><div class="dpin"><div class="clock" id="clock">09:00</div>
 <div class="cap" id="cap">
@@ -57,7 +62,7 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 <div><h2>Midday: the pace doubles.</h2><p>Public and private repositories side by side. The private list is the only thing you maintain.</p></div>
 <div><h2>Afternoon: agents finish three features.</h2><p>Each push is read against the list, including the full history. Your home path and customer names are on it.</p></div>
 <div><h2>16:42: one push carries a private path.</h2><p>It is held before it leaves. Nothing else slows down.</p><span class="hc">Push to billing held · private-path deploy.sh:2</span></div>
-<div><h2>End of day: 312 pushes read, 1 held.</h2><p>You did not look at it once.</p></div></div>
+<div><h2>End of day: 312 pushes read, 1 held.</h2><p>Spillproof read every one of them. You kept shipping.</p></div></div>
 <div class="track" id="track"><div class="bigheld" id="bh"><b>Push to billing held</b><br>private-path  deploy.sh:2<br><span>The path is not shown. The others keep shipping.</span></div><div class="rate" id="rate">Pushes per hour <b>20</b></div><div class="pass" id="pass">Private list: <span class="e">/Users/you</span> · <span class="e">acme-billing</span> · <span class="e">10.4.*</span></div></div>
 <div class="cnt"><div>Pushes read<b id="n1">0</b></div><div class="h">Held<b id="n2">0</b></div><div>Leaked<b>0</b></div></div><div class="samp">A sample day. The repositories and numbers are made up.</div></div></section>
 
@@ -74,9 +79,9 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 <footer>Spillproof · MIT · <a href="https://github.com/oficiallyAkshay/spillproof">Open source on GitHub</a></footer>
 
 <script>
-// hero depth: perspective lanes of pushes
-const pl=document.getElementById('pl'),rp="api web app cli docs infra notes billing sdk worker queue auth mailer cron admin mobile".split(' ');
-for(let i=0;i<22;i++){const d=document.createElement('div');d.className='lane'+(i%3==0?' l2':'');d.style.top=(i*4.4)+'%';let s='';for(let j=0;j<40;j++)s+='push '+rp[(i*5+j*3)%rp.length]+' ok   ';const sp=document.createElement('span');sp.textContent=s+s;if(i%2)sp.style.transform='translateX(-25%)';d.appendChild(sp);pl.appendChild(d)}
+// hero ticks and clock
+(function(){const t=document.getElementById('ticks');for(let i=0;i<72;i++){const e=document.createElement('i');const hr=9+i/8,load=1-Math.abs(hr-13.5)/6;e.style.height=(28+load*55+(i*37%17))+'%';e.style.animationDelay=(i*32)+'ms';if(i==62){e.className='r';e.style.height='100%'}t.appendChild(e)}
+const c=document.getElementById('hclock');if(!matchMedia('(prefers-reduced-motion:reduce)').matches){const t0=performance.now();(function f(n){const q=Math.min(1,(n-t0)/2400),m=Math.round(540+(1002-540)*(1-Math.pow(1-q,3)));c.textContent=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');if(q<1)requestAnimationFrame(f)})(t0)}})();
 // day scroll
 const R=[["api · Public",[.04,.4]],["web · Public",[.1,.55]],["cli · Private",[.2,.7],0,1],["billing · Private",[.3,.9],.55,1],["docs · Public",[.45,.95],0,1]];const tr=document.getElementById('track'),F=[];
 R.forEach(([n,[a,b],m,late])=>{const l=document.createElement('div');l.className='tl'+(late?' late':'')+(m?' hl':'');l.innerHTML='<span>'+n+'</span><div class="bar"><div class="fill'+(m?'':' ok')+'"></div>'+(m?'<div class="mk"></div><span class="chip">Held</span>':'')+'</div>';tr.appendChild(l);F.push([l.querySelector('.fill'),a,b,m?l.querySelector('.mk'):null,m]);if(m)window.CH=l.querySelector('.chip')});const RT=document.getElementById('rate'),ES=[...document.querySelectorAll('.e')];const BH=document.getElementById('bh'),CN=document.querySelector('.cnt');const LT=[...document.querySelectorAll('.late')],PS=document.getElementById('pass');
