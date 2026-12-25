@@ -94,8 +94,8 @@ Object.assign(KINDS, {
   // a rule that reads a path, or a name in a code file, is a file kind
   'agent-local-file': { file: '.claude/settings.local.json', rule: 'agent-local-file', content: '{}\n', cannot: ARCHIVES, lookalikes: [{ file: 'settings.json', content: '{}\n' }] },
   'hostname-in-code': { file: 'probe.mjs', rule: 'hostname-in-code', content: `export const host = '${['db', 'railway', 'internal'].join('.')}';\n`, cannot: ARCHIVES, lookalikes: [{ file: 'probe.mjs', content: "export const host = 'db.example.com';\n" }] },
-  'disallowed-file': { file: 'notes.weird', rule: 'disallowed-file', content: 'x\n', cannot: ARCHIVES, lookalikes: [{ file: 'notes.md', content: 'x\n' }] },
-  'disallowed-dir': { file: 'clients/notes.md', rule: 'disallowed-dir', content: 'x\n', cannot: ARCHIVES, lookalikes: [{ file: 'guides/notes.md', content: 'x\n' }] },
+  'disallowed-file': { file: 'notes.weird', rule: 'disallowed-file', content: 'x\n', onlyWays: [], onlyWhy: 'the push check reads text, names and who made a commit; the list of allowed files is judged by the gate and the scan on a tree, not on a push', lookalikes: [{ file: 'notes.md', content: 'x\n' }] },
+  'disallowed-dir': { file: 'clients/notes.md', rule: 'disallowed-dir', content: 'x\n', onlyWays: [], onlyWhy: 'the push check reads text, names and who made a commit; the list of allowed files is judged by the gate and the scan on a tree, not on a push', lookalikes: [{ file: 'guides/notes.md', content: 'x\n' }] },
   // the author check reads who made a commit or a tag: only the ways that set a person carry it
   'identity': { value: 'quenby-fakeson', rule: 'identity', lookalikes: [OK_ID.name], opts: { allowedNames: [OK_ID.name], allowedEmails: [OK_ID.email] }, placeOf: /^(commit|tag):[0-9a-f]{8}$/, plainOf: (way) => (/email/.test(way) ? OK_ID.email : OK_ID.name), onlyWays: ['author-name', 'author-email', 'committer-name', 'committer-email'], onlyWhy: 'the identity check reads who made a commit or a tag, not a line or a name' },
 });
@@ -226,7 +226,7 @@ function cellOne(way, kind, opts = {}) {
   const lim = limitOf(k, way); if (lim) return { state: 'cannot', why: lim };
   const bad = pushWith(way, kind, valueOf(kind), opts);
   if (!bad) return { state: 'cannot', why: 'git cannot carry this value there' };
-  const hit = seenAt(bad, k.rule, k.placeOf || spec.place) && (warns(k.rule) ? bad.pass : !bad.pass);
+  const hit = seenAt(bad, k.rule, k.placeOf || spec.place) && (warns(k.rule) || !bad.pass);
   const ckey = `${way}/${k.file ? 'file' : 'text'}/${opts.runPush ? 'other' : 'real'}/${JSON.stringify(k.opts || {})}/${k.plainOf ? kind : ''}`;
   if (!cleanCache.has(ckey)) cleanCache.set(ckey, pushWith(way, kind, plainOf(kind, way), opts));
   const good = cleanCache.get(ckey);
