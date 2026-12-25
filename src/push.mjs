@@ -205,6 +205,8 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   const scan = makeTextScanner({ patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } });
   const add = (rule, file, line = 0) => findings.push({ rule, file, line });
   const scanLine = (file, line, text) => { for (const r of scan(text, file)) add(r, file, line); };
+  // A file name read as text: what it finds is the name itself, so the name is not printed (redactNames).
+  const scanName = (file, text) => { for (const r of scan(text, file)) findings.push({ rule: r, file, line: 0, named: true }); };
   // The text of a picture's metadata and of every file inside an archive, as the files a push adds. `nameTexts` is filled by the caller's scope.
   let packedTexts = null;
   function readPacked(id, buf, depth) {
@@ -217,7 +219,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
     if (arc.unreadable) { add('history-unreadable', id); return; }
     for (const f of arc.files) {
       const label = `${id}!${f.name}`;
-      scanLine(label, 0, f.name); packedTexts.push([label, f.name]);
+      scanName(label, f.name); packedTexts.push([label, f.name, true]);
       const byName = nameRule(f.name); if (byName) add(byName, label);
       const byBytes = bytesRule(f.data); if (byBytes) add(byBytes, label);
       if (isOtherPacked(f.data)) add('history-unreadable', label);
@@ -319,7 +321,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
           for (const [meta, file] of sec.raw) {
             if (meta.split(' ')[4][0] === 'D' || seen.has(file) || !isNew(file)) continue;
             seen.add(file); placesRead.add(file);
-            scanLine(`history:${label}:${file}`, 0, file); nameTexts.push([`history:${label}:${file}`, file]);
+            scanName(`history:${label}:${file}`, file); nameTexts.push([`history:${label}:${file}`, file, true]);
             const byName = nameRule(file); if (byName) add(byName, `history:${label}:${file}`);
           }
           const texts = new Map(); const binary = []; const addedBy = new Map();
@@ -342,7 +344,13 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       const bin = readBlobs(dir, [...new Set(blobs.map((x) => x[1]))]);
       for (const [id, oid] of blobs) { const r = bytesRule(bin.get(oid)); if (r) add(r, id); readPacked(id, bin.get(oid), 0); }
       // gitleaks does not read file names either: the private list meets them, and the lines of a merge, as plain text.
-      if (nameTexts.length) { const nf = textFindings(nameTexts, env, extraToml); if (nf.fault) return fail(nf.fault); findings.push(...nf.findings.map((f) => (f.file.startsWith('history:') && nameTexts.some(([l, t]) => l === f.file && t === l.replace(/^history:[0-9a-f]{8}:/, '')) ? { ...f, named: true } : f))); }
+      // A text that is a file name marks its findings as named; the lines of a merge and a picture's metadata keep their file.
+      for (const names of [true, false]) {
+        const part = nameTexts.filter((x) => Boolean(x[2]) === names);
+        if (!part.length) continue;
+        const nf = textFindings(part.map(([l, t]) => [l, t]), env, extraToml); if (nf.fault) return fail(nf.fault);
+        findings.push(...nf.findings.map((f) => (names && f.file.startsWith('history:') ? { ...f, named: true } : f)));
+      }
       // Secrets: gitleaks over the same commits.
       const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
       const outDir = opts.findingsDir || defFindingsDir(env);
@@ -358,7 +366,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
 
   function finish(extra = {}) {
     const seen = new Set(); const dedup = [];
-    for (const f of findings) { const k = `${f.rule}\0${f.file}\0${f.line}`; if (!seen.has(k)) { seen.add(k); dedup.push(f); } }
+    for (const f of findings) { const k = `${f.rule}\0${f.file}\0${f.line}`; if (!seen.has(k)) { seen.add(k); dedup.push(f); } else if (f.named) { const d = dedup.find((g) => `${g.rule}\0${g.file}\0${g.line}` === k); d.named = true; } }
     dedup.splice(0, dedup.length, ...redactNames(dedup).filter((f, i, a) => a.findIndex((g) => g.rule === f.rule && g.file === f.file && g.line === f.line) === i));
     dedup.sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line);
     // A doubtful rule warns and lets the push pass; a pack the repository turned off is not read.
@@ -387,7 +395,7 @@ const STRUCTURAL = new Set(['old-history', 'history-unreadable']);
 export function redactNames(findings) {
   const hidden = new Set();
   const fileOf = (f) => /^(history:[0-9a-f]{8}):(.*)$/s.exec(f.file);
-  for (const f of findings) { const m = fileOf(f); if (m && (f.line === 0 || f.named) && !STRUCTURAL.has(f.rule) && nameRule(m[2]) !== f.rule) hidden.add(f.file); }
+  for (const f of findings) { const m = fileOf(f); if (m && f.named && !STRUCTURAL.has(f.rule) && nameRule(m[2]) !== f.rule) hidden.add(f.file); }
   return findings.map((f) => {
     const m = fileOf(f);
     if (m && (hidden.has(f.file) || f.named)) return { rule: f.rule, file: `${m[1]}:(file name)`, line: f.named ? 0 : f.line };

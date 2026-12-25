@@ -193,8 +193,8 @@ test('a refused push names the rule, file and line of each finding and never the
 });
 
 test('the report of a result keeps rule, file and line, hides a name that is the finding, and cuts a long list', () => {
-  const f = (rule, file, line = 0) => ({ rule, file, line });
-  const found = [f('private-word', 'history:abcdef12:secret-name.md'), f('private-ip', 'history:abcdef12:secret-name.md', 3), f('private-word', 'branch:refs/heads/secret-name', 1), f('private-notes', 'history:abcdef12:MEMORY.md'), f('old-history', 'ref:refs/heads/x'), f('aws-access-token', 'history:abcdef12:a.mjs', 4)];
+  const f = (rule, file, line = 0, named) => ({ rule, file, line, ...(named ? { named } : {}) });
+  const found = [f('private-word', 'history:abcdef12:secret-name.md', 0, true), f('private-word', 'history:abcdef12:merged.md'), f('private-ip', 'history:abcdef12:secret-name.md', 3), f('private-word', 'branch:refs/heads/secret-name', 1), f('private-notes', 'history:abcdef12:MEMORY.md'), f('old-history', 'ref:refs/heads/x'), f('aws-access-token', 'history:abcdef12:a.mjs', 4)];
   const res = { faults: [], findings: redactNames(found), warnings: [], scanned: 1 };
   const t = pushReport(res).join('\n');
   assert.ok(!t.includes('secret-name'), t);
@@ -202,6 +202,7 @@ test('the report of a result keeps rule, file and line, hides a name that is the
   assert.match(t, /at private-word branch:\(name\)$/m);
   assert.match(t, /at aws-access-token history:abcdef12:a\.mjs:4/);
   assert.match(t, /at private-notes history:abcdef12:MEMORY\.md/);
+  assert.match(t, /at private-word history:abcdef12:merged\.md$/m);
   assert.match(t, /at old-history ref:refs\/heads\/x$/m);
   const many = pushReport({ ...res, findings: Array.from({ length: 250 }, (_, i) => f('private-ip', 'history:abcdef12:x.mjs', i + 1)) });
   assert.ok(many.some((l) => /and 50 more/.test(l)));
