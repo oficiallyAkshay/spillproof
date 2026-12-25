@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readConfigured } from '../src/privaterules.mjs';
 import { configRepoName, ownerOfUrl, setupConfigRepo, readConfigRepo, withDefaultList, parseConfig } from '../src/configrepo.mjs';
 
 // Made-up names only. The fake gh keeps a small in-memory GitHub.
@@ -106,7 +107,7 @@ test('with nothing set the list command reads the default repository; a set comm
   assert.deepEqual(r.lines, [SECRET.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), '^zzpat\\d+$']);
   const d = withDefaultList({ opts: {}, env: {}, remoteUrl: `git@github.com:${OWNER}/app.git`, gh: g.gh, cli: '/x/spillproof.mjs', node: '/x/node' });
   assert.equal(d.opts.privateListCommand, `'/x/node' '/x/spillproof.mjs' --config-list ${OWNER}`);
-  assert.ok(!JSON.stringify(d).includes(SECRET)); // the command names the owner, never a word
+  assert.ok(!d.opts.privateListCommand.includes(SECRET)); // the command names the owner, never a word
   const kept = withDefaultList({ opts: { privateListCommand: 'echo x' }, env: {}, remoteUrl: `https://github.com/${OWNER}/app`, gh: () => { throw new Error('no call'); } });
   assert.equal(kept.opts.privateListCommand, 'echo x');
 });
@@ -127,4 +128,14 @@ test('a scan with the default command refuses the private word and prints none o
   assert.ok(res.findings.some((f) => f.rule === 'private-word'));
   assert.ok(!JSON.stringify(res).toLowerCase().includes(SECRET.toLowerCase()));
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a push uses the lines already read from the config repository and does not read it again through the command', () => {
+  const g = fakeGh({ repo: 'private', files: { 'words.txt': `${SECRET}\n` } });
+  const d = withDefaultList({ opts: {}, env: {}, remoteUrl: `https://github.com/${OWNER}/app`, gh: g.gh, cli: '/x/spillproof.mjs', node: '/x/node' });
+  assert.equal(g.st.calls.length, 3); // the private check, words.txt, exceptions.txt: once
+  assert.equal(d.opts.privateLines.length, 1);
+  // the command is a program that cannot answer: held lines still give the list
+  const r = readConfigured({ command: 'exit 3', lines: d.opts.privateLines }, {});
+  assert.deepEqual(r.lines, d.opts.privateLines);
 });

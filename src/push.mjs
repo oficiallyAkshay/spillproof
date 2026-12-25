@@ -155,7 +155,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   // The plain private list from the owner's command (SPILLPROOF_PRIVATE_LIST_COMMAND): gitleaks matches it, in memory. No answer stops the push.
   const command = ci ? '' : opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
   const sources = ci ? [] : opts.privateSources || [];
-  const plain = readConfigured({ command, sources }, env);
+  const plain = readConfigured({ command, sources, lines: ci ? undefined : opts.privateLines }, env);
   if (plain?.fault) return fail(plain.fault);
   const inside = sourceInRepo(sources, dir);
   if (inside) return fail(inside);
