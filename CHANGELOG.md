@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A commit check reads the private list in one call to GitHub while it reads the staged changes, and uses those lines in memory instead of starting the list command. A list that cannot be read lets the commit go on with a warning, as before.
+
 - A push of a branch that takes in main is no longer refused for text the remote's main already holds. A merge is read for what is new against every parent; each parent the remote lacks is still read by itself, so text that only the merge adds, or that an unpushed side brings, still stops the push. The private list and the gitleaks rules now also read what a merge itself adds; gitleaks reads no merge, so before, a private word added in one went out.
 - The commit check now runs the text rules only the push check ran (`owner-remark`, `ticket-id`, `private-repo-name`) and names the file and line, so the author hears of a finding at the commit and not only when the push is refused. In a merge it reads only the lines the other side lacks.
 - A push reads the private list from GitHub and asks the remote for its main at the same time, not one after the other, so the two waits on the network overlap and a normal push is faster by the shorter of them. A failed early read falls back to the separate reads as before.

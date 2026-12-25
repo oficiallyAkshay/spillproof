@@ -124,3 +124,12 @@ test('the CI check takes a repository\'s own public rules file in place of the d
   assert.equal(run([]).status, 1, 'the default rules refuse the address');
   assert.equal(run(['--rules', own]).status, 0, 'a rules file with no address rule lets it through');
 });
+
+test('pre-commit and commit-msg use the lines of the private list already held in memory, with no command to run', () => {
+  const d = repo(); const opts = { privateLines: [WORD] };
+  stage(d, `// ${WORD}\n`);
+  const a = runPreCommit({ dir: d, opts, env });
+  assert.equal(a.code, 1); assert.ok(a.lines.some((l) => l.startsWith('private-word ')));
+  const f = path.join(d, 'msg'); fs.writeFileSync(f, `note ${WORD}\n`);
+  assert.equal(runCommitMsg({ dir: d, file: f, opts, env, read: (p) => fs.readFileSync(p, 'utf8') }).code, 1);
+});
