@@ -60,7 +60,20 @@ h1{text-wrap:balance;font-size:clamp(2.2rem,4.6vw,3.7rem);line-height:1.03;margi
 .scene{grid-auto-rows:1fr;align-content:stretch}.scene .card{display:flex;flex-direction:column;justify-content:center}.scene .card.list{justify-content:flex-start}.scene .card.list .chips{flex:1;align-content:center;justify-content:center}.chips{gap:.9rem;padding:2rem 1.4rem}.chips span{font-size:1.15rem;padding:.7rem 1.1rem}.tt{font-size:1rem}
 .js .why,.js .ts{display:none}.js .card.stop .why{display:block;transform:translateZ(46px);box-shadow:inset 3px 0 0 var(--hold),0 18px 30px -12px rgba(0,0,0,.9)}.js .card.stop .ts{display:inline}.tw{display:none}.js .card:not(.stop) .tw{display:inline}
 .card.stop{border-color:#6a4f1f}.card.stop .sr i{background:var(--hold);box-shadow:none}.card.stop .sr s{color:var(--hold)}
-.js .card.list.dim{opacity:.55}
+.js .card.list.dim{filter:brightness(.7)}
+
+.scene{position:relative;transform-style:preserve-3d}
+.bgf{position:absolute;inset:-6% -4% -6% -4%;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;transform:translateZ(-160px) rotateX(16deg) scale(1.08);transform-origin:50% 100%;opacity:.5;pointer-events:none;z-index:0;transition:opacity .6s,transform .6s}
+.bgf i{border:1px dashed #33403b;border-radius:6px;background:#141b19;transition:background .5s,border-color .5s,box-shadow .5s}
+.bgf i.h{background:#2a2112;border-color:var(--hold)}
+.scene .card{position:relative;z-index:1}
+.js .card.stop{transform:translateZ(90px) scale(1.04);border-color:var(--hold);background:#11100b;box-shadow:0 0 0 1px rgba(255,179,71,.5),0 40px 80px -20px rgba(0,0,0,.95),0 0 70px -10px rgba(255,179,71,.35)}
+.js .card.stop .term{border-color:#6a4f1f;background:#050706}
+.js .card.stop .tt{font-size:1.08rem}
+.js .scene.stopped .card.list{opacity:1;filter:brightness(.5);transform:translateZ(-120px) rotateX(10deg) scale(.96)}
+.js .scene.stopped .bgf{opacity:.9;transform:translateZ(-200px) rotateX(20deg) scale(1.1)}
+.rf{display:none}.js .card.stop .rf{display:inline;color:var(--hold);font-weight:700}
+@media(max-width:860px){.bgf{gap:8px;grid-template-columns:repeat(3,1fr);inset:-3% -2%}.js .card.stop{transform:translateZ(40px) scale(1.01)}.js .card.stop .tt{font-size:.8rem}}
 
 .push{padding:3rem 0 5rem}
 .ph{margin-bottom:1.5rem}
@@ -105,10 +118,10 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 <section class="story" id="story"><div class="wrap sticky"><div><div class="k">1 · How it works</div><h2>Say it once. Every push is checked.</h2>
 <div class="caps" id="caps" aria-live="polite"><p class="cap on">You keep a private list: the names, codenames and addresses that must never reach a public place. You write it <b>once</b>.</p><p class="cap">Later, in a repository called <b>notes</b>, you push as you always do.</p><p class="cap">Spillproof <b>stops it</b>, and says why in plain words: a name from your list is in an old commit.</p></div>
 <div class="dots" id="dots"><i class="on"></i><i></i><i></i></div></div>
-<div class="scene" id="scene">
+<div class="scene" id="scene"><div class="bgf" id="bgf" aria-hidden="true"></div>
 <div class="card list" id="list"><h3>Your private list</h3><div class="chips"><span>A client name</span><span>A project codename</span><span id="hit">An old product name</span><span>An internal address</span></div></div>
 <div class="card pcard" id="pushcard"><div class="sr"><i></i><span>notes</span><u>Public</u><s id="st">Checking</s></div><div class="term"><div class="tb"><i></i><i></i><i></i><span>notes · terminal</span></div><pre class="tt"><span class="d">$ </span>git push origin main
-<span class="tw d">spillproof: checking this push...</span><span class="ts">spillproof: push refused, nothing left your machine
+<span class="tw d">spillproof: checking this push...</span><span class="ts"><span class="rf">spillproof: push refused</span>, nothing left your machine
 <span class="why">README.md, line 22: a name from your private list is in an old commit. Take it out of the history, then push again.</span></span></pre></div></div>
 </div></div></section>
 
@@ -130,14 +143,15 @@ if(!calm)document.documentElement.classList.add('js');
 const R=[["api","Private"],["app","Private"],["notes","Public","a name from your list is in the history"],["dots","Private"],["billing","Public","a name from your list is in billing/config.yml"],["site","Public"],["infra","Public","a private address is in infra/hosts.txt"],["scripts","Private"],["lab","Public"],["cli","Public"],["docs","Public"],["sandbox","Private"]];
 const tiles=document.getElementById('tiles');
 R.forEach(([n,k,f])=>{const t=document.createElement('div');t.className='tile'+(k=='Public'?' pub':'')+(f?' held':'');t.innerHTML=n+'<small>'+(f?'Held':k)+'</small>';tiles.appendChild(t)});
+document.getElementById('bgf').innerHTML=R.map(r=>'<i'+(r[2]?' class="h"':'')+'></i>').join('');
 const board=document.getElementById('board');
 if(!calm){let q=0;const f=()=>{q=0;board.style.setProperty('--p',Math.min(1,scrollY/(innerHeight*.75)).toFixed(3))};addEventListener('scroll',()=>{q||(q=requestAnimationFrame(f))},{passive:true})}
 const sleep=ms=>new Promise(r=>setTimeout(r,calm?0:ms));
 const story=document.getElementById('story'),caps=[...document.querySelectorAll('#caps .cap')],dots=[...document.querySelectorAll('#dots i')],pc=document.getElementById('pushcard'),hit=document.getElementById('hit'),st=document.getElementById('st'),lst=document.getElementById('list');
-let cur=-1;function step(n){if(n==cur)return;cur=n;caps.forEach((c,i)=>c.classList.toggle('on',i==n));dots.forEach((d,i)=>d.classList.toggle('on',i<=n));pc.classList.toggle('show',n>=1);pc.classList.toggle('stop',n>=2);lst.classList.toggle('dim',n==1);hit.classList.toggle('flag',n>=2);st.textContent=n>=2?'Held':'Checking'}
+let cur=-1;function step(n){if(n==cur)return;cur=n;caps.forEach((c,i)=>c.classList.toggle('on',i==n));dots.forEach((d,i)=>d.classList.toggle('on',i<=n));pc.classList.toggle('show',n>=1);pc.classList.toggle('stop',n>=2);lst.classList.toggle('dim',n==1);hit.classList.toggle('flag',n>=2);document.getElementById('scene').classList.toggle('stopped',n>=2);st.textContent=n>=2?'Held':'Checking'}
 if(!calm){const u=()=>{const r=story.getBoundingClientRect(),p=-r.top/(r.height-innerHeight);story.style.setProperty('--q',Math.max(0,Math.min(1,p)).toFixed(3));step(p<.3?0:p<.62?1:2)};addEventListener('scroll',u,{passive:true});addEventListener('resize',u);u()}else{pc.classList.add('show','stop');hit.classList.add('flag');st.textContent='Held'}
 const fleet=document.getElementById('fleet'),cnt=document.getElementById('cnt'),go=document.getElementById('go');
-const rowEls=R.map(([n,k,f])=>{const d=document.createElement('div');d.className='r';d.innerHTML='<i></i><span>'+n+'</span><u>'+k+'</u><s>Waiting</s>'+(f?'<p>Held: '+f+'</p>':'');fleet.appendChild(d);return d});
+const rowEls=R.map(([n,k,f])=>{const d=document.createElement('div');d.className='r';d.innerHTML='<i></i><span>'+n+'</span><u>'+k+'</u><s>Waiting</s>'+(f?'<p>'+f+'</p>':'');fleet.appendChild(d);return d});
 const show=(a,b)=>cnt.innerHTML='<span class="go">'+a+' pushed</span>, <span class="hd">'+b+' held</span>, 0 leaked';
 show(0,0);let tok=0;
 async function pushAll(){const me=++tok;go.disabled=true;let a=0,b=0;show(0,0);

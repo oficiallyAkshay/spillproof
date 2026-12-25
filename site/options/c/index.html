@@ -15,7 +15,7 @@ h1{font:700 clamp(2.4rem,5vw,4.2rem)/1 var(--sans);letter-spacing:-.035em;margin
 /* windows */
 .win{border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),8px 8px 0 -2px #121a36,8px 8px 0 -1px #2a345d,var(--lift)}
 .tb{display:flex;align-items:center;gap:.4rem;padding:.55rem .8rem;border-bottom:1px solid var(--line);font:.72rem var(--mono);color:var(--soft)}.tb i{width:.6rem;height:.6rem;border-radius:50%;background:#3a4568}.tb .tt{margin-left:.4rem}.tb .tm{margin-left:auto}
-.fleetwrap{position:relative}
+.fleetwrap{position:relative}.samp{padding:.25rem .9rem 0;font:.66rem var(--mono);letter-spacing:.04em;color:var(--soft);opacity:.8}
 .rows{padding:.3rem 0}
 .row{display:grid;grid-template-columns:minmax(0,1fr) 4.6rem 2.6rem 6.2rem;align-items:center;gap:.6rem;padding:.55rem .9rem;font:.84rem/1.3 var(--mono);max-height:3rem;overflow:hidden;transition:max-height .6s var(--ease),opacity .6s var(--ease),padding .6s var(--ease),background-color .5s var(--ease);animation:rin .55s var(--ease) backwards;animation-delay:calc(var(--i)*70ms)}
 .row+.row{border-top:1px solid rgba(42,52,93,.55)}
@@ -27,7 +27,7 @@ h1{font:700 clamp(2.4rem,5vw,4.2rem)/1 var(--sans);letter-spacing:-.035em;margin
 .row{position:relative}.row .n{display:inline-block}
 .row.new{animation:rdrop .9s var(--ease) both;background:rgba(200,241,105,.08)}
 @keyframes rdrop{from{opacity:0;transform:translateY(-26px)}to{opacity:1;transform:none}}
-.row.hold{transform:translateX(-8px) scale(1.015);z-index:2;border-radius:8px;box-shadow:0 12px 22px -8px rgba(0,0,0,.8),0 0 0 1px rgba(255,107,91,.55);background:#2d1a26}
+.row.hold{z-index:2;border-radius:8px;box-shadow:0 10px 24px -8px rgba(0,0,0,.8),0 0 0 1px rgba(255,107,91,.7),0 0 26px rgba(255,107,91,.22);background:#3a1c2a}
 .row.bumpa .n{animation:bmpa .6s var(--ease)}.row.bumpb .n{animation:bmpb .6s var(--ease)}
 @keyframes bmpa{0%{color:var(--lime);transform:translateY(-3px)}100%{color:var(--soft);transform:none}}
 @keyframes bmpb{0%{color:var(--lime);transform:translateY(-3px)}100%{color:var(--soft);transform:none}}
@@ -50,9 +50,10 @@ h1{font:700 clamp(2.4rem,5vw,4.2rem)/1 var(--sans);letter-spacing:-.035em;margin
 .htop{display:flex;flex-direction:column;align-items:center}.hclock{display:flex;align-items:baseline;justify-content:center;gap:1.2rem;flex-wrap:wrap;font:700 clamp(3.4rem,7vw,6rem)/1 var(--mono);letter-spacing:-.04em;margin-bottom:1rem}.hclock .hn{font:600 clamp(1rem,1.6vw,1.3rem) var(--mono);letter-spacing:0;color:var(--soft)}.hclock .hn b{color:var(--lime);font-size:1.5em}
 .hero .cta{justify-content:center}.hero .sub{margin-left:auto;margin-right:auto}
 .heroart{width:100%;max-width:58rem;text-align:left}
-.stage{--hang:8.6rem}.heroart{--hang:0rem}
-.heroart .stage{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.2rem;align-items:start}.heroart .list{align-self:start}
+.stage{--hang:8.6rem}.heroart{--hang:8.6rem}
+.heroart .stage{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.2rem;align-items:start;margin-bottom:var(--hang)}.heroart .list{align-self:start}
 .heroart .tb span{white-space:nowrap}.heroart .chips{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:.9rem}.heroart .chip{white-space:nowrap}
+@media(min-width:861px) and (max-height:1000px){.hero{padding-top:4.6rem;gap:1.3rem;padding-bottom:1.5rem}.hclock{font-size:4rem;margin-bottom:1rem}.hero .sub{margin-top:.6rem;margin-bottom:1rem}.heroart{--hang:4.6rem}}
 @media(max-width:760px){.heroart .stage{grid-template-columns:minmax(0,1fr);gap:.8rem}.heroart .chips{flex-direction:row;flex-wrap:wrap;align-items:flex-start}}
 
 /* day */
@@ -89,9 +90,8 @@ noscript p{max-width:42rem;margin:6rem auto 0;padding:0 1.6rem;color:var(--soft)
 @media(max-width:1020px){.dpin,.moments li{grid-template-columns:minmax(0,17rem) minmax(0,1fr);gap:1.6rem}.dpin .stage,.moments .stage{grid-template-columns:minmax(0,1fr);}.dpin .list,.moments .list{display:none}.dpin .list,.moments .list{display:block}.dpin .stage,.moments .stage{--hang:8.6rem}}
 @media(max-width:860px){
  .win{box-shadow:inset 0 1px 0 rgba(255,255,255,.09),5px 5px 0 -2px #121a36,5px 5px 0 -1px #2a345d,var(--lift)}
- .callout{position:relative;left:auto;right:auto;top:auto;margin-top:.5rem;transform:translateY(8px)}.heroart,.stage,.dpin .stage,.moments .stage{--hang:0rem}
+ .lk{display:none}.callout{position:relative;left:auto;right:auto;top:auto;margin-top:.5rem;transform:translateY(8px)}.heroart,.stage,.dpin .stage,.moments .stage{--hang:0rem}
  .chips,.dpin .chips{flex-wrap:wrap;gap:.3rem}.chip,.dpin .chip{font-size:.64rem;padding:.2rem .4rem;white-space:nowrap}
- .row.hold{transform:translateX(-3px) scale(1.01)}
  .hero{gap:1.4rem;min-height:0;padding:5.2rem 1.2rem 1.5rem}.heroart{--hang:0rem}.hclock{font-size:2.8rem;gap:.6rem}
  .row{grid-template-columns:minmax(0,1fr) 3.6rem 1.8rem 5.2rem;gap:.4rem;padding:.45rem .7rem}.row .nm{font-size:.88rem}.row .vis{font-size:.68rem}.st{font-size:.72rem;gap:.35rem}
  .term pre{font-size:.7rem;line-height:1.45;padding:.5rem .7rem .6rem}
@@ -149,7 +149,7 @@ const MOM=[
 const E=s=>s;
 const row=(i)=>'<div class="row" style="--i:'+i+'"><span class="nm">'+REPOS[i][0]+'</span><span class="vis">'+REPOS[i][1]+'</span><span class="n"></span><span class="st"><b></b><em></em></span></div>';
 const callout='<div class="win term callout" aria-label="Spillproof output for a held push"><div class="tb"><i></i><i></i><i></i><span class="tt">Terminal · docs-site</span></div><pre><span class="d">$ git push origin main</span>\n<span class="rd">private-path</span> scripts/deploy.sh:2  home folder path found. It holds a user name from your machine. Use a relative path or a placeholder user.\n<span class="rd">FAIL (1 finding)</span></pre></div>';
-const fleet=(withCall)=>'<div class="fleetwrap"><div class="win fleet"><div class="tb"><i></i><i></i><i></i><span class="tt">Fleet</span><span class="tm"><span data-clk></span> · <span data-read></span></span></div><div class="rows">'+REPOS.map((_,i)=>row(i)).join('')+'</div><div class="ft"><b data-held></b></div></div>'+(withCall?callout:'')+'</div>';
+const fleet=(withCall)=>'<div class="fleetwrap"><div class="win fleet"><div class="tb"><i></i><i></i><i></i><span class="tt">Pushes from this machine</span></div><div class="samp">sample repositories</div><div class="rows">'+REPOS.map((_,i)=>row(i)).join('')+'</div><div class="ft"><b data-held></b></div></div>'+(withCall?callout:'')+'</div>';
 const list=()=>'<div class="win list"><div class="tb"><i></i><i></i><i></i><span class="tt">Private list</span><span class="tm" data-lc></span></div><div class="chips">'+LIST.map(x=>'<span class="chip">'+x[0]+'</span>').join('')+'</div></div>';
 const stage=(withList,nc)=>'<div class="stage">'+(withList?list():'')+fleet(!nc)+'</div>';
 const reduce0=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -173,7 +173,7 @@ function setStep(el,s){ // s 1..5
  const lc=el.querySelector('[data-lc]');if(lc)lc.textContent=LIST.filter(x=>x[1]<=s).length+' entries';link(el)}
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
 // hero
-const ha=document.getElementById('heroart');ha.innerHTML=stage(true,true);const hs=ha.firstChild,hk=document.getElementById('hclk'),hc=document.getElementById('hcnt');
+const ha=document.getElementById('heroart');ha.innerHTML=stage(true);const hs=ha.firstChild,hk=document.getElementById('hclk'),hc=document.getElementById('hcnt');
 const hstep=n=>{setStep(hs,n);hk.textContent=TIMES[n-1];tween(hc,String(COUNTS[n-1].reduce((a,b)=>a+b,0)))};
 hstep(reduce?4:1);if(!reduce)setTimeout(()=>hstep(4),1500);
 // pinned day
