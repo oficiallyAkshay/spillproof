@@ -104,7 +104,7 @@ test('a public config repository stops setup, the reader and every check', () =>
 test('with nothing set the list command reads the default repository; a set command keeps its own way', () => {
   const g = fakeGh({ repo: 'private', files: { 'words.txt': `# c\n${SECRET}\nre:^zzpat\\d+$\nskipme\n`, 'exceptions.txt': 'skipme | safe to publish\n' } });
   const r = readConfigRepo({ gh: g.gh, owner: OWNER });
-  assert.deepEqual(r.lines, [SECRET.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), '^zzpat\\d+$']);
+  assert.deepEqual(r.lines, [SECRET.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), SECRET2, '^zzpat\\d+$']); // SECRET2 is a private repository name
   const d = withDefaultList({ opts: {}, env: {}, remoteUrl: `git@github.com:${OWNER}/app.git`, gh: g.gh, cli: '/x/spillproof.mjs', node: '/x/node' });
   assert.equal(d.opts.privateListCommand, `'/x/node' '/x/spillproof.mjs' --config-list ${OWNER}`);
   assert.ok(!d.opts.privateListCommand.includes(SECRET)); // the command names the owner, never a word
@@ -133,8 +133,8 @@ test('a scan with the default command refuses the private word and prints none o
 test('a push uses the lines already read from the config repository and does not read it again through the command', () => {
   const g = fakeGh({ repo: 'private', files: { 'words.txt': `${SECRET}\n` } });
   const d = withDefaultList({ opts: {}, env: {}, remoteUrl: `https://github.com/${OWNER}/app`, gh: g.gh, cli: '/x/spillproof.mjs', node: '/x/node' });
-  assert.equal(g.st.calls.length, 4); // the one-call try, then the private check, words.txt, exceptions.txt: once
-  assert.equal(d.opts.privateLines.length, 1);
+  assert.equal(g.st.calls.length, 5); // the one-call try, then the private check, words.txt, exceptions.txt, the names: once
+  assert.equal(d.opts.privateLines.length, 2);
   // the command is a program that cannot answer: held lines still give the list
   const r = readConfigured({ command: 'exit 3', lines: d.opts.privateLines }, {});
   assert.deepEqual(r.lines, d.opts.privateLines);
@@ -144,12 +144,12 @@ test('the private list is read in one call to GitHub, and a public repository fa
   const calls = [];
   const reply = (priv) => (args) => {
     calls.push(args[1]);
-    if (args[1] === 'graphql') return { status: 0, stdout: JSON.stringify({ data: { repository: { isPrivate: priv, w: { text: `${SECRET}\nre:^zz[0-9]+\n` }, x: null } } }), stderr: '' };
+    if (args[1] === 'graphql') return { status: 0, stdout: JSON.stringify({ data: { repository: { isPrivate: priv, w: { text: `${SECRET}\nre:^zz[0-9]+\n` }, x: null }, o: { repositories: { nodes: [{ name: SECRET2 }, { name: 'ab' }], pageInfo: { hasNextPage: false } } } } }), stderr: '' };
     return { status: 0, stdout: 'false', stderr: '' };
   };
   const r = readConfigRepo({ gh: reply(true), owner: OWNER });
   assert.deepEqual(calls, ['graphql']);
-  assert.equal(r.lines.length, 2);
+  assert.equal(r.lines.length, 3); // the word, the pattern and the private repository name (a name of 2 letters is left out)
   calls.length = 0;
   const p = readConfigRepo({ gh: reply(false), owner: OWNER });
   assert.equal(p.rule, 'config-repo-public');
@@ -158,15 +158,43 @@ test('the private list is read in one call to GitHub, and a public repository fa
 
 test('an answer already read is used as the one call: no second call to GitHub, and a failed answer falls back to the separate reads', () => {
   const g = fakeGh({ repo: 'private', files: { 'words.txt': `${SECRET}\n`, 'exceptions.txt': '' } });
-  const first = { status: 0, stdout: JSON.stringify({ data: { repository: { isPrivate: true, w: { text: `${SECRET2}\n` }, x: { text: '' } } } }), stderr: '' };
+  const first = { status: 0, stdout: JSON.stringify({ data: { repository: { isPrivate: true, w: { text: `${SECRET2}\n` }, x: { text: '' } }, o: { repositories: { nodes: [], pageInfo: { hasNextPage: false } } } } }), stderr: '' };
   const r = readConfigRepo({ gh: g.gh, owner: OWNER, first });
   assert.deepEqual(r.lines, [SECRET2]);
   assert.equal(g.st.calls.length, 0);
   const r2 = readConfigRepo({ gh: g.gh, owner: OWNER, first: { status: 127, stdout: '', stderr: '' } });
-  assert.deepEqual(r2.lines, [SECRET]);
+  assert.deepEqual(r2.lines, [SECRET, SECRET2]); // SECRET2 is a private repository name from the listing
 });
 
 test('startConfigRead gives no answer for an address that is not on GitHub', async () => {
   const { startConfigRead } = await import('../src/configrepo.mjs');
   assert.equal(await startConfigRead({ remoteUrl: '/tmp/some/folder' }), null);
+});
+
+test('private repository names join words.txt from the same one call, and exceptions.txt with a reason takes an ordinary-word name out', () => {
+  const calls = [];
+  const names = [SECRET, 'notes', `${OWNER}-spillproof-config`, 'Notes'];
+  const gh = (args) => {
+    calls.push(args[1]);
+    return { status: 0, stderr: '', stdout: JSON.stringify({ data: {
+      repository: { isPrivate: true, w: { text: 'zzword\n' }, x: { text: 'notes\tan ordinary word\n' } },
+      o: { repositories: { nodes: names.map((name) => ({ name })), pageInfo: { hasNextPage: false } } } } }) };
+  };
+  const r = readConfigRepo({ gh, owner: OWNER });
+  assert.deepEqual(calls, ['graphql']); // one query
+  assert.deepEqual(r.lines, ['zzword', SECRET.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')]); // notes is excepted, the config repository is not a word
+  const noReason = readConfigRepo({ gh: (a) => gh(a) && { status: 0, stderr: '', stdout: JSON.stringify({ data: { repository: { isPrivate: true, w: { text: '' }, x: { text: 'notes\n' } }, o: { repositories: { nodes: [{ name: 'notes' }], pageInfo: { hasNextPage: false } } } } }) }, owner: OWNER });
+  assert.deepEqual(noReason.lines, ['notes']); // an exception with no reason is ignored
+});
+
+test('more than one page of private repositories reads the names from a listing', () => {
+  const calls = [];
+  const gh = (args) => {
+    calls.push(args[0]);
+    if (args[0] === 'repo') return { status: 0, stderr: '', stdout: `${SECRET}\n${SECRET2}\n` };
+    return { status: 0, stderr: '', stdout: JSON.stringify({ data: { repository: { isPrivate: true, w: { text: '' }, x: null }, o: { repositories: { nodes: [{ name: 'first-page' }], pageInfo: { hasNextPage: true } } } } }) };
+  };
+  const r = readConfigRepo({ gh, owner: OWNER });
+  assert.deepEqual(calls, ['api', 'repo']);
+  assert.deepEqual(r.lines, [SECRET, SECRET2]);
 });
