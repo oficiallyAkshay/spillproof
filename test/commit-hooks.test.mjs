@@ -42,6 +42,25 @@ test('pre-commit warns and lets the commit through when the list cannot be read;
   assert.equal(runPreCommit({ dir: d, opts: { privateListCommand: cmd([WORD]), privateRepoNames: ['vaultside'] }, env }).code, 0);
 });
 
+test('pre-commit names the file and line of a dated remark, and a merge answers only for its own lines', () => {
+  const REMARK = ['// one order (owner, 2026-', '01-02)'].join('');
+  const d = repo(); const opts = { privateListCommand: cmd([WORD]) }; const check = () => runPreCommit({ dir: d, opts, env });
+  const put = (f, text) => { fs.writeFileSync(path.join(d, f), text); sh(d, ['add', f]); };
+  const id = { name: 'T', email: 't@example.com' }; const commit = (m) => sh(d, ['commit', '-q', '-m', m], id);
+  put('a.mjs', 'export const a = 1;\n'); put('b.mjs', 'export const b = 1;\n'); commit('first');
+  put('a.mjs', `export const a = 1;\n\n${REMARK}\n`);
+  const r = check();
+  assert.equal(r.code, 1); assert.ok(r.lines.includes('owner-remark staged:a.mjs:3'), r.lines.join());
+  assert.ok(!r.lines.join().includes('one order'));
+  // The other side holds the remark and a private word already.
+  sh(d, ['switch', '-q', '-c', 'side']); put('a.mjs', `export const a = 1;\n\n${REMARK}\n// ${WORD}\n`); commit('side');
+  sh(d, ['switch', '-q', 'main']); put('b.mjs', 'export const b = 2;\n'); commit('main');
+  sh(d, ['merge', '-q', '--no-commit', '--no-ff', 'side'], id);
+  assert.equal(check().code, 0, check().lines.join());
+  put('b.mjs', `export const b = 2;\n${REMARK}\n`);
+  assert.deepEqual(check().lines.filter((l) => l.startsWith('owner-remark')), ['owner-remark staged:b.mjs:2']);
+});
+
 test('commit-msg refuses a private word in the message', () => {
   const d = repo(); const opts = { privateListCommand: cmd([WORD]) };
   const read = (f) => fs.readFileSync(f, 'utf8');
