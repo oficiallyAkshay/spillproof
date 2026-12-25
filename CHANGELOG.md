@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The planted-leak table now plants every rule of the rules file and of the code that refuses a file or a person (55 kinds in 23 ways), and a test fails when a rule has no planted kind and no exception with its reason.
 - The planted-leak table is also run on real past pushes (the last commits of this repository, pushed again with a planted commit on top), and each reader of the commit check (class remarks, gitleaks keys, the private list, staged lines, the message, a merge's own lines) is turned off in a copy of the source to show a test fails.
 - A commit check reads the private list in one call to GitHub while it reads the staged changes, and uses those lines in memory instead of starting the list command. A list that cannot be read lets the commit go on with a warning, as before.
 
