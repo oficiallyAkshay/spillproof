@@ -65,6 +65,7 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,179,71,.45)}70%,100%{box-shadow:0 0 0 14px rgba(255,179,71,0)}}.bh .hl{color:var(--hold)}
 .beat{min-height:80vh}.js.sc .beat .vis{opacity:.4}.js.sc .list div,.js.sc .beat.on .list div{opacity:1;transform:none}
 @media(max-width:860px){.hero{padding-top:5rem}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tile{padding:.6rem}.board{--rx:8deg}}
+.stack{padding-right:56px}@media(max-width:860px){.stack{padding-right:0}}
 .lg{padding:.5rem 1rem 0;font:.74rem var(--mono);color:var(--soft)}.tile small{white-space:nowrap}
 </style></head><body>
 <header><span class="mark" data-mark-slot title="The mark goes here" aria-label="Place for the mark"></span><b>Spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
@@ -103,7 +104,7 @@ footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;co
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches){document.documentElement.classList.add('js');['scroll','wheel','touchmove'].forEach(e=>addEventListener(e,()=>document.documentElement.classList.add('sc'),{once:true,passive:true}))}
 const R=[["api-gateway","Pushed"],["mobile-app","Pushed"],["notes","Held"],["dotfiles","Pushed"],["billing","Held"],["site","Pushed"],["infra","Held"],["scripts","Pushed"],["research","Pushed"],["cli","Pushed"],["docs","Pushed"],["sandbox","Pushed"]];
 const rows=document.getElementById('rows');
-R.forEach(([n,s],i)=>{const d=document.createElement('div');d.className='row'+(s=='Held'?' held':'');d.innerHTML='<i></i>'+n+'<s>'+s+'</s>';document.getElementById('rows2').appendChild(d);const t=document.createElement('div');t.className='tile'+(i%3==2?' pub':'')+(s=='Held'?' held':'');t.innerHTML=n+'<small>'+(s=='Held'?'Held: would leak':(i%3==2?'Public':'Private'))+'</small>';rows.appendChild(t)});
+R.forEach(([n,s],i)=>{const d=document.createElement('div');d.className='row'+(s=='Held'?' held':'');d.innerHTML='<i></i>'+n+'<s>'+s+'</s>';document.getElementById('rows2').appendChild(d);const t=document.createElement('div');t.className='tile'+(i%3==2?' pub':'')+(s=='Held'?' held':'');t.innerHTML=n+'<small>'+(s=='Held'?'Held':(i%3==2?'Public':'Private'))+'</small>';rows.appendChild(t)});
 const dots=document.getElementById('dots');R.forEach(([n,st],i)=>{const s=document.createElement('span');s.className=(i%3==2?'pub ':'')+(st=='Held'?'hit':'');s.title=n;s.innerHTML='<em>'+n+'</em>';dots.appendChild(s)});
 function count(el,to){let n=0;const t=setInterval(()=>{n+=1;if(n>=to){n=to;clearInterval(t)}el.innerHTML=n+'<small> Repos</small>'},70)}
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!e.target.dataset.d){e.target.dataset.d=1;e.target.classList.add('on');
