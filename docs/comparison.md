@@ -22,13 +22,12 @@ Measured on 2026-12-24 with gitleaks 8.30.1. Every address, host, path, email an
 
 1. A line waived by its hash and a file waived for one rule (the policy `lineAllow` and `fileRuleAllow`).
 2. The allowed-users setting and the policy placeholder users and ignored host names (the rules file holds the placeholder users and two host names: the dotenv and the settings file name).
-3. A code property named local, lan or internal in a code file: the public rules read it as a host.
-4. The ten key shapes of the screen, among them a bare `sk-` key: gitleaks has no rule for a generic `sk-` shape; the keys it has are caught.
-5. The reading step (an optional reader command, its post-commit hook, `tools/eval-reader.mjs` and the reviewer prompts): the ticket's list of checks to keep does not hold it.
-6. The hashed word list, its builders (`spillproof-wordlist`, the plain-list writer, the title-list writer), the ordinary-word filter, the `wordlistSettings` and `titleList` settings and the `board-title` class. A private word, a board title or any phrase now goes in the plain list the command gives. The list is no longer a file with an age, so the two-day staleness stop is gone; a command that gives no answer stops the push instead.
-7. A `fakeAllow` entry no longer loses to the private list inside the contact rule: the `private-word` finding of gitleaks stays, so the value is still refused.
-8. Four history edge cases of a private word: a pure rename (the word is found at the commit that added it), and a file that replaces a folder of its name in the same commit (missed).
-9. The per-repository `--install-hook` is still there; `--setup` installs the same hook for every repository.
+3. The ten key shapes of the screen, among them a bare `sk-` key: gitleaks has no rule for a generic `sk-` shape; the keys it has are caught.
+4. The reading step (an optional reader command, its post-commit hook, `tools/eval-reader.mjs` and the reviewer prompts): the ticket's list of checks to keep does not hold it.
+5. The hashed word list, its builders (`spillproof-wordlist`, the plain-list writer, the title-list writer), the ordinary-word filter, the `wordlistSettings` and `titleList` settings and the `board-title` class. A private word, a board title or any phrase now goes in the plain list the command gives. The list is no longer a file with an age, so the two-day staleness stop is gone; a command that gives no answer stops the push instead.
+6. A `fakeAllow` entry no longer loses to the private list inside the contact rule: the `private-word` finding of gitleaks stays, so the value is still refused.
+7. Four history edge cases of a private word: a pure rename (the word is found at the commit that added it), and a file that replaces a folder of its name in the same commit (missed).
+8. The per-repository `--install-hook` is still there; `--setup` installs the same hook for every repository.
 
 Kept as separate small rules, because gitleaks cannot do them: old history, commit identities, notes files, databases, image metadata,
 package contents, contacts, owner remarks, ticket ids and private repository names.

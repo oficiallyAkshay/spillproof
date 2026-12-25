@@ -346,8 +346,22 @@ tags = ["pack:private-network", "sure"]
 regex = '''(?i)(?:^|[^a-z0-9-])([a-z0-9][a-z0-9-]*\.(?:local|lan|internal))(?:$|[^a-z0-9-])'''
 secretGroup = 1
 keywords = [".local", ".lan", ".internal"]
-[rules.allowlist]
+[[rules.allowlists]]
+paths = ['''\.(?:mjs|cjs|js|jsx|ts|tsx|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|cs|php)$''']
+[[rules.allowlists]]
 regexes = ['''(?i)^(?:env|settings)\.local$''']
+
+# In a code file a bare dotted name ending in local, lan or internal that is not quoted, not in a comment, not after // or @ and not before a port is a property read,
+# not a machine. The rule above skips code files; this one finds the host shapes in them.
+[[rules]]
+id = "hostname-in-code"
+description = "private host name found in code (.local, .lan or .internal, quoted, in a comment, in a URL or with a port). It names a machine you run. Use a placeholder host."
+tags = ["pack:private-network", "sure"]
+path = '''\.(?:mjs|cjs|js|jsx|ts|tsx|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|cs|php)$'''
+regex = '''(?im)^(?:[^\"'`\n]|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`)*"(?:(?:[^"\\\n]|\\.)*?[^"\\\na-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|^(?:[^\"'`\n]|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`)*'(?:(?:[^'\\\n]|\\.)*?[^'\\\na-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|^(?:[^\"'`\n]|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`)*`(?:(?:[^`\\\n$]|\\.|\$[^{`\\\n]|\$\{[^}\n]*\})*?[^`\\\na-z0-9-${])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|//(?:.*[^a-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|/\*(?:.*[^a-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|^[ \t]*\*(?:.*[^a-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|(?:^|[ \t])#(?:.*[^a-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|@[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|(?:^|[^a-z0-9-])[a-z0-9][a-z0-9-]*\.(?:local|lan|internal):[0-9]'''
+keywords = [".local", ".lan", ".internal"]
+[[rules.allowlists]]
+regexes = ['''(?i)(?:^|[^a-z0-9-])(?:env|settings)\.local[^a-z0-9-]?$''']
 
 [[rules]]
 id = "private-path"

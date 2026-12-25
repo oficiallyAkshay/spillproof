@@ -77,6 +77,7 @@ Addresses, names and tunnel secrets of your own network.
 | `tailscale-ip` | stops | Tailscale address found. It names a machine on your private network. Remove it or use a placeholder. |
 | `tailscale-host` | stops | Tailscale MagicDNS name found. It names a machine on your private network. Remove it or use a placeholder. |
 | `hostname` | stops | private host name found (.local, .lan or .internal). It names a machine you run. Use a placeholder host. |
+| `hostname-in-code` | stops | private host name found in code (.local, .lan or .internal, quoted, in a comment, in a URL or with a port). It names a machine you run. Use a placeholder host. |
 
 ### cloud
 
