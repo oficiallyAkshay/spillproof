@@ -29,8 +29,8 @@ function judge({ dir, texts, opts = {}, env = process.env }) {
   const priv = (opts.privateRepoNames || []).map((n) => n.toLowerCase()).includes(repoNameOf(dir));
   const command = opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
   let extraToml;
-  if (!priv && (command || opts.privateSources?.length)) {
-    const l = readConfigured({ command, sources: opts.privateSources }, env, limitMs('SPILLPROOF_COMMIT_LIST_WAIT_MS', COMMIT_LIST_WAIT_MS, env));
+  if (!priv && (command || opts.privateSources?.length || opts.privateLines?.length)) {
+    const l = readConfigured({ command, sources: opts.privateSources, lines: opts.privateLines }, env, limitMs('SPILLPROOF_COMMIT_LIST_WAIT_MS', COMMIT_LIST_WAIT_MS, env));
     if (l.fault) say.push('warning: the private list could not be read in time: the push check will still read it'); else extraToml = privateToml(l.lines);
   } else if (!priv) say.push('warning: no private list is set: the push check reads the public rules only');
   const own = priv ? [] : classFindings(texts, opts);
@@ -53,15 +53,20 @@ function added(dir, ...against) {
 }
 
 // The staged changes: each file's added lines, as one text for each file. In a merge only the lines the other side lacks too are the
-// author's: the rest came in with that side.
-export function runPreCommit({ dir, opts, env }) {
-  const by = added(dir); const unread = { code: 0, lines: ['warning: the staged changes could not be read: the push check will still run'] };
-  if (!by) return unread;
+// author's: the rest came in with that side. -> { texts: [[label, text, line numbers]] } or { fault }.
+export function stagedTexts(dir) {
+  const fault = { fault: 'warning: the staged changes could not be read: the push check will still run' };
+  const by = added(dir); if (!by) return fault;
   if (git(dir, ['rev-parse', '-q', '--verify', 'MERGE_HEAD']).status === 0) {
-    const other = added(dir, 'MERGE_HEAD'); if (!other) return unread;
+    const other = added(dir, 'MERGE_HEAD'); if (!other) return fault;
     for (const [f, rows] of by) { const theirs = new Set((other.get(f) || []).map(([t]) => t)); by.set(f, rows.filter(([t]) => theirs.has(t))); }
   }
-  return judge({ dir, texts: [...by].filter(([f, t]) => f !== '/dev/null' && t.length).map(([f, t]) => [`staged:${f}`, t.map((x) => x[0]).join('\n'), t.map((x) => x[1])]), opts, env });
+  return { texts: [...by].filter(([f, t]) => f !== '/dev/null' && t.length).map(([f, t]) => [`staged:${f}`, t.map((x) => x[0]).join('\n'), t.map((x) => x[1])]) };
+}
+
+export function runPreCommit({ dir, opts, env, staged = stagedTexts(dir) }) {
+  if (staged.fault) return { code: 0, lines: [staged.fault] };
+  return judge({ dir, texts: staged.texts, opts, env });
 }
 
 export function runCommitMsg({ dir, file, opts, env, read }) {

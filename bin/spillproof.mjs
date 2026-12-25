@@ -20,7 +20,7 @@ import { setupConfigRepo, readConfigRepo, withDefaultList, ghRunner, tailnetName
 import { fileURLToPath } from 'node:url';
 import { onPublic, adminGh, makePrivate } from '../src/onpublic.mjs';
 import { runAudit, auditLines, parseTarget, defaultGh, defaultClone, defaultFetchBytes } from '../src/audit.mjs';
-import { runPreCommit, runCommitMsg } from '../src/precommit.mjs';
+import { runPreCommit, runCommitMsg, stagedTexts } from '../src/precommit.mjs';
 import { recordActivity } from '../src/activity.mjs';
 
 const NAME = 'spillproof';
@@ -70,10 +70,19 @@ if (flags['config-list'] !== undefined) {
 // --pre-commit and --commit-msg warn and let the commit through when they cannot do their work: the pre-push check still stops it.
 if (flags['pre-commit'] || flags['commit-msg'] !== undefined) {
   const cfg = loadPushConfig(flags.config);
-  const opts = cfg.fault ? {} : cfg.opts;
+  let opts = cfg.fault ? {} : cfg.opts;
   const dir = path.resolve(flags.repo || positionals[0] || '.');
   const t0 = Date.now();
-  const res = flags['pre-commit'] ? runPreCommit({ dir, opts }) : runCommitMsg({ dir, file: flags['commit-msg'], opts, env: process.env, read: (f) => fs.readFileSync(f, 'utf8') });
+  // The private list is read in one call to GitHub, started now and running while the staged changes are read; a fault only warns.
+  const g = spawnSync('git', ['-C', dir, 'remote', 'get-url', 'origin'], { encoding: 'utf8' });
+  const remoteUrl = g.status === 0 ? g.stdout.trim() : '';
+  const reading = startConfigRead({ remoteUrl });
+  const staged = flags['pre-commit'] ? stagedTexts(dir) : null;
+  const first = await reading;
+  // A read that failed is not tried again by the slower separate reads: the commit goes on and the push check reads the list.
+  const dl = first && first.status === 0 ? withDefaultList({ opts, remoteUrl, cli: CLI, first }) : { opts };
+  if (dl.opts) opts = dl.opts;
+  const res = flags['pre-commit'] ? runPreCommit({ dir, opts, staged }) : runCommitMsg({ dir, file: flags['commit-msg'], opts, env: process.env, read: (f) => fs.readFileSync(f, 'utf8') });
   if (res.places?.length) recordActivity({ dir, step: 'commit', result: res.code ? 'refused' : res.lines.some((l) => l.startsWith('warning')) ? 'failed' : 'passed', ms: Date.now() - t0, finds: (res.findings || []).map((f) => ({ rule: f.rule, place: f.file })), places: res.places });
   for (const l of res.lines) console.error(`${NAME} ${flags['pre-commit'] ? 'pre-commit' : 'commit-msg'}: ${l}`);
   process.exit(res.code);

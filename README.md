@@ -73,3 +73,13 @@ No credential. It runs on your own machine and in your own CI, and it calls no m
 - ❌ sends telemetry ([test](test/no-network.test.mjs))
 
 By default the word check reads plain text only: a private name in none of the folders you named, and encoded text (base64, reversed, escaped), are not caught. A leak in an older commit stays in history until you rewrite it ([guide](docs/guide.md)).
+
+## Every way a leak can travel
+
+A test plants each kind of leak in each way git can carry it, with made-up values built while it runs, and prints the table ([test](test/planted-matrix.test.mjs)). A push is refused only when the refusal names the kind at the place of that way, and the same push without the plant passes. The ways: a new line, a changed line, a new file, a file name, a branch name, a tag name, a tag message, a commit message, the name and email of an author and of a committer, a line added in a merge, a line added while a conflict is settled, a leak added in one commit and removed in the next, a renamed file (its name and a line added with it), a picture's metadata, a file or a file name inside a zip, tar or gzip archive (also nested), a submodule address and a symbolic link's target. The same plants go into real past pushes ([replay test](test/planted-replay.test.mjs)), and a copy of the source with any one reader of the push check or of the commit check turned off makes a test fail.
+
+What the table says it cannot carry:
+
+- A ref name, an email or a file name cannot hold a space, a newline or `~^:?*[\`: a phone number or a street address cannot be a branch name, and git refuses it before spillproof sees it.
+- The pre-commit check reads the lines a commit adds and the commit-msg check reads the message. A file name, a branch, a tag, an author, a picture and an archive do not exist as lines at commit time: the pre-push check reads them.
+- A bzip2, xz, 7-zip or rar file, an encrypted zip, and an archive nested deeper than three levels or larger than 64 MiB are not opened. A push that adds one is refused as unreadable, never passed as clean.

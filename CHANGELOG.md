@@ -2,9 +2,14 @@
 
 ## Unreleased
 
+- The planted-leak table is also run on real past pushes (the last commits of this repository, pushed again with a planted commit on top), and each reader of the commit check (class remarks, gitleaks keys, the private list, staged lines, the message, a merge's own lines) is turned off in a copy of the source to show a test fails.
+- A commit check reads the private list in one call to GitHub while it reads the staged changes, and uses those lines in memory instead of starting the list command. A list that cannot be read lets the commit go on with a warning, as before.
+
 - A push of a branch that takes in main is no longer refused for text the remote's main already holds. A merge is read for what is new against every parent; each parent the remote lacks is still read by itself, so text that only the merge adds, or that an unpushed side brings, still stops the push. The private list and the gitleaks rules now also read what a merge itself adds; gitleaks reads no merge, so before, a private word added in one went out.
 - The commit check now runs the text rules only the push check ran (`owner-remark`, `ticket-id`, `private-repo-name`) and names the file and line, so the author hears of a finding at the commit and not only when the push is refused. In a merge it reads only the lines the other side lacks.
 - A push reads the private list from GitHub and asks the remote for its main at the same time, not one after the other, so the two waits on the network overlap and a normal push is faster by the shorter of them. A failed early read falls back to the separate reads as before.
+
+- A push now also reads three ways a leak went out unread: the name and email of an author and of a committer (a private word or an address in them), the text in a picture's metadata, and every file and file name inside a zip, tar or gzip archive (nested ones too). A branch or tag name is read by the class rules and the contact rules, not only by gitleaks. A bzip2, xz, 7-zip or rar file, an encrypted zip or a damaged archive is refused as unreadable. A table test plants each kind of leak in each of 23 ways git can carry it and requires the refusal to name the kind at the place; the README says which cells git cannot carry.
 
 ## 0.3.0
 
