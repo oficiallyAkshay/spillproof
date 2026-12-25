@@ -92,3 +92,9 @@ export function exiftoolHasMeta(file) {
   const r = spawnSync(p, ['-j', '-Artist', '-Author', '-Creator', '-Copyright', '-Software', '-GPS:all', '-XMP:all', file], { env: cleanEnv(), encoding: 'utf8' });
   try { const j = JSON.parse(r.stdout)[0] || {}; return Object.keys(j).some((k) => k !== 'SourceFile'); } catch { return false; }
 }
+
+// The metadata text of an image given as bytes (any name): one string for each block, or [] for no block or no image.
+export function metadataTexts(b) {
+  const kind = kindOf(b);
+  return kind ? PARSE[kind](b).map((m) => m.text) : [];
+}
