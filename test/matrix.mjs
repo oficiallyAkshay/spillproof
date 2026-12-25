@@ -11,6 +11,7 @@ import { runPush as realPush } from '../src/push.mjs';
 import { runPreCommit as realPre, runCommitMsg as realMsg } from '../src/precommit.mjs';
 import { mk, sh, GIT_ENV, OK_ID } from './helpers.mjs';
 import { AWS_ID, TOKEN, ipOf, homeOf } from './plants.mjs';
+import { readPacks } from '../src/packs.mjs';
 
 export const WORD = ['quillmoor', 'harbour'].join('');
 const REPO_NAME = ['hidden-moss', 'tool'].join('-');
@@ -38,6 +39,67 @@ export const KINDS = {
   'private-notes': { file: 'MEMORY.md', rule: 'private-notes', content: 'x\n', lookalikes: [] },
   'database-file': { file: 'data.sqlite', rule: 'database-file', content: SQLITE, lookalikes: [] },
 };
+
+// ---- the kinds of the rule files: each built while the test runs, from pieces that no rule matches ----
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const URLSAFE = `${ALNUM}_-`;
+const HEX = '0123456789abcdef';
+const fill = (alpha, n, seed) => Array.from({ length: n }, (_, i) => alpha[(i * 7 + i * i * 3 + seed * 11) % alpha.length]).join('');
+const uuidOf = (seed) => [8, 4, 4, 4, 12].map((n, i) => fill(HEX, n, seed + i)).join('-');
+const words = ['orbit', 'lemon', 'fabric', 'garden', 'window', 'pencil', 'meadow', 'ticket', 'marble', 'copper', 'velvet', 'anchor'].join(' ');
+const num64 = Array.from({ length: 64 }, (_, i) => (i * 37 + 5) % 256).join(',');
+const zero64 = Array.from({ length: 64 }, () => 0).join(', ');
+const NL = '\n'; // a rule that reads a whole line is planted on a line of its own
+const ARCHIVE = 'a path rule judges a file of the tree; a file inside an archive is read as text, so its path is not judged';
+const ARCHIVES = { 'archive-zip': ARCHIVE, 'archive-tar-gz': ARCHIVE };
+const GITNAME = 'git strips quotes and angle brackets from the ends of a person name, so the leak never reaches the commit';
+const GITNAMES = { 'author-name': GITNAME, 'committer-name': GITNAME };
+const LINE = 'the rule reads a whole line that starts with the leak, so it has no place in a name or a ref';
+Object.assign(KINDS, {
+  'discord-webhook': { value: ['https://discord', 'com/api/webhooks/'].join('.') + ['123456789012345678', fill(URLSAFE, 62, 1)].join('/'), rule: 'discord-webhook', lookalikes: ['https://discord.com/developers/docs', 'discord.com/api/webhooks/123456789012345678/short'] },
+  'supabase-secret-key': { value: ['sb_secret', fill(URLSAFE, 26, 2)].join('_'), rule: 'supabase-secret-key', lookalikes: ['sb_secret_short', ['sb_publishable', fill(URLSAFE, 26, 2)].join('_')] },
+  'database-url-password': { value: ['postgres', `://appuser:${fill(ALNUM, 14, 3)}@cluster7.dbfleet.io/app`].join(''), rule: 'database-url-password', lookalikes: ['postgres://user:password@localhost/app', 'postgres://localhost:5432/app'] },
+  'dotenv-secret': { value: `${NL}SERVICE_API_KEY=${fill(ALNUM, 24, 4)}`, rule: 'dotenv-secret', lookalikes: ['SERVICE_API_KEY=your-key-here-please', 'SERVICE_API_KEY=short'], cannot: { 'file-name': LINE, 'branch-name': LINE, 'tag-name': LINE, 'author-name': LINE, 'author-email': LINE, 'committer-name': LINE, 'committer-email': LINE, 'archive-name': LINE, 'submodule-address': LINE, 'symlink-target': LINE, 'picture-metadata': LINE } },
+  'crypto-seed-phrase': { value: `mnemonic = "${words}"`, rule: 'crypto-seed-phrase', lookalikes: ['mnemonic = "one two three"'] },
+  'crypto-private-key': { value: `WALLET_PRIVATE_KEY=0x${fill(HEX, 64, 5)}`, rule: 'crypto-private-key', lookalikes: [`WALLET_PRIVATE_KEY=0x${'0'.repeat(64)}`] },
+  'bitcoin-wif': { value: `wif = "K${fill(B58, 51, 6)}"`, rule: 'bitcoin-wif', lookalikes: ['wif = "K-short"'] },
+  'solana-keypair': { value: `[${num64}]`, rule: 'solana-keypair', lookalikes: [`[${zero64}]`, '[1, 2, 3, 4]'] },
+  'crypto-keystore': { value: `"ciphertext": "${fill(HEX, 64, 7)}"`, rule: 'crypto-keystore', cannot: GITNAMES, lookalikes: ['"ciphertext": "abcd"'] },
+  'ipv6-private': { value: 'fd12:3456:789a:0:1', rule: 'ipv6-private', lookalikes: ['2001:db8::1', 'fe80::1'] },
+  'tailscale-key': { value: ['tskey-auth-', fill(ALNUM, 10, 8), '-', fill(ALNUM, 26, 9)].join(''), rule: 'tailscale-key', lookalikes: ['tskey-auth-xxxx'] },
+  'wireguard-private-key': { value: `PrivateKey = ${fill(B64, 43, 10)}=`, rule: 'wireguard-private-key', lookalikes: ['PrivateKey = <your key here>'] },
+  'tunnel-token': { value: `ngrok authtoken = ${fill(ALNUM, 40, 11)}`, rule: 'tunnel-token', lookalikes: ['ngrok authtoken = <token>'] },
+  'tunnel-link': { value: ['quiet-otter-17', 'ngrok-free', 'app'].join('.'), rule: 'tunnel-link', lookalikes: ['https://ngrok.com/docs'] },
+  'tailscale-host': { value: ['mini-fleet', 'tailnet-9x', 'ts', 'net'].join('.'), rule: 'tailscale-host', lookalikes: ['tailscale.com/kb'] },
+  'railway-token': { value: `RAILWAY_TOKEN=${uuidOf(12)}`, rule: 'railway-token', lookalikes: ['RAILWAY_TOKEN=${RAILWAY_TOKEN}'] },
+  'vercel-token': { value: `VERCEL_TOKEN=${fill(ALNUM, 24, 13)}`, rule: 'vercel-token', lookalikes: ['VERCEL_TOKEN=short'] },
+  'supabase-service-role': { value: `SERVICE_ROLE_KEY=eyJ${fill(URLSAFE, 20, 14)}.${fill(URLSAFE, 20, 15)}.${fill(URLSAFE, 20, 16)}`, rule: 'supabase-service-role', lookalikes: ['SERVICE_ROLE_KEY=<jwt>'] },
+  'service-account-key': { value: `"private_key_id": "${fill(HEX, 40, 17)}"`, rule: 'service-account-key', cannot: GITNAMES, lookalikes: ['"private_key_id": "abc"'] },
+  'cloud-account-id': { value: ['arn:aws', 'iam::482916037514:role/deploy'].join(':'), rule: 'cloud-account-id', lookalikes: [['arn:aws', 'iam::123456789012:role/deploy'].join(':')] },
+  'deployed-address': { value: ['quiet-otter-17', 'up', 'railway', 'app'].join('.'), rule: 'deployed-address', lookalikes: [['your-app', 'up', 'railway', 'app'].join('.')] },
+  'private-link': { value: ['docs.google', 'com/document/d/'].join('.') + fill(URLSAFE, 36, 18), rule: 'private-link', lookalikes: ['docs.google.com/document/d/short'] },
+  'agent-session-path': { value: ['.claude/projects/-Users', 'zedfake', 'work'].join('-'), rule: 'agent-session-path', lookalikes: ['.claude/projects/-Users-you-work'] },
+  'agent-prompt-tag': { value: ['<system', 'reminder>'].join('-'), rule: 'agent-prompt-tag', cannot: GITNAMES, lookalikes: ['a system reminder in prose'] },
+  'agent-reply-text': { value: ['as an AI', 'language model'].join(' '), rule: 'agent-reply-text', lookalikes: ['a model of the AI field'] },
+  'us-ssn': { value: ['472', '18', '5930'].join('-'), rule: 'us-ssn', lookalikes: [['123', '45', '6789'].join('-'), ['000', '12', '3456'].join('-')] },
+  'payment-card': { value: ['4916', '3387', '2051', '6642'].join(' '), rule: 'payment-card', lookalikes: [['4242', '4242', '4242', '4242'].join(' ')] },
+  'linkedin-profile': { value: ['linkedin', 'com/in/zedfake-person'].join('.'), rule: 'linkedin-profile', lookalikes: ['linkedin.com/in/you'] },
+  'kube-client-key': { value: `client-key-data: ${fill(B64, 48, 19)}`, rule: 'kube-client-key', lookalikes: ['client-key-data: short'] },
+  'docker-login': { value: `{"auths": {"registry.example": {"auth": "${fill(B64, 24, 20)}"}}}`, rule: 'docker-login', lookalikes: [`{"auths": {"registry.example": {"auth": "${Buffer.from('user:password').toString('base64')}"}}}`] },
+  'terraform-state': { value: '"terraform_version": "1.5.7"', rule: 'terraform-state', cannot: GITNAMES, lookalikes: ['"terraform_version": "latest"'] },
+  'browser-capture': { value: '{"log": {"version": "1.2", "creator": {}}}', rule: 'browser-capture', lookalikes: ['{"log": {"version": "2.0"}}'] },
+  'database-dump': { value: `${NL}-- PostgreSQL database dump`, rule: 'database-dump', lookalikes: ['-- a dump of the notes'], cannot: { 'file-name': LINE, 'branch-name': LINE, 'tag-name': LINE, 'author-name': LINE, 'author-email': LINE, 'committer-name': LINE, 'committer-email': LINE, 'archive-name': LINE, 'submodule-address': LINE, 'symlink-target': LINE, 'picture-metadata': LINE } },
+  // a rule that reads a path, or a name in a code file, is a file kind
+  'agent-local-file': { file: '.claude/settings.local.json', rule: 'agent-local-file', content: '{}\n', cannot: ARCHIVES, lookalikes: [{ file: 'settings.json', content: '{}\n' }] },
+  'hostname-in-code': { file: 'probe.mjs', rule: 'hostname-in-code', content: `export const host = '${['db', 'railway', 'internal'].join('.')}';\n`, cannot: ARCHIVES, lookalikes: [{ file: 'probe.mjs', content: "export const host = 'db.example.com';\n" }] },
+  'disallowed-file': { file: 'notes.weird', rule: 'disallowed-file', content: 'x\n', cannot: ARCHIVES, lookalikes: [{ file: 'notes.md', content: 'x\n' }] },
+  'disallowed-dir': { file: 'clients/notes.md', rule: 'disallowed-dir', content: 'x\n', cannot: ARCHIVES, lookalikes: [{ file: 'guides/notes.md', content: 'x\n' }] },
+  // the author check reads who made a commit or a tag: only the ways that set a person carry it
+  'identity': { value: 'quenby-fakeson', rule: 'identity', lookalikes: [OK_ID.name], opts: { allowedNames: [OK_ID.name], allowedEmails: [OK_ID.email] }, placeOf: /^(commit|tag):[0-9a-f]{8}$/, plainOf: (way) => (/email/.test(way) ? OK_ID.email : OK_ID.name), onlyWays: ['author-name', 'author-email', 'committer-name', 'committer-email'], onlyWhy: 'the identity check reads who made a commit or a tag, not a line or a name' },
+});
+
 // the look-alike of the repo-name kind must differ from the name in a way the rule's word boundary allows to pass
 KINDS['repo-name'].lookalikes = [`${REPO_NAME}x`];
 
@@ -112,7 +174,7 @@ export const WAYS = {
   'merge-added-line': { batch: true, place: /^history:[0-9a-f]{8}:docs\/merged\.md$/, kinds: 'text', build: (w, v) => mergeOf(w, v, false), commit: 'pre-commit' },
   'conflict-resolution': { batch: true, place: /^history:[0-9a-f]{8}:docs\/level\.md$/, kinds: 'text', build: (w, v) => mergeOf(w, v, true), commit: 'pre-commit' },
   'added-then-removed': { batch: true, place: /^history:[0-9a-f]{8}:docs\//, kinds: 'both', build: (w, v, k) => { const f = k.file ? `docs/${v}` : 'docs/gone.md'; write(w.work, f, k.file ? k.content : `${v}\n`); add(w.work, 'add'); sh(w.work, ['rm', '-q', '-f', f]); add(w.work, 'remove'); return tip(w); }, commit: 'pre-commit' },
-  'renamed-file': { place: /^history:[0-9a-f]{8}:docs\/(?!old\.md)/, kinds: 'both', build: (w, v, k) => { if (k.file) { sh(w.work, ['mv', 'docs/old.md', `docs/${v}`]); write(w.work, `docs/${v}`, k.content); } else { const n = `docs/${v.replace(/^\//, '')}.md`; if (!nameOk(n)) return null; fs.mkdirSync(path.dirname(path.join(w.work, n)), { recursive: true }); sh(w.work, ['mv', 'docs/old.md', n]); } add(w.work, 'rename'); return tip(w); }, commit: null, commitWhy: 'the pre-commit check reads added lines, not file names' },
+  'renamed-file': { place: /^history:[0-9a-f]{8}:docs\/(?!old\.md)/, kinds: 'both', build: (w, v, k) => { if (k.file) { fs.mkdirSync(path.dirname(path.join(w.work, 'docs', v)), { recursive: true }); sh(w.work, ['mv', 'docs/old.md', `docs/${v}`]); write(w.work, `docs/${v}`, k.content); } else { const n = `docs/${v.replace(/^\//, '')}.md`; if (!nameOk(n)) return null; fs.mkdirSync(path.dirname(path.join(w.work, n)), { recursive: true }); sh(w.work, ['mv', 'docs/old.md', n]); } add(w.work, 'rename'); return tip(w); }, commit: null, commitWhy: 'the pre-commit check reads added lines, not file names' },
   'renamed-file-edited': { batch: true, place: /^history:[0-9a-f]{8}:docs\/older\.md$/, kinds: 'text', build: (w, v) => { sh(w.work, ['mv', 'docs/old.md', 'docs/older.md']); fs.appendFileSync(path.join(w.work, 'docs/older.md'), `${v}\n`); add(w.work, 'rename and edit'); return tip(w); }, commit: 'pre-commit' },
   'picture-metadata': { batch: true, place: /^history:[0-9a-f]{8}:img\/pic\.png$/, kinds: 'text', build: (w, v) => { if (/[^\x20-\x7e\n]/.test(v)) return null; write(w.work, 'img/pic.png', pngOf(v)); add(w.work, 'add a picture'); return tip(w); }, commit: null, commitWhy: 'the pre-commit check reads the lines a diff adds and a picture adds none' },
   'archive-zip': { batch: true, place: /^history:[0-9a-f]{8}:docs\/pack\.zip/, kinds: 'both', build: (w, v, k) => { write(w.work, 'docs/pack.zip', k.file ? zipOf([[`inner/${v}`, k.content]]) : zipOf([['inner/a.txt', `${v}\n`]])); add(w.work, 'add a zip'); return tip(w); }, commit: null, commitWhy: 'the pre-commit check reads the lines a diff adds and an archive adds none' },
@@ -135,8 +197,14 @@ function mergeOf(w, v, conflict) {
 }
 
 // ---- running a cell ----
+// A rule tagged "sure" stops the push (its finding is in `findings`); any other rule warns and the push passes (its finding is in `warnings`).
+const warns = (rule) => readPacks().rules.get(rule)?.sure === false;
+const seenAt = (res, rule, place) => ((warns(rule) ? res?.warnings : res?.findings) || []).some((f) => f.rule === rule && place.test(f.file));
+const sawOf = (res) => [...new Set([...(res?.findings || []), ...(res?.warnings || [])].map((f) => `${f.rule}@${f.file.replace(/[0-9a-f]{8}/g, 'sha')}`))].join(' ');
+const cleanRun = (res) => res && res.pass && res.findings.length === 0 && (res.warnings || []).length === 0 && res.faults.length === 0;
 export function pushWith(way, kind, value, { runPush = realPush, extra = {} } = {}) {
-  const w = world(); const k = KINDS[kind]; const spec = WAYS[way];
+  const w = world(); const k = typeof value === 'object' ? { ...KINDS[kind], ...value } : KINDS[kind]; const spec = WAYS[way];
+  if (typeof value === 'object') value = value.file;
   const planted = spec.build(w, value, k);
   if (!planted) return null;
   const lines = planted.refs.map(([ref, sha]) => `${ref} ${sha} ${ref} ${'0'.repeat(40)}\n`).join('');
@@ -144,7 +212,9 @@ export function pushWith(way, kind, value, { runPush = realPush, extra = {} } = 
   return runPush({ dir: w.work, lines, remote: 'origin', url: w.remote, opts: { findingsDir: mk('mx-f-'), privateListCommand: listCmd(), ...strict, ...(k.opts || {}), ...extra }, env: { ...GIT_ENV, PATH: process.env.PATH } });
 }
 const valueOf = (kind) => { const k = KINDS[kind]; return k.file ? k.file : k.value; };
-const plainOf = (kind, way) => (KINDS[kind].file ? 'plain.txt' : WAYS[way].plain || PLAIN);
+const plainOf = (kind, way) => (KINDS[kind].file ? 'plain.txt' : KINDS[kind].plainOf ? KINDS[kind].plainOf(way) : WAYS[way].plain || PLAIN);
+// a kind that only some ways can carry says why the others cannot
+const limitOf = (k, way) => (k.onlyWays && !k.onlyWays.includes(way) ? k.onlyWhy : k.cannot?.[way] || null);
 // The push without the plant does not depend on the kind, only on the way and on whether the kind is a file: one answer for each.
 const cleanCache = new Map();
 
@@ -153,14 +223,15 @@ function cellOne(way, kind, opts = {}) {
   const k = KINDS[kind]; const spec = WAYS[way];
   if (k.file && spec.kinds === 'text') return { state: 'cannot', why: 'a file kind needs a whole file' };
   if (!k.file && spec.kinds === 'file') return { state: 'cannot', why: 'a text kind is not a file' };
+  const lim = limitOf(k, way); if (lim) return { state: 'cannot', why: lim };
   const bad = pushWith(way, kind, valueOf(kind), opts);
   if (!bad) return { state: 'cannot', why: 'git cannot carry this value there' };
-  const hit = bad.findings.some((f) => f.rule === k.rule && spec.place.test(f.file));
-  const ckey = `${way}/${k.file ? 'file' : 'text'}/${opts.runPush ? 'other' : 'real'}/${JSON.stringify(k.opts || {})}`;
+  const hit = seenAt(bad, k.rule, k.placeOf || spec.place) && (warns(k.rule) ? bad.pass : !bad.pass);
+  const ckey = `${way}/${k.file ? 'file' : 'text'}/${opts.runPush ? 'other' : 'real'}/${JSON.stringify(k.opts || {})}/${k.plainOf ? kind : ''}`;
   if (!cleanCache.has(ckey)) cleanCache.set(ckey, pushWith(way, kind, plainOf(kind, way), opts));
   const good = cleanCache.get(ckey);
-  const clean = good && good.pass && good.findings.length === 0 && good.faults.length === 0;
-  if (!hit) return { state: 'missed', why: `no ${k.rule} at ${way}; saw ${[...new Set(bad.findings.map((f) => `${f.rule}@${f.file.replace(/[0-9a-f]{8}/g, 'sha')}`))].join(' ') || bad.faults.join()}` };
+  const clean = cleanRun(good);
+  if (!hit) return { state: 'missed', why: `no ${k.rule} at ${way}; saw ${sawOf(bad) || bad.faults.join()}` };
   if (!clean) return { state: 'missed', why: `the push without the plant did not pass: ${good ? good.findings.map((f) => f.rule + '@' + f.file).concat(good.faults).join(' ') : 'unbuilt'}` };
   return { state: 'caught' };
 }
@@ -171,18 +242,19 @@ export function commitCell(way, kind, { pre = realPre, msg = realMsg } = {}) {
   if (!spec.commit) return { state: 'cannot', why: spec.commitWhy };
   if (k.file && spec.kinds === 'text') return { state: 'cannot', why: 'a file kind needs a whole file' };
   if (!k.file && spec.kinds === 'file') return { state: 'cannot', why: 'a text kind is not a file' };
+  const lim = limitOf(k, way); if (lim) return { state: 'cannot', why: lim };
   if (k.file) return { state: 'cannot', why: 'the commit check reads lines; a file kind is read by name and bytes at push' };
   const env = { ...GIT_ENV, PATH: process.env.PATH };
   const opts = { privateListCommand: listCmd(), ...(k.opts || {}) };
   return staged(way, kind, { pre, msg, env, opts });
 }
 
-const TEXT_KINDS = () => KIND_NAMES.filter((k) => !KINDS[k].file);
+const TEXT_KINDS = (way) => KIND_NAMES.filter((k) => !KINDS[k].file && !limitOf(KINDS[k], way));
 const stagedCache = new Map();
 function staged(way, kind, { pre, msg, env, opts: own }) {
   const k = KINDS[kind]; const spec = WAYS[way];
   // A way that carries lines takes all the text kinds in one commit; a way with one value takes one commit for each kind.
-  const kinds = spec.batch ? TEXT_KINDS() : [kind];
+  const kinds = spec.batch ? TEXT_KINDS(way) : [kind];
   const value = kinds.map((n) => KINDS[n].value).join('\n');
   const opts = spec.batch ? { privateListCommand: own.privateListCommand, ...Object.assign({}, ...kinds.map((n) => KINDS[n].opts || {})) } : own;
   const key = `${way}/${spec.batch ? 'all' : kind}/${pre === realPre && msg === realMsg ? 'real' : 'other'}`;
@@ -241,17 +313,17 @@ export function table(results, only) {
 export function cells(way, kinds = KIND_NAMES, opts = {}) {
   const spec = WAYS[way]; const out = {}; const together = [];
   for (const kind of kinds) {
-    if (spec.batch && !KINDS[kind].file) together.push(kind); else out[kind] = cellOne(way, kind, opts);
+    if (spec.batch && !KINDS[kind].file && !limitOf(KINDS[kind], way)) together.push(kind); else out[kind] = cellOne(way, kind, opts);
   }
   if (together.length) {
     const value = together.map((k) => KINDS[k].value).join('\n');
     const merged = Object.assign({}, ...together.map((k) => KINDS[k].opts || {}));
     const bad = pushWithOpts(way, value, merged, opts);
     const good = pushWithOpts(way, PLAIN, merged, opts);
-    const clean = good && good.pass && !good.findings.length && !good.faults.length;
+    const clean = cleanRun(good);
     for (const kind of together) {
-      const hit = bad && bad.findings.some((f) => f.rule === KINDS[kind].rule && spec.place.test(f.file));
-      out[kind] = !hit ? { state: 'missed', why: `no ${KINDS[kind].rule} at ${way}; saw ${[...new Set((bad?.findings || []).map((f) => `${f.rule}@${f.file.replace(/[0-9a-f]{8}/g, 'sha')}`))].join(' ')}` }
+      const hit = seenAt(bad, KINDS[kind].rule, KINDS[kind].placeOf || spec.place);
+      out[kind] = !hit ? { state: 'missed', why: `no ${KINDS[kind].rule} at ${way}; saw ${sawOf(bad)}` }
         : !clean ? { state: 'missed', why: 'the push without the plant did not pass' } : { state: 'caught' };
     }
   }
