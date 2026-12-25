@@ -7,7 +7,7 @@
 // and nothing here prints an entry of a list: output holds rules, counts and kinds only.
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 const norm = (t) => String(t).trim().toLowerCase();
 const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -21,9 +21,9 @@ export function ownerOfUrl(url) {
 }
 
 // The program that talks to GitHub: gh, with the sign-in variables it needs and no list variable.
+const ghEnv = (env) => Object.fromEntries(['PATH', 'HOME', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_HOST', 'GH_CONFIG_DIR', 'XDG_CONFIG_HOME'].filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
 export function ghRunner(env = process.env) {
-  const keep = ['PATH', 'HOME', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_HOST', 'GH_CONFIG_DIR', 'XDG_CONFIG_HOME'];
-  const e = Object.fromEntries(keep.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
+  const e = ghEnv(env);
   return (args, input) => {
     const r = spawnSync('gh', args, { env: e, input, encoding: 'utf8', timeout: 60000, maxBuffer: 1 << 26 });
     return { status: r.error ? 127 : r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
@@ -61,11 +61,46 @@ export function parseConfig(wordsText, exceptionsText = '') {
 
 const readFile = (gh, full, name) => gh(['api', `repos/${full}/contents/${name}`, '-H', 'Accept: application/vnd.github.raw']);
 
+const ONE_CALL = 'query($o:String!,$n:String!){repository(owner:$o,name:$n){isPrivate w:object(expression:"HEAD:words.txt"){...on Blob{text}} x:object(expression:"HEAD:exceptions.txt"){...on Blob{text}}}}';
+
+// One call to GitHub for the privacy of the repository and both files, or null when the answer is not the one expected
+// (the three separate reads then give the precise fault).
+const oneCallArgs = (owner, name) => ['api', 'graphql', '-f', `query=${ONE_CALL}`, '-f', `o=${owner}`, '-f', `n=${name}`];
+
+// The same call, started now without waiting: a promise of { status, stdout } that is never rejected. A push starts it beside its question to
+// the remote, so the two waits on the network run together; withDefaultList takes the answer as `first`.
+export function startConfigRead({ remoteUrl, env = process.env }) {
+  const owner = ownerOfUrl(remoteUrl);
+  if (!owner || !configRepoName(owner)) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let out = ''; let done = false;
+    const end = (status) => { if (!done) { done = true; resolve({ status, stdout: out, stderr: '' }); } };
+    try {
+      const c = spawn('gh', oneCallArgs(owner, `${owner}-spillproof-config`), { env: ghEnv(env), stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000 });
+      c.stdout.on('data', (d) => { out += d; });
+      c.on('error', () => end(127));
+      c.on('close', (code) => end(code === null ? 124 : code));
+    } catch { end(127); }
+  });
+}
+
+function readInOneCall(gh, owner, name, first) {
+  const r = first || gh(oneCallArgs(owner, name));
+  if (r.status !== 0) return null;
+  try {
+    const repo = JSON.parse(r.stdout).data.repository;
+    if (!repo || repo.isPrivate !== true || !repo.w || typeof repo.w.text !== 'string') return null;
+    return { words: repo.w.text, exceptions: repo.x && typeof repo.x.text === 'string' ? repo.x.text : '' };
+  } catch { return null; }
+}
+
 // { lines } held in memory, or { rule, why }: each word as a pattern that matches it as it is, each `re:` entry as its own pattern.
 // Checks the repository is private before it reads a file.
-export function readConfigRepo({ gh, owner }) {
+export function readConfigRepo({ gh, owner, first = null }) {
   const full = configRepoName(owner);
   if (!full) return { rule: 'config-repo-missing', why: 'no owner to look for a config repository' };
+  const one = readInOneCall(gh, owner, `${owner}-spillproof-config`, first);
+  if (one) { const { words, patterns } = parseConfig(one.words, one.exceptions); return { lines: [...words.map(escapeRe), ...patterns] }; }
   const s = inspectRepo(gh, full);
   if (s !== 'private') return stateFault(s);
   const w = readFile(gh, full, 'words.txt');
@@ -77,13 +112,14 @@ export function readConfigRepo({ gh, owner }) {
 
 // Nothing set: the private list command is the one that reads the default repository of the checked repository's owner
 // (`spillproof --config-list <owner>`). A command that is set, or a CI run, keeps its own way. -> { opts } or { fault }.
-export function withDefaultList({ opts, env = process.env, remoteUrl, gh, cli, node = process.execPath }) {
+export function withDefaultList({ opts, env = process.env, remoteUrl, gh, cli, first = null, node = process.execPath }) {
   if (opts.ci || opts.privateListCommand || (opts.privateSources && opts.privateSources.length) || env.SPILLPROOF_PRIVATE_LIST_COMMAND) return { opts };
   const owner = ownerOfUrl(remoteUrl);
   if (!owner || !configRepoName(owner)) return { opts };
-  const r = readConfigRepo({ gh: gh || ghRunner(env), owner });
+  const r = readConfigRepo({ gh: gh || ghRunner(env), owner, first });
   if (r.rule) return { fault: `${r.rule}: ${r.why}` };
-  return { opts: { ...opts, privateListCommand: `'${node}' '${cli}' --config-list ${owner}` } };
+  // The lines read here also go on in memory (privateLines), so a push does not read the repository a second time through the command.
+  return { opts: { ...opts, privateListCommand: `'${node}' '${cli}' --config-list ${owner}`, privateLines: r.lines } };
 }
 
 // First entries found on this machine: { kind, value }. Names only; no key, no password, no file text.

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readConfigured } from '../src/privaterules.mjs';
 import { configRepoName, ownerOfUrl, setupConfigRepo, readConfigRepo, withDefaultList, parseConfig } from '../src/configrepo.mjs';
 
 // Made-up names only. The fake gh keeps a small in-memory GitHub.
@@ -106,7 +107,7 @@ test('with nothing set the list command reads the default repository; a set comm
   assert.deepEqual(r.lines, [SECRET.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), '^zzpat\\d+$']);
   const d = withDefaultList({ opts: {}, env: {}, remoteUrl: `git@github.com:${OWNER}/app.git`, gh: g.gh, cli: '/x/spillproof.mjs', node: '/x/node' });
   assert.equal(d.opts.privateListCommand, `'/x/node' '/x/spillproof.mjs' --config-list ${OWNER}`);
-  assert.ok(!JSON.stringify(d).includes(SECRET)); // the command names the owner, never a word
+  assert.ok(!d.opts.privateListCommand.includes(SECRET)); // the command names the owner, never a word
   const kept = withDefaultList({ opts: { privateListCommand: 'echo x' }, env: {}, remoteUrl: `https://github.com/${OWNER}/app`, gh: () => { throw new Error('no call'); } });
   assert.equal(kept.opts.privateListCommand, 'echo x');
 });
@@ -127,4 +128,45 @@ test('a scan with the default command refuses the private word and prints none o
   assert.ok(res.findings.some((f) => f.rule === 'private-word'));
   assert.ok(!JSON.stringify(res).toLowerCase().includes(SECRET.toLowerCase()));
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a push uses the lines already read from the config repository and does not read it again through the command', () => {
+  const g = fakeGh({ repo: 'private', files: { 'words.txt': `${SECRET}\n` } });
+  const d = withDefaultList({ opts: {}, env: {}, remoteUrl: `https://github.com/${OWNER}/app`, gh: g.gh, cli: '/x/spillproof.mjs', node: '/x/node' });
+  assert.equal(g.st.calls.length, 4); // the one-call try, then the private check, words.txt, exceptions.txt: once
+  assert.equal(d.opts.privateLines.length, 1);
+  // the command is a program that cannot answer: held lines still give the list
+  const r = readConfigured({ command: 'exit 3', lines: d.opts.privateLines }, {});
+  assert.deepEqual(r.lines, d.opts.privateLines);
+});
+
+test('the private list is read in one call to GitHub, and a public repository falls back to the refusal', () => {
+  const calls = [];
+  const reply = (priv) => (args) => {
+    calls.push(args[1]);
+    if (args[1] === 'graphql') return { status: 0, stdout: JSON.stringify({ data: { repository: { isPrivate: priv, w: { text: `${SECRET}\nre:^zz[0-9]+\n` }, x: null } } }), stderr: '' };
+    return { status: 0, stdout: 'false', stderr: '' };
+  };
+  const r = readConfigRepo({ gh: reply(true), owner: OWNER });
+  assert.deepEqual(calls, ['graphql']);
+  assert.equal(r.lines.length, 2);
+  calls.length = 0;
+  const p = readConfigRepo({ gh: reply(false), owner: OWNER });
+  assert.equal(p.rule, 'config-repo-public');
+  assert.ok(calls.length > 1);
+});
+
+test('an answer already read is used as the one call: no second call to GitHub, and a failed answer falls back to the separate reads', () => {
+  const g = fakeGh({ repo: 'private', files: { 'words.txt': `${SECRET}\n`, 'exceptions.txt': '' } });
+  const first = { status: 0, stdout: JSON.stringify({ data: { repository: { isPrivate: true, w: { text: `${SECRET2}\n` }, x: { text: '' } } } }), stderr: '' };
+  const r = readConfigRepo({ gh: g.gh, owner: OWNER, first });
+  assert.deepEqual(r.lines, [SECRET2]);
+  assert.equal(g.st.calls.length, 0);
+  const r2 = readConfigRepo({ gh: g.gh, owner: OWNER, first: { status: 127, stdout: '', stderr: '' } });
+  assert.deepEqual(r2.lines, [SECRET]);
+});
+
+test('startConfigRead gives no answer for an address that is not on GitHub', async () => {
+  const { startConfigRead } = await import('../src/configrepo.mjs');
+  assert.equal(await startConfigRead({ remoteUrl: '/tmp/some/folder' }), null);
 });
