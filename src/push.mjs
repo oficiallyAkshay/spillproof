@@ -23,6 +23,8 @@ import { settingsFault } from './settings.mjs';
 import { ROOT } from './selfcheck.mjs';
 import { splitFindings, messageOf } from './packs.mjs';
 import { loadRepoSettings } from './reposettings.mjs';
+import { readArchive, isArchive, isOtherPacked } from './archive.mjs';
+import { metadataTexts } from './images.mjs';
 
 const ZERO = /^0+$/;
 const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
@@ -200,6 +202,26 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   const scan = makeTextScanner({ patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } });
   const add = (rule, file, line = 0) => findings.push({ rule, file, line });
   const scanLine = (file, line, text) => { for (const r of scan(text, file)) add(r, file, line); };
+  // The text of a picture's metadata and of every file inside an archive, as the files a push adds. `nameTexts` is filled by the caller's scope.
+  let packedTexts = null;
+  function readPacked(id, buf, depth) {
+    if (!buf || !packedTexts) return;
+    const lines = (label, text) => text.split('\n').forEach((l, i) => scanLine(label, i + 1, l));
+    for (const m of metadataTexts(buf)) { lines(id, m); packedTexts.push([id, m]); }
+    if (isOtherPacked(buf)) { add('history-unreadable', id); return; }
+    if (!isArchive(buf)) return;
+    const arc = readArchive(buf, depth);
+    if (arc.unreadable) { add('history-unreadable', id); return; }
+    for (const f of arc.files) {
+      const label = `${id}!${f.name}`;
+      scanLine(label, 0, f.name); packedTexts.push([label, f.name]);
+      const byName = nameRule(f.name); if (byName) add(byName, label);
+      const byBytes = bytesRule(f.data); if (byBytes) add(byBytes, label);
+      if (isOtherPacked(f.data)) add('history-unreadable', label);
+      for (const m of metadataTexts(f.data)) { lines(label, m); packedTexts.push([label, m]); }
+      if (!f.data.includes(0)) { const text = f.data.toString('utf8'); lines(label, text); packedTexts.push([label, text]); const r = textRule(text); if (r) add(r, label); }
+    }
+  }
 
   // 2. The remote's main, and its first commits.
   // A repository with no remote at all (about to go public) has no main to compare: its whole history is read as a first push.
@@ -248,7 +270,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   const shas = rows.map((r) => r[0]); const parents = new Map(rows.map((r) => [r[0], r.length - 1]));
   const out = { scanned: shas.length };
   if (shas.length) placesRead.add('commit-message');
-  for (const t of tips) placesRead.add(`branch:${t.rref}`);
+  for (const t of tips) { placesRead.add(`branch:${t.rref}`); scanLine(`branch:${t.rref}`, 0, t.rref); }
 
   // Annotated tags that are pushed.
   const tagObjs = [];
@@ -267,15 +289,19 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
     findings.push(...id.findings);
     if (!commits) add('history-unreadable', 'history-log');
     for (const { sha, body } of commits || []) body.split('\n').forEach((l, i) => scanLine(`commit:${sha.slice(0, 8)}`, i + 1, l));
+    // The names and addresses of the author and the committer are text too: a private word or an address in them is read as text.
+    const people = (commits || []).flatMap(({ sha, an, ae, cn, ce }) => [[`commit:${sha.slice(0, 8)}:author`, `${an}\n${ae}`], [`commit:${sha.slice(0, 8)}:committer`, `${cn}\n${ce}`]]);
+    for (const [label, text] of people) text.split('\n').forEach((l, i) => scanLine(label, i + 1, l));
+    if (people.length) placesRead.add('author');
     // gitleaks does not read commit messages: the public rules and the private list meet them, and the branch names, as plain text.
     {
-      const texts = [...(commits || []).map(({ sha, body }) => [`commit:${sha.slice(0, 8)}`, body]), ...tips.map((t) => [`branch:${t.rref}`, t.rref]), ...tagObjs.filter((t) => !t.unreadable).map((t) => [`tag:${t.oid.slice(0, 8)}`, t.message])];
+      const texts = [...(commits || []).map(({ sha, body }) => [`commit:${sha.slice(0, 8)}`, body]), ...tips.map((t) => [`branch:${t.rref}`, t.rref]), ...tagObjs.filter((t) => !t.unreadable).map((t) => [`tag:${t.oid.slice(0, 8)}`, t.message]), ...people];
       const tf = textFindings(texts, env, extraToml);
       if (tf.fault) return fail(tf.fault);
       findings.push(...tf.findings);
     }
     if (shas.length) {
-      const diffs = historyDiff(dir, shas); const blobs = []; const nameTexts = [];
+      const diffs = historyDiff(dir, shas); const blobs = []; const nameTexts = []; packedTexts = nameTexts;
       const msgOf = new Map((commits || []).map((c) => [c.sha, c.body]));
       const readable = (text) => scan(text).length === 0;
       if (!diffs) add('history-unreadable', 'history-diff');
@@ -306,11 +332,11 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
           if (parents.get(sha) > 1) for (const [file, text] of texts) nameTexts.push([`history:${label}:${file}`, text]);
         }
       }
+      // A binary file a push adds is read for the first bytes of a database, the text of a picture's metadata, and every file of an archive.
+      const bin = readBlobs(dir, [...new Set(blobs.map((x) => x[1]))]);
+      for (const [id, oid] of blobs) { const r = bytesRule(bin.get(oid)); if (r) add(r, id); readPacked(id, bin.get(oid), 0); }
       // gitleaks does not read file names either: the private list meets them, and the lines of a merge, as plain text.
       if (nameTexts.length) { const nf = textFindings(nameTexts, env, extraToml); if (nf.fault) return fail(nf.fault); findings.push(...nf.findings); }
-      // A binary file a push adds is read for the first bytes of a database.
-      const bin = readBlobs(dir, [...new Set(blobs.map((x) => x[1]))]);
-      for (const [id, oid] of blobs) { const r = bytesRule(bin.get(oid)); if (r) add(r, id); }
       // Secrets: gitleaks over the same commits.
       const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
       const outDir = opts.findingsDir || defFindingsDir(env);
