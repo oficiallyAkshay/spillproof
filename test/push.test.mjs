@@ -428,3 +428,16 @@ test('the variable writes no file and reaches no started program', () => {
   assert.ok(!hasLists(tmp) && !hasLists(w.home), 'a file holds the lists');
   assert.ok(homeBefore >= 0);
 });
+
+test('an answer from the remote read beforehand is used: the push asks the remote no second time', async () => {
+  const { startAskRemote, runPush } = await import('../src/push.mjs');
+  const w = world();
+  const head = sh(w.work, ['rev-parse', 'HEAD']).trim();
+  const answer = await startAskRemote(w.work, w.remote, w.env);
+  assert.equal(answer.status, 0);
+  const lines = `refs/heads/main ${head} refs/heads/main ${'0'.repeat(40)}\n`;
+  const given = runPush({ dir: w.work, lines, url: '/nonexistent/remote', opts: { privateLines: ['zzquux-never-here'], remoteAnswer: answer }, env: w.env });
+  assert.ok(!given.faults.some((f) => /did not answer/.test(f)));
+  const own = runPush({ dir: w.work, lines, url: '/nonexistent/remote', opts: { privateLines: ['zzquux-never-here'] }, env: w.env });
+  assert.ok(own.faults.some((f) => /did not answer/.test(f)));
+});

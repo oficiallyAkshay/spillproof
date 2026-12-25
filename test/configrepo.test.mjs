@@ -155,3 +155,18 @@ test('the private list is read in one call to GitHub, and a public repository fa
   assert.equal(p.rule, 'config-repo-public');
   assert.ok(calls.length > 1);
 });
+
+test('an answer already read is used as the one call: no second call to GitHub, and a failed answer falls back to the separate reads', () => {
+  const g = fakeGh({ repo: 'private', files: { 'words.txt': `${SECRET}\n`, 'exceptions.txt': '' } });
+  const first = { status: 0, stdout: JSON.stringify({ data: { repository: { isPrivate: true, w: { text: `${SECRET2}\n` }, x: { text: '' } } } }), stderr: '' };
+  const r = readConfigRepo({ gh: g.gh, owner: OWNER, first });
+  assert.deepEqual(r.lines, [SECRET2]);
+  assert.equal(g.st.calls.length, 0);
+  const r2 = readConfigRepo({ gh: g.gh, owner: OWNER, first: { status: 127, stdout: '', stderr: '' } });
+  assert.deepEqual(r2.lines, [SECRET]);
+});
+
+test('startConfigRead gives no answer for an address that is not on GitHub', async () => {
+  const { startConfigRead } = await import('../src/configrepo.mjs');
+  assert.equal(await startConfigRead({ remoteUrl: '/tmp/some/folder' }), null);
+});

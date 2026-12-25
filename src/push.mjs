@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 import { findingsDir as defFindingsDir, baseDir } from './env.mjs';
 import { nameRule, bytesRule, textRule, isNotePath } from './exports.mjs';
 import { git, readBlobs } from './files.mjs';
@@ -92,8 +92,24 @@ function parseLines(text) {
 
 // What the remote has: { empty } or { main } (the sha of its HEAD) or { fault }. Runs with the user's own git settings, so a remote that
 // needs a sign-in answers; it never asks for a password on the terminal.
-function askRemote(dir, url, env) {
-  const r = spawnSync('git', ['-C', dir, 'ls-remote', '--symref', url], { env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: env.GIT_ASKPASS || 'true' }, encoding: 'utf8', timeout: 30000, maxBuffer: 1 << 28 });
+const remoteEnv = (env) => ({ ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: env.GIT_ASKPASS || 'true' });
+// The same question started now without waiting: a promise of the raw answer { error, status, stdout }, never rejected. The caller gives it to
+// runPush as opts.remoteAnswer, so the question and the read of the private list wait on the network together.
+export function startAskRemote(dir, url, env = process.env) {
+  return new Promise((resolve) => {
+    let out = ''; let done = false;
+    const end = (status, error) => { if (!done) { done = true; resolve({ error, status, stdout: out }); } };
+    try {
+      const c = spawn('git', ['-C', dir, 'ls-remote', '--symref', url], { env: remoteEnv(env), stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000 });
+      c.stdout.on('data', (d) => { out += d; });
+      c.on('error', (e) => end(null, e));
+      c.on('close', (code) => end(code, code === null ? new Error('timeout') : undefined));
+    } catch (e) { end(null, e); }
+  });
+}
+
+function askRemote(dir, url, env, answer = null) {
+  const r = answer || spawnSync('git', ['-C', dir, 'ls-remote', '--symref', url], { env: remoteEnv(env), encoding: 'utf8', timeout: 30000, maxBuffer: 1 << 28 });
   if (r.error || r.status !== 0) return { fault: 'the remote did not answer, so its main is unknown: check the network and your sign-in, then push again' };
   const rows = r.stdout.split('\n').filter(Boolean);
   if (!rows.length) return { empty: true };
@@ -173,7 +189,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   // 2. The remote's main, and its first commits.
   // A repository with no remote at all (about to go public) has no main to compare: its whole history is read as a first push.
   const noRemote = !ci && !url && !remote;
-  const remoteInfo = ci ? (ci.base ? { main: ci.base } : { empty: true }) : noRemote ? { empty: true } : askRemote(dir, url || remote, env);
+  const remoteInfo = ci ? (ci.base ? { main: ci.base } : { empty: true }) : noRemote ? { empty: true } : askRemote(dir, url || remote, env, opts.remoteAnswer || null);
   if (remoteInfo.fault) return fail(remoteInfo.fault);
   let mainRoots = null;
   if (remoteInfo.main) {

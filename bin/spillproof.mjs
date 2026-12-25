@@ -12,10 +12,10 @@ import { runDiff } from '../src/diffscan.mjs';
 import { installHook } from '../src/hookinstall.mjs';
 import { settingsFault } from '../src/settings.mjs';
 import { packsMarkdown, messageOf } from '../src/packs.mjs';
-import { runPush, pushReport, loadPushConfig } from '../src/push.mjs';
+import { runPush, startAskRemote, pushReport, loadPushConfig } from '../src/push.mjs';
 import { setup } from '../src/setup.mjs';
 import { parseSourceSpec } from '../src/privatesources.mjs';
-import { setupConfigRepo, readConfigRepo, withDefaultList, ghRunner, tailnetName } from '../src/configrepo.mjs';
+import { setupConfigRepo, readConfigRepo, withDefaultList, ghRunner, tailnetName, startConfigRead } from '../src/configrepo.mjs';
 import { fileURLToPath } from 'node:url';
 import { onPublic, adminGh, makePrivate } from '../src/onpublic.mjs';
 import { runAudit, auditLines, parseTarget, defaultGh, defaultClone, defaultFetchBytes } from '../src/audit.mjs';
@@ -119,9 +119,12 @@ if (flags.push) {
   if (cfg.fault) { say(`refused: ${cfg.fault}`); process.exit(1); }
   if (cfg.note) say(cfg.note);
   const urlOf = flags.url || (() => { const g = spawnSync('git', ['-C', repo, 'remote', 'get-url', flags.remote || 'origin'], { encoding: 'utf8' }); return g.status === 0 ? g.stdout.trim() : ''; })();
-  const dl = withDefaultList({ opts: cfg.opts, dir: repo, remoteUrl: urlOf, cli: CLI });
+  // The read of the private list and the question to the remote start together, so the two waits on the network run side by side.
+  const askTarget = flags.url || flags.remote || '';
+  const [first, remoteAnswer] = await Promise.all([startConfigRead({ remoteUrl: urlOf }), askTarget ? startAskRemote(repo, askTarget) : Promise.resolve(null)]);
+  const dl = withDefaultList({ opts: cfg.opts, dir: repo, remoteUrl: urlOf, cli: CLI, first });
   if (dl.fault) { say(`refused: ${dl.fault}`); process.exit(1); }
-  cfg.opts = dl.opts;
+  cfg.opts = remoteAnswer ? { ...dl.opts, remoteAnswer } : dl.opts;
   let lines = '';
   try { lines = fs.readFileSync(0, 'utf8'); } catch { /* nothing to push */ }
   const t0 = Date.now();
