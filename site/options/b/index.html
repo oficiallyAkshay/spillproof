@@ -3,113 +3,146 @@
 <style>
 :root{--paper:#f5f1e8;--ink:#14213d;--soft:#5b6478;--line:#d9d2c0;--red:#d9421c;--sans:"Avenir Next","Helvetica Neue",Helvetica,Arial,sans-serif;--ser:"Iowan Old Style",Georgia,serif;--mono:ui-monospace,"SF Mono",Menlo,monospace}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.55 var(--sans);overflow-x:hidden}
-a{color:inherit}
-header{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;align-items:center;gap:.7rem;padding:.9rem 1.6rem;background:rgba(245,241,232,.7);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.mark{display:inline-grid;place-items:center;width:30px;height:30px;border:1.5px dashed #8a8f9c;border-radius:50%;color:#8a8f9c;font:600 0/0 var(--mono)}
+a{color:inherit}[hidden]{display:none!important}
+header{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;align-items:center;gap:.7rem;padding:.6rem 1.6rem;background:rgba(245,241,232,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.markslot{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;color:#6b7183;font:600 .78rem var(--mono);letter-spacing:.04em}
+.markslot:before,.markslot:after,.markslot i{content:"";position:absolute;width:11px;height:11px;border:0 dotted #6b7183}
+.markslot:before{left:0;top:0;border-width:2px 0 0 2px}.markslot:after{right:0;bottom:0;border-width:0 2px 2px 0}
+.markslot i.a{right:0;top:0;border-width:2px 2px 0 0}.markslot i.b{left:0;bottom:0;border-width:0 0 2px 2px}
 header b{font:600 1.05rem var(--sans);letter-spacing:.01em}header .r{margin-left:auto;display:flex;gap:1.3rem;align-items:center;font-size:.92rem}
 .btn{display:inline-block;background:var(--ink);color:var(--paper);font:600 .92rem var(--sans);padding:.65rem 1.2rem;border-radius:999px;text-decoration:none;border:0;cursor:pointer}
 .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
-.hero{position:relative;min-height:100vh;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:3rem;align-items:center;max-width:74rem;margin:0 auto;padding:6rem 1.6rem 3rem}
-.hero .c{position:relative}
-.scene{position:relative;height:30rem}.win{position:absolute;border-radius:12px;border:1px solid #cfc8b4;background:#fffdf7;box-shadow:0 40px 70px -30px rgba(20,33,61,.45),0 2px 0 rgba(255,255,255,.9) inset;overflow:hidden}
-.win.back{left:0;top:0;width:78%;transform:translateY(0)}.win.front{right:0;bottom:0;width:86%;background:#14213d;color:#e9e4d6;border-color:#14213d;box-shadow:0 50px 80px -30px rgba(20,33,61,.7),0 1px 0 rgba(255,255,255,.18) inset}
-.wb{display:flex;gap:6px;padding:.6rem .8rem;border-bottom:1px solid rgba(128,128,128,.25);font:.72rem var(--mono);color:#7b8294;align-items:center}.wb i{width:9px;height:9px;border-radius:50%;background:#cfc8b4}.win.front .wb{color:#9aa3b8}.win.front .wb i{background:#3a4868}
-.rl{padding:.4rem 0;font:.8rem var(--mono)}.rl div{display:flex;justify-content:space-between;padding:.28rem 1rem}.rl div span{color:#7b8294}.rl .x{background:#fff2ec;color:var(--red)}.rl .x span{color:var(--red)}
-.tm{padding:1rem 1.1rem;font:.8rem/1.7 var(--mono)}.tm .r{color:#ff8a66}.tm .d{color:#9aa3b8}
-h1{text-wrap:balance;font:600 clamp(2.4rem,5.2vw,4.4rem)/1.02 var(--ser);letter-spacing:-.02em;margin:0 0 1.2rem}h1 em{font-style:italic;color:var(--red)}
+.dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--ink)}.dot.pub{border-color:#8a8f9c;border-style:dashed}
+.leg{font:.8rem var(--mono);color:var(--soft);margin:.9rem 0 0}.leg .dot{vertical-align:-1px}
+/* layers */
+.glow{position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(closest-side at 62% 62%,rgba(217,66,28,.17),transparent),radial-gradient(closest-side at 32% 30%,rgba(20,33,61,.12),transparent);-webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent);mask-image:radial-gradient(closest-side,#000 55%,transparent)}
+.win{position:relative;z-index:1;border-radius:12px;border:1px solid #cfc8b4;background:#fffdf7;box-shadow:0 40px 70px -30px rgba(20,33,61,.45),0 2px 0 rgba(255,255,255,.9) inset;overflow:hidden}
+.win.term{background:#14213d;color:#e9e4d6;border-color:#14213d;box-shadow:0 50px 80px -30px rgba(20,33,61,.7),0 1px 0 rgba(255,255,255,.18) inset;z-index:2}
+.wb{display:flex;gap:6px;padding:.6rem .8rem;border-bottom:1px solid rgba(128,128,128,.25);font:.8rem var(--mono);color:#6b7183;align-items:center}.wb i{width:9px;height:9px;border-radius:50%;background:#cfc8b4}.term .wb{color:#aab3c7}.term .wb i{background:#3a4868}
+.rl{padding:.4rem 0}.rl div{display:flex;align-items:center;gap:.6rem;padding:.4rem 1rem;font:.82rem var(--mono)}.rl div em{margin-left:auto;font-style:normal;color:#6b7183}.rl .x{background:#fff2ec;color:var(--red)}.rl .x em{color:var(--red)}
+.tm{padding:1rem 1.1rem;font:.82rem/1.65 var(--mono);overflow-wrap:anywhere}.tm .r{color:#ff9a7a}.tm .d{color:#aab3c7}.tm .k{display:inline-block;min-width:3.4em;color:#aab3c7}.tm mark{background:none;color:#ff9a7a;font-weight:700}
+.par{transform:translate3d(0,calc(var(--sy,0)*var(--k,0)*1px),0);will-change:transform}
+/* hero */
+.hero{position:relative;min-height:100vh;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:3rem;align-items:center;max-width:76rem;margin:0 auto;padding:6.5rem 1.6rem 3rem}
+h1{text-wrap:balance;font:600 clamp(2.3rem,4.6vw,4rem)/1.04 var(--ser);letter-spacing:-.02em;margin:0 0 1.2rem}h1 em{font-style:italic;color:var(--red)}
 .sub{font-size:1.15rem;color:var(--soft);max-width:34rem;margin:0 0 1.8rem}
-.cta{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}.cta small{font:.8rem var(--mono);color:var(--soft)}
+.cta{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}.cta small{font:.82rem var(--mono);color:var(--soft)}
+.hero,.pin{overflow-x:clip}.scene{position:relative}.scene .back{padding-bottom:5.8rem;width:86%}.scene .front{width:92%;margin:-3.8rem 0 0 auto}
 .wrap{max-width:70rem;margin:0 auto;padding:0 1.6rem}
-.story{height:560vh;position:relative}.pin{position:sticky;top:0;height:100vh;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:2rem;align-items:center;max-width:72rem;margin:0 auto;padding:0 1.6rem}
+/* story */
+.story{height:620vh;position:relative}.pin{position:sticky;top:0;height:100vh;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,7fr);gap:2rem;align-items:center;max-width:72rem;margin:0 auto;padding:5.5rem 1.6rem 1rem}
 .cap{position:relative;height:16rem}.cap div{position:absolute;inset:0;opacity:0;transform:translateY(12px);transition:opacity .5s cubic-bezier(.23,1,.32,1),transform .5s cubic-bezier(.23,1,.32,1)}.cap div.on{opacity:1;transform:none}
-.cap .k{font:600 .75rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--red)}.cap h2{font:600 clamp(1.8rem,3.4vw,2.8rem)/1.08 var(--ser);margin:.5rem 0 .8rem}.cap p{color:var(--soft);max-width:24rem;margin:0}
-.fig{position:relative;aspect-ratio:1;max-height:80vh;width:100%}.fig svg{width:100%;height:100%;overflow:visible}
-.ring{fill:none;stroke:var(--line);stroke-width:1}
-.node{fill:var(--paper);stroke:var(--ink);stroke-width:1.5;transition:fill .4s,stroke .4s}.node.pub{stroke:#8a8f9c;stroke-dasharray:3 2}.node.hit{fill:var(--red);stroke:var(--red)}
-.spoke{stroke:var(--ink);stroke-width:1;opacity:0;transition:opacity .6s}.fig[data-s="1"] .spoke,.fig[data-s="2"] .spoke,.fig[data-s="3"] .spoke{opacity:.3}
-.lab{font:600 20px var(--mono);fill:var(--red)}.lst{opacity:0;transition:opacity .6s}.fig[data-s="0"] .lst{opacity:1}.readcap{font:600 .9rem var(--mono);color:var(--ink);text-align:center;margin:.5rem 0 0;opacity:0;position:absolute;left:0;right:0;transition:opacity .5s cubic-bezier(.23,1,.32,1)}.fig[data-s="2"] .readcap{opacity:1}.stopcap{font:600 .95rem var(--mono);color:var(--red);text-align:center;margin:.5rem 0 0;opacity:0;transition:opacity .5s cubic-bezier(.23,1,.32,1)}.fig[data-s="3"] .readcap{font:600 .9rem var(--mono);color:var(--ink);text-align:center;margin:.5rem 0 0;opacity:0;position:absolute;left:0;right:0;transition:opacity .5s cubic-bezier(.23,1,.32,1)}.fig[data-s="2"] .readcap{opacity:1}.stopcap{opacity:1}.spoke.cut{display:none}.leg{font:.78rem var(--mono);color:var(--soft);text-align:center;margin:.4rem 0 0}.leg span{display:inline-block;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--ink);vertical-align:-1px}.leg .lq{border-color:#8a8f9c;border-style:dashed}
-#hub{fill:var(--ink)}#hubt{fill:var(--paper);font:600 13px var(--mono);text-anchor:middle}
-.pulse{fill:var(--red);opacity:0}.fig[data-s="2"] .pulse,.fig[data-s="3"] .pulse{opacity:1}
-.blocked{opacity:0;transition:opacity .4s}.fig[data-s="3"] .blocked{opacity:1}
+.cap .k{font:600 .8rem var(--mono);color:var(--soft)}.cap h2{font:600 clamp(1.7rem,3vw,2.6rem)/1.08 var(--ser);margin:.5rem 0 .8rem}.cap p{color:var(--soft);max-width:24rem;margin:0}
+.stagewrap{position:relative;min-width:0}
+.stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:1.4rem;align-items:start}
+.stage .col{display:grid;gap:1.4rem;min-width:0;position:relative;z-index:2}
+.lcard{padding:.9rem 1rem;border-width:1.5px;border-color:var(--ink)}.lcard h3,.fleet h3{margin:0 0 .4rem;font:600 .85rem var(--mono);color:var(--soft)}
+.lcard p{margin:0;font:600 .9rem/1.6 var(--mono)}
+.term .tm{min-height:12.5rem}.term .tm .cur{animation:bl 1.1s steps(1) infinite}@keyframes bl{50%{opacity:0}}
+.fleet{padding:.8rem .8rem .8rem 5.6rem;position:relative;z-index:1;margin-left:-2.4rem}
+.chip{position:absolute;left:0;top:0;z-index:4;height:26px;padding:0 .6rem;display:flex;align-items:center;border-radius:999px;background:var(--ink);color:var(--paper);font:600 .8rem var(--mono);pointer-events:none;opacity:0;transition:opacity .3s,background .2s;will-change:transform}.chip.on{opacity:1}.chip.red{background:var(--red)}
+.fr{transition:border-color .25s,background .25s}.fr.now{border-color:var(--ink)}.fr{border:1.5px solid var(--line);border-radius:8px;padding:.45rem .7rem;margin-top:.45rem;background:var(--paper)}
+.fr .t{display:flex;align-items:center;gap:.5rem;font:600 .85rem var(--mono)}.fr .t em{margin-left:auto;font:600 .8rem var(--mono);font-style:normal;color:var(--red)}
+.fr .d{margin:.15rem 0 0;font:.8rem/1.35 var(--mono);color:var(--soft);min-height:2.7em;overflow-wrap:anywhere}.fr.stop{border-color:var(--red);background:#fff2ec}.fr.stop .d{color:var(--red)}.fr .d b{font-weight:700}
+.stage[data-s="0"] .fleet{opacity:.35}
+.fleet,.term,.lcard{transition:opacity .4s}
+/* value */
 .value{padding:7rem 0;background:#ebe5d6;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .value h2{font:600 clamp(1.9rem,3.8vw,3rem)/1.08 var(--ser);margin:0 0 .6rem}.value .lead{color:var(--soft);max-width:36rem;margin:0 0 1.8rem}
-.chips{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.4rem}.chips button{all:unset;cursor:pointer;font:600 .85rem var(--mono);min-height:44px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:.3rem 1rem;border:1.5px solid var(--ink);border-radius:999px}
+.chips{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.4rem}.chips button{all:unset;cursor:pointer;font:600 .85rem var(--mono);min-height:44px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:.3rem 1rem;border:1.5px solid var(--ink);border-radius:999px}.chips button small{font-weight:400;font-size:.8rem}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--paper)}.chips button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem}
 .card{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:.8rem .9rem;min-height:5.2rem;transition:border-color .3s,background .3s,transform .3s}
-.card b{display:block;font:600 .85rem var(--mono)}.card small{display:block;font:.78rem/1.5 var(--mono);color:var(--soft);margin-top:.3rem}
+.card b{display:block;overflow-wrap:anywhere;min-width:0;font:600 .85rem var(--mono)}.card small{display:block;overflow-wrap:anywhere;min-width:0;font:.8rem/1.5 var(--mono);color:var(--soft);margin-top:.3rem}
 .card.hit{border-color:var(--red);background:#fff2ec;transform:translateY(-4px)}.card.hit small{color:var(--red)}
-.bar{position:sticky;top:4.4rem;z-index:5;background:#ebe5d6;padding:.6rem 0;margin-bottom:.8rem}.tally{margin-top:.6rem;font:600 1rem var(--mono)}
+.bar{background:#ebe5d6;padding:.6rem 0;margin-bottom:.8rem}.tally{margin-top:.6rem;font:600 1rem var(--mono)}
 .install{padding:6rem 0 4rem}.install h2{font:600 clamp(1.9rem,3.6vw,2.7rem) var(--ser);margin:0 0 1.5rem}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
-.step{border-top:2px solid var(--ink);padding-top:.8rem}.step p{margin:.2rem 0 .8rem;color:var(--soft);font-size:.95rem}
-.step code[data-done]:after{content:"  Copied";color:var(--red)}.step code:before{content:"Copy  ";color:var(--soft)}.step code{display:block;background:#fff;border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem;font:.78rem/1.5 var(--mono);overflow-wrap:anywhere;cursor:pointer}
-.note{margin-top:1rem;color:var(--soft);font:.82rem var(--mono)}
+.step{border-top:2px solid var(--ink);padding-top:.8rem;min-width:0}.step p{margin:.2rem 0 .8rem;color:var(--soft);font-size:.95rem}
+.step code[data-done]:after{content:"  Copied";color:var(--red)}.step code:before{content:"Copy  ";color:var(--soft)}.step code{display:block;background:#fff;border:1px solid var(--line);border-radius:6px;padding:.6rem .8rem;font:.8rem/1.5 var(--mono);overflow-wrap:anywhere;cursor:pointer}
+.step .out{margin:.5rem 0 0;background:#14213d;color:#e9e4d6;border-radius:6px;padding:.6rem .8rem;font:.8rem/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}.step .out .r{color:#ff9a7a}
+.note{margin-top:1rem;color:var(--soft);font:.85rem var(--mono)}
 .close{padding:6rem 0;text-align:center;background:#ebe5d6;border-top:1px solid var(--line)}.close h2{font:600 clamp(2rem,4.4vw,3.4rem) var(--ser);margin:0 0 1.5rem}
-footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;color:var(--soft);font:.82rem var(--mono)}
-@media(max-width:860px){.hero{grid-template-columns:1fr}.scene{height:24rem}.lab{font-size:26px}.bar{position:static}.pin{padding-top:4.5rem;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);align-content:center;gap:.5rem}.cap{height:11rem}.fig{max-height:56vh;margin:0 auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:1fr}header .r a:not(.btn){display:none}.story{height:480vh}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}.story{height:auto;padding:5rem 0}.pin{position:static;height:auto;display:block}.cap{height:auto}.cap div{position:static;opacity:1;transform:none;margin-bottom:2rem}.fig{max-width:34rem;margin:0 auto}.readcap{font:600 .9rem var(--mono);color:var(--ink);text-align:center;margin:.5rem 0 0;opacity:0;position:absolute;left:0;right:0;transition:opacity .5s cubic-bezier(.23,1,.32,1)}.fig[data-s="2"] .readcap{opacity:1}.stopcap{opacity:1}.lst{opacity:1}}
-.hero{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;padding:6.5rem 1.6rem 0;max-width:none;overflow:hidden}.hero .c{max-width:46rem}.hero .sub{margin-left:auto;margin-right:auto}.hero .cta{justify-content:center}
-.hubart{margin-top:auto;width:min(66rem,100%);height:auto;max-height:40vh;display:block}.hubart .ring{stroke:#c9c1ab}.hubart .rg{opacity:.35}
-.pin{padding-top:5.5rem;padding-bottom:1rem}.fig{max-height:calc(100vh - 8rem)}
-@media(max-width:860px){.hero{padding-top:5.5rem}.hubart{max-height:31vh}.pin{padding-top:5rem}.fig{max-height:calc(100vh - 14rem)}}
-.hlg{margin:1.4rem 0 0;font:.85rem var(--mono);color:var(--soft)}
-@media(prefers-reduced-motion:no-preference){.readcap,.stopcap{opacity:0;transition:opacity .25s}.fig[data-s="2"] .readcap{opacity:1;transition:opacity .3s .3s}.fig[data-s="3"] .stopcap{opacity:1;transition:opacity .3s .3s}}
+footer{border-top:1px solid var(--line);padding:2rem 1.5rem;text-align:center;color:var(--soft);font:.85rem var(--mono)}
+@media(max-width:980px){.hero{grid-template-columns:1fr;gap:2rem;min-height:0;padding-top:6rem}.scene{max-width:34rem}}
+@media(max-width:860px){.bar{position:static}.pin{padding:4.6rem 1.2rem .8rem;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);align-content:start;align-items:start;gap:.6rem}.stagewrap{display:flex;flex-direction:column;height:100%;min-height:0}.stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:.6rem}.stage .glow{display:block!important}.cap{height:9.6rem}.term .wb{padding:.35rem .8rem}.stage .fr{padding:.2rem .6rem}.stagewrap .leg{margin-top:.3rem}.cap h2{font-size:1.5rem;margin:.3rem 0 .5rem}.cap p{font-size:.95rem;line-height:1.45}.term .tm{line-height:1.5}.fleet h3{margin:0 0 .1rem}.stage{grid-template-columns:1fr}.stage .col{display:contents}.stage>*,.stage .col>*{display:none}.stage>.glow{display:block}
+.stage[data-s="0"] .lcard{display:flex;flex-direction:column;justify-content:center;flex:none;padding:1rem 1.2rem}.stage[data-s="0"] .lcard p{font-size:1.05rem;line-height:1.6}.stage[data-s="0"] .fleet{display:flex;flex-direction:column;flex:1;min-height:0;margin-left:0;padding-left:.6rem}.stage[data-s="0"] .fleet #rows{flex:1;display:flex;flex-direction:column;justify-content:space-between}.stage[data-s="0"] .fleet #rows .fr{flex:1 1 auto;margin-top:.3rem;display:flex;flex-direction:column;justify-content:center}.stage[data-s="0"] .lcard h3{font-size:.85rem}
+.stage:not([data-s="0"]) .fleet{display:flex;flex-direction:column;flex:1;min-height:0;margin-left:0;padding-left:3.9rem}.stage:not([data-s="0"]) .fleet #rows{flex:1;display:flex;flex-direction:column;justify-content:space-between}.stage:not([data-s="0"]) .fleet #rows .fr{flex:1 1 auto;margin-top:.3rem;display:flex;flex-direction:column;justify-content:center}.stage:not([data-s="0"]):not([data-s="1"]) .term{display:block;flex:none}.stage[data-s="2"] .term,.stage[data-s="3"] .term,.stage[data-s="4"] .term{display:block}.stage>.chip{display:flex}
+.stage[data-s] .fleet{opacity:1}.stage[data-s="0"] .fleet{opacity:.35}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:1fr}header .r a:not(.btn){display:none}.story{height:560vh}.fr{margin-top:.3rem;padding:.3rem .6rem}.fr .d{min-height:0}.fleet{padding:.6rem}.leg{margin-top:.5rem}.term .tm{min-height:8.6rem;padding:.55rem .9rem}}
+@media(max-width:860px) and (max-height:760px){.cap{height:11rem}.cap p{font-size:.9rem}.cap h2{font-size:1.4rem;margin:.3rem 0 .4rem}.pin{padding-top:4.2rem}.term .tm{min-height:8.6rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}.par{transform:none}.story{height:auto;padding:5rem 0}.pin{position:static;height:auto;display:block}.cap{height:auto}.cap div{position:static;opacity:1;transform:none;margin-bottom:2rem}.stagewrap{max-width:40rem;margin:0 auto}.stage>*,.stage .col>*{display:block!important}.stage .col{display:grid!important}.stage .fleet,.stage .term{opacity:1}.chip{display:none!important}}
 </style></head><body>
-<header><span class="mark" data-mark-slot title="The mark goes here" aria-label="Place for the mark"></span><b>Spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
+<header><span class="markslot" data-mark-slot role="img" aria-label="Empty frame: the mark goes here"><i class="a"></i><i class="b"></i>Mark</span><b>Spillproof</b><div class="r"><a href="https://github.com/oficiallyAkshay/spillproof">GitHub</a><a class="btn" href="#install">Install</a></div></header>
 
 <div class="hero"><div class="c">
-<h1>Define private once. <em>No&nbsp;push</em> leaks it.</h1>
-<p class="sub">You build in public and in private, across many repositories. Write what is private one time. Every repository answers to it.</p>
+<h1>Define private once. <em>No&nbsp;push from this machine</em> leaks it.</h1>
+<p class="sub">You build in public and in private, across many repositories. Write what is private one time. Every push you make is checked against it.</p>
 <div class="cta"><a class="btn" href="#install">Install Spillproof</a><small>MIT · Runs on your machine</small></div></div>
-<p class="hlg">Each circle is a repository: solid private, dashed public. One list guards all of them.</p><svg class="hubart" id="hubart" viewBox="-420 -20 840 340" role="img" aria-label="One private list at the centre, with private and public repositories around it. One repository is marked stopped."></svg></div>
+<div class="scene" id="scene"><div class="glow par" style="--k:.12"></div>
+<div class="win back par" style="--k:.03"><div class="wb"><i></i><i></i><i></i>&nbsp;Your repositories</div><div class="rl">
+<div><span class="dot"></span>api<em>Clean</em></div><div><span class="dot pub"></span>web<em>Clean</em></div><div class="x"><span class="dot"></span>billing<em>Stopped</em></div><div><span class="dot pub"></span>docs<em>Clean</em></div><div><span class="dot"></span>infra<em>Clean</em></div></div></div>
+<div class="win term front par" style="--k:-.03"><div class="wb"><i></i><i></i><i></i>&nbsp;billing · terminal</div><div class="tm"><span class="d">$ git push origin main</span><br><span class="d">Reading files, full history, npm package</span><br><span class="r">Push stopped</span><br><span class="k">Rule</span>private name<br><span class="k">File</span>README.md:4<br><span class="k">Text</span>Run the <mark>kestrel-ledger</mark> sync</div></div>
+<p class="leg"><span class="dot"></span> Private repository &nbsp; <span class="dot pub"></span> Public repository</p></div></div>
 
 <section class="story" id="story"><div class="pin"><div class="cap" id="cap">
 <div class="on"><span class="k">1 · The list</span><h2>You define private. Once.</h2><p>Names of folders, packages and addresses. One list, read from a command you choose. Spillproof never stores it.</p></div>
 <div><span class="k">2 · The fleet</span><h2>Every repository answers to it.</h2><p>Private ones and public ones, thirty today, more next year. No per-repository setup.</p></div>
-<div><span class="k">3 · The read</span><h2>Every push is read before it leaves.</h2><p>Files, full history and what npm would ship, checked against your list.</p></div>
-<div><span class="k">4 · The stop</span><h2>One push would leak. It stops there.</h2><p>You get the rule, the file and the line. Every other push goes out.</p></div></div>
-<div class="fig" id="fig" data-s="0"><svg viewBox="-300 -300 600 600" id="fsvg"></svg><p class="readcap" id="readcap">Files · Full history · The npm package</p><p class="stopcap" id="stopcap">Push stopped · Rule: private name · README.md:4</p><p class="leg"><span class="lp"></span> Private repository &nbsp; <span class="lq"></span> Public repository</p></div></div></section>
+<div><span class="k">3 · The read</span><h2>Every push from this machine is read before it leaves.</h2><p>Files, full history and what npm would ship, checked against your list.</p></div>
+<div><span class="k">4 · The stop</span><h2>One push would leak. It stops there.</h2><p>You get the rule, the file, the line and the text that matched.</p></div>
+<div><span class="k">5 · The fleet again</span><h2>Only repositories that hold it stop.</h2><p>Each stopped one says why. Every other push goes out.</p></div></div>
+<div class="stagewrap"><div class="stage" id="stage" data-s="0"><div class="glow par" style="--k:0;transform:translate3d(0,calc((var(--p,0) - .5)*70px),0)"></div><div class="chip" id="chip">push</div>
+<div class="col"><div class="win lcard"><h3>Private list</h3><p>kestrel-ledger<br>acme-prod<br>10.4.*</p></div>
+<div class="win term"><div class="wb"><i></i><i></i><i></i>&nbsp;billing · terminal</div><div class="tm">
+<span class="d" data-at="0,1">$ <span class="cur">▍</span></span><span class="d" data-at="2,9">$ git push origin main<br>Reading files, full history, npm package</span>
+<div data-at="3,9"><span class="r">Push stopped</span><br><span class="k">Rule</span>private name<br><span class="k">File</span>README.md:4<br><span class="k">Text</span>Run the <mark>kestrel-ledger</mark> sync</div></div></div></div>
+<div class="win fleet" id="fleet"><h3>Your repositories</h3><div id="rows"></div></div></div>
+<p class="leg"><span class="dot"></span> Private repository &nbsp; <span class="dot pub"></span> Public repository</p></div></div></section>
 
 <section class="value" id="try"><div class="wrap"><h2>What would leak, across thirty repositories?</h2><p class="lead">Switch a private name on. Every repository that holds it moves to the top, with the file and line. This is a sample fleet.</p>
 <div class="bar"><div class="chips" id="chips"></div><div class="tally" id="tally" aria-live="polite"></div></div><div class="grid" id="grid"></div></div></section>
 
 <section class="install" id="install"><div class="wrap"><h2>Three steps. Every repository on this machine is covered.</h2><div class="steps">
-<div class="step"><p>Install it globally.</p><code data-copy>npm install -g spillproof</code></div>
-<div class="step"><p>Point it at your list: any command that prints one word or pattern a line.</p><code data-copy>spillproof --setup --private-list-command 'pass show spillproof/private'</code></div>
-<div class="step"><p>Push as you always do. The hooks cover every repository on the machine.</p><code data-copy>git push</code></div></div>
-<p class="note">Needs Node 20 and gitleaks on your PATH. Runs on your machine. Sends nothing anywhere.</p><p class="note">It checks pushes made from this machine. It does not review history that is already published.</p></div></section>
+<div class="step"><p>1. Install it globally.</p><code data-copy>npm install -g spillproof</code></div>
+<div class="step"><p>2. Point it at your list: any command that prints one word or pattern a line.</p><code data-copy>spillproof --setup --private-list-command 'pass show spillproof/private'</code></div>
+<div class="step"><p>3. Verify. Put a name from your list in README.md of a test repository and push. It should stop and print this.</p><code data-copy>git push origin main</code><pre class="out"><span class="r">Push stopped</span>
+Rule  private name
+File  README.md:4
+Text  Run the kestrel-ledger sync</pre></div></div>
+<p class="note">Needs Node 20 and gitleaks on your PATH. Runs on your machine. Sends nothing anywhere.</p><p class="note">It checks pushes made from this machine. A push from another machine, or the web editor, is not covered. It does not review history that is already published.</p></div></section>
 <section class="close"><div class="wrap"><h2>Define private once.</h2><div class="cta" style="justify-content:center"><a class="btn" href="https://github.com/oficiallyAkshay/spillproof">Star on GitHub</a><a class="btn ghost" href="#install">Install</a></div></div></section>
 <footer>Spillproof · MIT · <a href="https://github.com/oficiallyAkshay/spillproof">Open source on GitHub</a></footer>
 
 <script>
-const NS='http://www.w3.org/2000/svg';function E(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e}
-// hero hub
-(function(){const h=document.getElementById('hubart');if(innerWidth<700)h.setAttribute('viewBox','-215 -20 430 340');
-[130,210,290].forEach(r=>E('circle',{class:'ring',cx:0,cy:300,r},h));
-const NN=[[130,3],[210,5],[290,8]];let pub=0,stop;NN.forEach(([r,n],ri)=>{for(let i=0;i<n;i++){const a=Math.PI+(i+.5)/n*Math.PI,x=Math.cos(a)*r,y=300+Math.sin(a)*r;E('line',{x1:0,y1:300,x2:x,y2:y,class:'spoke',style:'opacity:.25'},h);const isP=(pub++%3==2);const c=E('circle',{cx:x,cy:y,r:9,class:'node'+(isP?' pub':'')},h);if(ri==2&&i==5)stop=[x,y,c]}});
-stop[2].setAttribute('class','node hit');E('circle',{cx:stop[0],cy:stop[1],r:18,fill:'none',stroke:'#d9421c','stroke-width':3},h);const l=E('text',{x:stop[0],y:stop[1]-28,'text-anchor':'middle',style:'font:600 20px ui-monospace,Menlo,monospace;fill:#d9421c;paint-order:stroke;stroke:#f5f1e8;stroke-width:6px'},h);l.textContent='Stopped';
-E('rect',{x:-130,y:228,width:260,height:110,rx:12,fill:'#fffdf7',stroke:'#14213d','stroke-width':2},h);const t0=E('text',{x:0,y:254,'text-anchor':'middle',style:'font:600 15px ui-monospace,Menlo,monospace;fill:#5b6478;letter-spacing:.1em'},h);t0.textContent='PRIVATE LIST';
-[['kestrel-ledger',282],['acme-prod',304]].forEach(([w,y])=>{const q=E('text',{x:0,y,'text-anchor':'middle',style:'font:600 20px ui-monospace,Menlo,monospace;fill:#14213d'},h);q.textContent=w})})();
-// story figure
-const f=document.getElementById('fsvg');const gst=document.createElement('style');gst.textContent='#fsvg g{transform-box:view-box;transform-origin:0 0}';document.head.appendChild(gst);[90,170,250].forEach(r=>E('circle',{class:'ring',r},f));
-const N=[];let k=0;const G=[E('g',{},f),E('g',{},f),E('g',{},f)];[[90,4],[170,10],[250,16]].forEach(([r,n],ri)=>{for(let i=0;i<n;i++){const a=i/n*Math.PI*2+ri*.3,x=Math.cos(a)*r,y=Math.sin(a)*r;E('line',{class:'spoke',x1:0,y1:0,x2:x,y2:y},G[ri]);N.push([x,y,k++,ri])}});
-N.forEach(([x,y,i,ri])=>{const c=E('circle',{cx:x,cy:y,r:7,class:'node'+(i%3==2?' pub':'')},G[ri]);c.dataset.i=i});
-E('circle',{id:'hub',r:52},f);const t=E('text',{id:'hubt',y:4},f);t.textContent='Private list';const cd=E('g',{class:'lst'},f);E('rect',{x:-296,y:-296,width:200,height:84,rx:8,fill:'#fffdf7',stroke:'#14213d','stroke-width':1.5},cd);E('line',{x1:-181,y1:-204,x2:-30,y2:-34,stroke:'#14213d','stroke-width':1.5,'stroke-dasharray':'4 4'},cd);[['kestrel-ledger',-266],['acme-prod',-240],['10.4.*',-214]].forEach(([w,y])=>{const q=E('text',{x:-282,y:y,style:'font:600 17px ui-monospace,Menlo,monospace;fill:#14213d'},cd);q.textContent=w});
-const tgt=N[20];const bl=E('g',{class:'blocked'},f);E('circle',{cx:tgt[0],cy:tgt[1],r:15,fill:'none',stroke:'#d9421c','stroke-width':3},bl);E('line',{x1:tgt[0]-10,y1:tgt[1]-10,x2:tgt[0]+10,y2:tgt[1]+10,stroke:'#d9421c','stroke-width':3},bl);
-const lb=E('text',{class:'lab',x:tgt[0],y:tgt[1]-24,'text-anchor':'middle'},bl);lb.textContent='Stopped';lb.setAttribute('x',tgt[0]+20);lb.setAttribute('y',tgt[1]+44);lb.setAttribute('style','paint-order:stroke;stroke:#f5f1e8;stroke-width:6px');
-const pul=E('circle',{class:'pulse',r:5},f);pul.id='pulse';
-const fig=document.getElementById('fig'),caps=[...document.querySelectorAll('#cap div')],st=document.getElementById('story');
-const cutL=G[2].querySelectorAll('line')[20-14],tn=f.querySelector('circle[data-i="20"]');
-const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;function onScroll(){if(RM){fig.dataset.s=3;pul.setAttribute('cx',tgt[0]);pul.setAttribute('cy',tgt[1]);cutL.classList.add('cut');tn.classList.add('hit');return}const r=st.getBoundingClientRect(),p=Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)));const s=p<.22?0:p<.45?1:p<.7?2:3;fig.dataset.s=s;caps.forEach((c,i)=>c.classList.toggle('on',i==s));
-  cutL.classList.toggle('cut',s==3);tn.classList.toggle('hit',s==3);if(s>=2){const e=s==3?1:1-Math.min(1,(p-.45)/.25)*.75;pul.setAttribute('cx',tgt[0]*e);pul.setAttribute('cy',tgt[1]*e)}}
-addEventListener('scroll',onScroll,{passive:true});onScroll();
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const FL=[['api',0],['web',1],['billing',0,{f:'README.md:4',t:'Run the <b>kestrel-ledger</b> sync'}],['docs',1],['infra',0],['mailer',0,{f:'config/deploy.yml:9',t:'host: <b>acme-prod</b>'}]];
+const stage=document.getElementById('stage'),rows=document.getElementById('rows'),caps=[...document.querySelectorAll('#cap div')],st=document.getElementById('story');
+const chip=document.getElementById('chip'),fleetEl=document.getElementById('fleet'),termEl=stage.querySelector('.term');
+let key='';
+function render(s,t){const k=s+':'+Math.floor(t);if(k!==key){key=k;stage.dataset.s=s;caps.forEach((c,i)=>c.classList.toggle('on',RM||i==s));
+ stage.querySelectorAll('[data-at]').forEach(e=>{const [a,b]=e.dataset.at.split(',').map(Number);e.hidden=!(s>=a&&s<=b)});
+ rows.innerHTML=FL.map(([n,pub,x],i)=>{const done=t>=i+1,now=t>=i&&t<i+1&&s>=2,stop=x&&done;
+  const d=stop?'Rule: private name · '+x.f+'<br>\u201c'+x.t+'\u201d':done?'Clean':now?'Reading…':(pub?'Public':'Private')+(s==1?' · covered':'');
+  return '<div class="fr'+(stop?' stop':now?' now':'')+'"><div class="t"><span class="dot'+(pub?' pub':'')+'"></span>'+n+(stop?'<em>Stopped</em>':'')+'</div><p class="d">'+d+'</p></div>'}).join('')}
+ place(t,s)}
+function place(t,s){const on=s>=2&&!RM;chip.classList.toggle('on',on);if(!on)return;
+ const sr=stage.getBoundingClientRect(),fr=fleetEl.getBoundingClientRect(),tr=termEl.getBoundingClientRect(),R=[...rows.children].map(e=>e.getBoundingClientRect());
+ const x=fr.left-sr.left+(innerWidth>860?34:10),H=13,pts=[innerWidth>860?tr.top+tr.height/2-H:tr.bottom-H].concat(R.map(r=>r.top+r.height/2-H)).map(y=>y-sr.top);
+ const i=Math.min(5,Math.floor(t)),f=t-i,y=pts[i]+(pts[Math.min(6,i+1)]-pts[i])*f;
+ chip.style.transform='translate3d('+x+'px,'+y+'px,0)';
+ const near=Math.round(t)-1;chip.classList.toggle('red',near>=0&&Math.abs(t-Math.round(t))<.3&&!!FL[near][2])}
+function onScroll(){const y=Math.min(scrollY,700);document.documentElement.style.setProperty('--sy',y);
+ const r=st.getBoundingClientRect(),p=Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)));stage.style.setProperty('--p',p);
+ const s=p<.14?0:p<.3?1:p<.5?2:p<.72?3:4,q=Math.min(1,Math.max(0,(p-.3)/.4)),f=q*6,fl=Math.floor(f),fr=f-fl,t=s<2?-1:Math.min(6,fl+fr*fr*(3-2*fr));
+ render(s,t)}
+addEventListener('resize',()=>{key='';onScroll()});
+if(RM){render(4,6)}else{addEventListener('scroll',onScroll,{passive:true});onScroll()}
 // value demo: made-up fleet
 const WORDS={"kestrel-ledger":"A private repository name","acme-prod":"A customer name","/Users/you":"Your home folder","10.4.*":"An internal network"};
-const names="api web app cli docs site infra notes billing sdk gateway worker queue auth search mailer cron etl admin mobile dotfiles scripts labs sandbox demo kit core bench lint theme".split(' ');
-const fleet=names.map((n,i)=>{const h=[];if(i%5==1)h.push(['kestrel-ledger','README.md:'+(3+i)]);if(i%7==2)h.push(['acme-prod','config/deploy.yml:'+(2+i)]);if(i%8==3)h.push(['/Users/you','scripts/build.sh:'+(1+i)]);if(i%11==4)h.push(['10.4.*','hosts.txt:'+(5+i)]);return{n,h,pub:i%3==2}});
+const names="app cli site notes sdk gateway worker queue auth search cron etl admin mobile dotfiles scripts labs sandbox demo kit core bench lint theme".split(' ');
+const head=[['api',0,[]],['web',1,[]],['billing',0,[['kestrel-ledger','README.md:4']]],['docs',1,[]],['infra',0,[]],['mailer',0,[['acme-prod','config/deploy.yml:9']]]];
+const fleet=head.map(([n,pub,h])=>({n,h,pub:!!pub})).concat(names.map((n,j)=>{const i=j+6,h=[];if(i%5==1)h.push(['kestrel-ledger','README.md:'+(3+i)]);if(i%7==2)h.push(['acme-prod','config/deploy.yml:'+(2+i)]);if(i%8==3)h.push(['/Users/you','scripts/build.sh:'+(1+i)]);if(i%11==4)h.push(['10.4.*','hosts.txt:'+(5+i)]);return{n,h,pub:i%3==2}}));
 const on=new Set(["kestrel-ledger"]);const chips=document.getElementById('chips'),grid=document.getElementById('grid'),tally=document.getElementById('tally');
-Object.keys(WORDS).forEach(w=>{const b=document.createElement('button');b.innerHTML=w+'<small style="font-weight:400;font-size:.7rem;opacity:.8">'+WORDS[w]+'</small>';b.setAttribute('aria-pressed',on.has(w));b.onclick=()=>{on.has(w)?on.delete(w):on.add(w);b.setAttribute('aria-pressed',on.has(w));draw()};chips.appendChild(b)});
+Object.keys(WORDS).forEach(w=>{const b=document.createElement('button');b.innerHTML=w+'<small>'+WORDS[w]+'</small>';b.setAttribute('aria-pressed',on.has(w));b.onclick=()=>{on.has(w)?on.delete(w):on.add(w);b.setAttribute('aria-pressed',on.has(w));draw()};chips.appendChild(b)});
 const cards=new Map();fleet.forEach(r=>{const c=document.createElement('div');c.className='card';cards.set(r.n,c)});
 function draw(){let held=0;const rank=r=>r.h.filter(x=>on.has(x[0])).length;const order=[...fleet].sort((a,b)=>rank(b)-rank(a));
  const first=new Map();cards.forEach((c,k)=>first.set(k,c.getBoundingClientRect()));
