@@ -215,6 +215,8 @@ jobs:
 
 The same scan runs by hand: `spillproof --on-public <owner/name>` (exit 0 clean, 1 finds, 2 a part could not be read). It takes the admin token from `SPILLPROOF_ADMIN_TOKEN`, reads the repository with your own `gh`, and refuses a private list, hashes or a settings file.
 
+The turn-private step is tested against stand-ins only (a fake `gh` and a fake GitHub). No test turns a real repository private, so run it once on a test repository of your own before you rely on it.
+
 ## Limits
 
 - **A name in none of the folders you named is not on the list.** The list knows only the names it was built from: your git settings, your account and home path, and the folders you named. A client or project name that is in none of them is not caught. Add the folder, or put the names one per line in a file and pass it with `--extra-file`, then build the list again. Encoded forms (base64, reversed text) are not checked.

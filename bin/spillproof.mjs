@@ -88,8 +88,11 @@ if (flags['on-public']) {
   if (t.kind !== 'github') usageFail(NAME, t.fault || '--on-public takes a GitHub repository (owner/name)', USAGE);
   const adminToken = process.env.SPILLPROOF_ADMIN_TOKEN || '';
   delete process.env.SPILLPROOF_ADMIN_TOKEN;
+  // By hand there is no event time: read the repository's own update time (the one the workflow event carries) so the run output states how long it was public.
+  let publicAt = process.env.SPILLPROOF_PUBLIC_AT || '';
+  if (!publicAt) { const u = defaultGh()(['api', `repos/${t.full}`, '--jq', '.updated_at']); if (u.status === 0) publicAt = u.stdout.trim(); }
   const r = onPublic({
-    target: t.full, hasToken: Boolean(adminToken), publicAt: process.env.SPILLPROOF_PUBLIC_AT || '',
+    target: t.full, hasToken: Boolean(adminToken), publicAt,
     audit: (full) => runAudit({ target: full, opts: {}, gh: defaultGh(), clone: defaultClone(), fetchBytes: defaultFetchBytes(), log: (l) => console.error(`${NAME} audit: ${l}`) }),
     setPrivate: () => makePrivate(adminGh(adminToken), t.full),
   });

@@ -29,6 +29,7 @@ case "$1" in
   api)
     case "$*" in
       *PATCH*) echo "$GH_TOKEN" >> "${log}"; echo private > "${state}"; exit 0 ;;
+      *--jq\\ .updated_at) date -u -d @$(( $(date +%s) - 300 )) +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r $(( $(date +%s) - 300 )) +%Y-%m-%dT%H:%M:%SZ; exit 0 ;;
       *--jq\\ .private) [ -f "${state}" ] && echo true || echo false; exit 0 ;;
     esac
     exit 0 ;;
@@ -110,4 +111,10 @@ test('the action script runs the public event with the repository name, and its 
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.ok(g.switched());
   assert.match(fs.readFileSync(summary, 'utf8'), /private again after/);
+});
+
+test('run by hand with no event time, the public time is read from the repository, not zero', () => {
+  const { r, out } = run(repo({ 'a.mjs': `export const k = '${KEY}';\n` }), { SPILLPROOF_ADMIN_TOKEN: ADMIN, SPILLPROOF_PUBLIC_AT: '' });
+  assert.equal(r.status, 1, out);
+  assert.match(r.stdout, /private again after [1-9]\d* minutes? public \(public since /);
 });
