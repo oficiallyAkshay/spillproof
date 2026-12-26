@@ -3,11 +3,12 @@
 // from GITLEAKS_CONFIG_TOML, so it is never written to a file and never printed.
 import { spawnSync } from 'node:child_process';
 import { readSources } from './privatesources.mjs';
+import { limitMs, LIST_WAIT_MS } from './env.mjs';
 
 export const PRIVATE_RULE_ID = 'private-word';
 
 // { lines } or { fault }. The command answers with the list on standard output; no answer, a failed command or an empty list is a fault.
-export function readPrivateList(command, env = process.env, timeout = 30000) {
+export function readPrivateList(command, env = process.env, timeout = limitMs('SPILLPROOF_LIST_TIMEOUT_MS', LIST_WAIT_MS)) {
   if (!command || typeof command !== 'string') return { fault: 'no command is set that gives the private list: set SPILLPROOF_PRIVATE_LIST_COMMAND' };
   const r = spawnSync('/bin/sh', ['-c', command], { env, encoding: 'utf8', timeout, maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] });
   if (r.error || r.status !== 0) return { fault: 'the command that gives the private list did not answer: fix it, then run again' };
@@ -53,7 +54,7 @@ export const PRIVATE_SOURCES = { command: (cfg, env, timeout) => readPrivateList
 export const readPrivate = (cfg, env, timeout) => (PRIVATE_SOURCES[cfg?.type || 'command'] || (() => ({ fault: 'the private list source is not known' })))(cfg, env, timeout);
 
 // The private list of the settings: the command and the saved sources, joined. -> { lines } or { fault }, or null when nothing is set.
-export function readConfigured({ command, sources, lines } = {}, env = process.env, timeout = 30000) {
+export function readConfigured({ command, sources, lines } = {}, env = process.env, timeout = limitMs('SPILLPROOF_LIST_TIMEOUT_MS', LIST_WAIT_MS)) {
   const list = Array.isArray(sources) ? sources : [];
   const held = Array.isArray(lines) && lines.length ? lines : null;
   if (!command && !list.length && !held) return null;

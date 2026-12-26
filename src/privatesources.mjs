@@ -9,6 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ghRunner, inspectRepo } from './configrepo.mjs';
+import { limitMs, LIST_WAIT_MS } from './env.mjs';
+
+const listWait = () => limitMs('SPILLPROOF_LIST_TIMEOUT_MS', LIST_WAIT_MS);
 
 export const SOURCE_TYPES = ['file', 'envfile', 'repo', '1password'];
 const clean = (items) => items.map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
@@ -66,7 +69,7 @@ const readers = {
 };
 
 // One source -> { lines } or { fault }. No answer and an empty list are faults that name the source.
-export function readSource(s, env = process.env, timeout = 30000) {
+export function readSource(s, env = process.env, timeout = listWait()) {
   const bad = sourceFault(s);
   if (bad) return { fault: `a private list source is not valid (${bad}): fix the settings file` };
   const lines = readers[s.type](s, env, timeout);
@@ -76,7 +79,7 @@ export function readSource(s, env = process.env, timeout = 30000) {
 }
 
 // Several sources are joined: the first fault stops all of them.
-export function readSources(sources, env = process.env, timeout = 30000) {
+export function readSources(sources, env = process.env, timeout = listWait()) {
   const all = [];
   for (const s of sources) { const r = readSource(s, env, timeout); if (r.fault) return r; all.push(...r.lines); }
   return { lines: [...new Set(all)] };

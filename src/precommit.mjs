@@ -4,12 +4,15 @@
 // (settings key privateRepoNames) only the keys of gitleaks are looked for.
 import path from 'node:path';
 import { git } from './files.mjs';
+import { limitMs } from './env.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { makeTextScanner } from './content.mjs';
 import { textFindings, gitleaksFault } from './gitleaks.mjs';
 import { readConfigured, privateToml, ownerOfDir } from './privaterules.mjs';
 
-export const COMMIT_LIST_WAIT_MS = 800;
+// The list is read afresh at each commit and held in memory only. A list from GitHub or 1Password takes a few seconds, so the wait is long
+// enough for it; a longer wait than this lets the commit through with a warning, and the push check reads the list again.
+export const COMMIT_LIST_WAIT_MS = 8000;
 
 const repoNameOf = (dir) => { const r = git(dir, ['remote', 'get-url', 'origin']); return r.status === 0 ? path.basename(r.stdout.trim().replace(/\.git$/, '')).toLowerCase() : ''; };
 
@@ -27,7 +30,7 @@ function judge({ dir, texts, opts = {}, env = process.env }) {
   const command = opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
   let extraToml;
   if (!priv && (command || opts.privateSources?.length || opts.privateLines?.length)) {
-    const l = readConfigured({ command, sources: opts.privateSources, lines: opts.privateLines }, env, COMMIT_LIST_WAIT_MS);
+    const l = readConfigured({ command, sources: opts.privateSources, lines: opts.privateLines }, env, limitMs('SPILLPROOF_COMMIT_LIST_WAIT_MS', COMMIT_LIST_WAIT_MS, env));
     if (l.fault) say.push('warning: the private list could not be read in time: the push check will still read it'); else extraToml = privateToml(l.lines, opts.owner || ownerOfDir(dir));
   } else if (!priv) say.push('warning: no private list is set: the push check reads the public rules only');
   const own = priv ? [] : classFindings(texts, opts);

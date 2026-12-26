@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { cleanEnv, findTool, findNonExecutable } from './env.mjs';
+import { cleanEnv, findTool, findNonExecutable, limitMs, waitLeft, SCAN_WAIT_MS } from './env.mjs';
 import { ROOT } from './selfcheck.mjs';
 
 // SPILLPROOF_GITLEAKS, else the first `gitleaks` on PATH, else the usual install folders.
@@ -29,10 +29,11 @@ function pass({ dir, noGit, reportFile, ign, logOpts, extraToml, keysOnly, rules
   limit = limit || process.env.SPILLPROOF_LIMIT === '1';
   // An audit runs gitleaks on at most 2 cores and at the lowest priority, so the machine stays usable.
   const base = keysOnly ? cleanEnv() : extraToml ? { ...cleanEnv(), GITLEAKS_CONFIG_TOML: fs.readFileSync(PUBLIC_RULES, 'utf8') + extraToml } : cleanEnv();
-  const r = spawnSync('/bin/sh', ['-c', limit ? 'umask 077; exec nice -n 19 "$0" "$@"' : 'umask 077; exec "$0" "$@"', bin(), ...args], { env: limit ? { ...base, GOMAXPROCS: '2' } : base, encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
+  const r = spawnSync('/bin/sh', ['-c', limit ? 'umask 077; exec nice -n 19 "$0" "$@"' : 'umask 077; exec "$0" "$@"', bin(), ...args], { env: limit ? { ...base, GOMAXPROCS: '2' } : base, encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], timeout: waitLeft(limitMs('SPILLPROOF_GITLEAKS_TIMEOUT_MS', SCAN_WAIT_MS)), killSignal: 'SIGKILL' });
   const why = extraToml ? '' : String(r.stderr || '').split('\n').map((l) => l.trim()).find(Boolean);
   const said = why ? `: ${why.slice(0, 200)}` : '';
   try { fs.chmodSync(reportFile, 0o600); } catch { /* absent */ }
+  if (r.error && r.error.code === 'ETIMEDOUT') return { error: 'it did not finish in time', entries: [] };
   if (r.status !== 0) return { error: r.signal ? `killed by ${r.signal}${said}` : `exit status ${r.status}${said}`, entries: [] };
   let entries = [];
   try { const t = fs.readFileSync(reportFile, 'utf8').trim(); entries = t ? JSON.parse(t) : []; } catch { return { error: 'its report could not be read', entries: [] }; }
@@ -58,7 +59,7 @@ function toolFault() {
 }
 
 // A gitleaks that is present but fails (crash, wrong architecture, not executable, a folder) is a tool fault too.
-const failedFault = (why) => `gitleaks at ${bin()} failed to run (${why}); reinstall it or point SPILLPROOF_GITLEAKS at a working gitleaks, then run again.`;
+const failedFault = (why) => `gitleaks at ${bin()} failed to run (${why}); install a current gitleaks (an old one fails on options it does not know) or point SPILLPROOF_GITLEAKS at a working gitleaks, then run again.`;
 
 // The fault of a gitleaks that is missing or cannot run, or null.
 export const gitleaksFault = () => toolFault();
