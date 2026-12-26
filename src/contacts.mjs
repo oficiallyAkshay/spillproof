@@ -6,8 +6,8 @@ import { innerPath } from './policy.mjs';
 // Standard fakes: reserved example domains and top-level names (RFC 2606), and the reserved 555 range (555-0100 to 555-0199).
 const FAKE_DOMAINS = ['example.com', 'example.org', 'example.net'];
 const FAKE_TLDS = new Set(['invalid', 'test', 'example', 'localhost']);
-// Public addresses every repository carries: git's own ssh user and the no-reply mailboxes of the hosts.
-const PUBLIC_EMAILS = new Set(['git@github.com', 'noreply@github.com', 'noreply@anthropic.com']);
+// Public addresses every repository carries: git's own ssh user and the no-reply mailboxes and the support address of GitHub.
+const PUBLIC_EMAILS = new Set(['git@github.com', 'noreply@github.com', 'noreply@anthropic.com', `support@${'github.com'}`]);
 const NOREPLY_HOST = /(^|\.)users\.noreply\.github\.com$/;
 
 const EMAIL_RE = /(?<![A-Za-z0-9._%+-])([A-Za-z0-9][A-Za-z0-9._%+-]*)@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])/g;

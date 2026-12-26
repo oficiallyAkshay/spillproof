@@ -13,6 +13,13 @@ export function hiddenEmail(email) {
 }
 
 // A history read that fails is a finding, never a skip; `file` names the read that failed.
+// GitHub's own accounts name no person: its web committer (noreply@github.com) and the no-reply address of a bot (`<id>+<name>[bot]@users.noreply.github.com`).
+// They pass even when allowedNames or allowedEmails are set; a person's no-reply address (no `[bot]`) is still checked.
+export function githubSystem(email) {
+  const e = String(email).toLowerCase();
+  return e === 'noreply@github.com' || /^(?:\d+\+)?[a-z0-9._-]+\[bot\]@users\.noreply\.github\.com$/.test(e);
+}
+
 export const unreadable = (file) => ({ rule: 'history-unreadable', file, line: 0 });
 
 // Every commit in history, read NUL-separated (a message cannot hold NUL). The four identity fields are
@@ -60,7 +67,7 @@ export function readTagChain(dir, first, seen = new Set(), out = []) {
 export function checkIdentities(dir, { names = [], emails = [], skipCommits = new Set(), commits = readCommits(dir), tags = tagObjects(dir) } = {}) {
   const okN = new Set((names || []).map((s) => s.toLowerCase()));
   const okE = new Set((emails || []).map((s) => s.toLowerCase()));
-  const ok = (name, email) => (okN.size ? okN.has(name.toLowerCase()) : true) && (okE.size ? okE.has(email.toLowerCase()) : hiddenEmail(email));
+  const ok = (name, email) => githubSystem(email) || (okN.size ? okN.has(name.toLowerCase()) : true) && (okE.size ? okE.has(email.toLowerCase()) : hiddenEmail(email));
   const findings = [];
   if (!commits) findings.push(unreadable('identity-log'));
   for (const { sha, an, ae, cn, ce, body } of commits || []) {
