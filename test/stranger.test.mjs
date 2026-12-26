@@ -117,7 +117,7 @@ test('pre-push hook: one command installs it; a push with a finding is refused w
   const refused = push();
   assert.notEqual(refused.status, 0, 'a push with a finding is refused');
   for (const p of PLANTED) assert.ok(refused.stderr.includes(`spillproof pre-push: refused: ${p.split(' ')[0]} x1`), `${p}\n${refused.stderr}`);
-  for (const p of PLANTED) assert.ok(!refused.stderr.includes(p.split(' ')[1].split(':')[0]), 'a refusal names no file');
+  for (const p of PLANTED) { const [rule, at] = p.split(' '); const [file, ln] = at.split(':'); assert.match(refused.stderr, new RegExp(`at ${rule} history:[0-9a-f]{8}:${file.replace('.', '\\.')}:${ln}\\b`), 'a refusal names the file and line'); }
   assert.ok(!refused.stderr.includes('tessaly') && !refused.stderr.includes('10.42.'), 'the matched text is never printed');
   assert.equal(spawnSync('git', ['rev-parse', '--verify', '-q', 'refs/heads/main'], { cwd: remote, encoding: 'utf8' }).status, 1, 'nothing reached the remote');
   // Drop the commit with the leaks, then the push goes through.

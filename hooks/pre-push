@@ -1,7 +1,8 @@
 #!/bin/sh
 # spillproof pre-push hook. Git gives this hook the refs being pushed; it screens only the commits the remote lacks, for
 # any branch or tag pushed (not only the checked-out one), and refuses on private content, private notes, or a branch whose
-# history does not start where the remote's main starts. It prints each rule with a count, never a file name or text.
+# history does not start where the remote's main starts. It prints each rule with a count and the file and line of each finding,
+# never a found text. The push is stopped, never passed unread: a check that cannot do its work exits 1 with one line.
 #
 # Install: run `spillproof --install-hook` inside the repository (it writes this file with the paths of the command and of
 # node filled in), or copy it to .git/hooks/pre-push, chmod +x, and set SPILLPROOF_CLI. Settings:
@@ -16,5 +17,19 @@ if [ -z "$cli" ] || [ ! -f "$cli" ]; then
   echo "spillproof pre-push: refused: SPILLPROOF_CLI must point at spillproof's bin/spillproof.mjs" >&2
   exit 1
 fi
+# The scanner folder must be whole: a copy that lacks its code or its rules would fail with a stack trace, or read less than it should.
+root=$(dirname "$(dirname "$cli")")
+for part in src/push.mjs src/gitleaks.mjs rules/public.toml policy.json package.json; do
+  if [ ! -s "$root/$part" ]; then
+    echo "spillproof pre-push: refused: the spillproof folder is not whole ($part is missing or empty): install spillproof again, then push again" >&2
+    exit 1
+  fi
+done
 top=$(git rev-parse --show-toplevel 2>/dev/null) || top=$(pwd)
-exec "$node_bin" "$cli" --push "$top" --remote "${1:-}" --url "${2:-}"
+"$node_bin" "$cli" --push "$top" --remote "${1:-}" --url "${2:-}"
+rc=$?
+if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; then
+  echo "spillproof pre-push: refused: the check stopped before it finished (exit $rc): install spillproof again, then push again" >&2
+fi
+[ "$rc" -eq 0 ] && exit 0
+exit 1

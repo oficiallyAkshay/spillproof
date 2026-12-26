@@ -58,7 +58,7 @@ const copyOfSource = () => {
 };
 const L = (s) => s; // the replaced lines, as the source holds them
 const MUTATIONS = [
-  { reader: 'file names', from: "scanLine(`history:${label}:${file}`, 0, file); nameTexts.push([`history:${label}:${file}`, file]);", to: '', ways: ['file-name', 'renamed-file'], kinds: ['private-word', 'phone'] },
+  { reader: 'file names', from: "scanName(`history:${label}:${file}`, file); nameTexts.push([`history:${label}:${file}`, file, true]);", to: '', ways: ['file-name', 'renamed-file'], kinds: ['private-word', 'phone'] },
   { reader: 'added lines', from: 'if (e.text === undefined || !isNew(e.file, e.text)) continue;', to: 'continue;', ways: ['new-line', 'changed-line', 'symlink-target', 'submodule-address', 'renamed-file-edited', 'conflict-resolution'], kinds: ['private-word', 'phone'] },
   { reader: 'commit messages', from: "...(commits || []).map(({ sha, body }) => [`commit:${sha.slice(0, 8)}`, body]), ", to: '', ways: ['commit-message'], kinds: ['private-word'] },
   { reader: 'commit message lines', from: "for (const { sha, body } of commits || []) body.split('\\n').forEach((l, i) => scanLine(`commit:${sha.slice(0, 8)}`, i + 1, l));", to: '', ways: ['commit-message'], kinds: ['phone'] },
@@ -77,7 +77,7 @@ for (const m of MUTATIONS) {
     const dir = copyOfSource();
     try {
       const file = path.join(dir, 'src', 'push.mjs'); const text = fs.readFileSync(file, 'utf8');
-      assert.ok(text.includes(m.from), 'the line to turn off is in the source');
+      assert.ok(text.includes(m.from), `the line to turn off is in the source: when a change rewrites it, copy its new text into the \`from\` of the entry for "${m.reader}" in test/planted-matrix.test.mjs`);
       fs.writeFileSync(file, text.replace(m.from, m.to));
       const { runPush } = await import(pathToFileURL(file).href);
       const missed = [];
@@ -102,7 +102,7 @@ for (const m of COMMIT_MUTATIONS) {
     const dir = copyOfSource();
     try {
       const file = path.join(dir, 'src', 'precommit.mjs'); const text = fs.readFileSync(file, 'utf8');
-      assert.ok(text.includes(m.from), 'the line to turn off is in the source');
+      assert.ok(text.includes(m.from), `the line to turn off is in the source: when a change rewrites it, copy its new text into the \`from\` of the entry for "${m.reader}" in test/planted-matrix.test.mjs`);
       fs.writeFileSync(file, text.replace(m.from, m.to));
       const mod = await import(pathToFileURL(file).href);
       const missed = m.kinds.filter((kind) => commitCell(m.way, kind, { pre: mod.runPreCommit, msg: mod.runCommitMsg }).state === 'missed');
@@ -112,3 +112,9 @@ for (const m of COMMIT_MUTATIONS) {
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 }
+
+test('every pinned line to turn off is in the source, so a rewritten line fails here at once and names the reader', () => {
+  const text = fs.readFileSync(path.join(ROOT, 'src', 'push.mjs'), 'utf8');
+  const gone = MUTATIONS.filter((m) => !text.includes(m.from)).map((m) => m.reader);
+  assert.deepEqual(gone, []);
+});
