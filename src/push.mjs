@@ -101,10 +101,12 @@ function mergeNews(sections, parents) {
 // that main took, a cherry-pick, a rebase of a branch that main took in part. Only a file or a line main lacks is new.
 function mainHolder(dir, main) {
   if (!main) return () => false;
-  const lines = new Map(); let all;
+  const lines = new Map(); let all; let names;
+  // The paths main holds, listed once: a push of thousands of new files must not ask git about each one.
+  const onMainTree = (file) => { if (names === undefined) { const r = git(dir, ['ls-tree', '-r', '-z', '--name-only', main]); names = r.status === 0 ? new Set(r.stdout.split('\0')) : null; } return names ? names.has(file) : null; };
   return (file, text, sha) => {
-    if (text === undefined) return git(dir, ['cat-file', '-e', `${main}:${file}`]).status === 0;
-    if (!lines.has(file)) { const r = git(dir, ['show', `${main}:${file}`]); lines.set(file, r.status === 0 && r.stdout.length < 8 << 20 ? new Set(r.stdout.split('\n')) : null); }
+    if (text === undefined) { const t = onMainTree(file); return t === null ? git(dir, ['cat-file', '-e', `${main}:${file}`]).status === 0 : t; }
+    if (!lines.has(file)) { if (onMainTree(file) === false) lines.set(file, null); else { const r = git(dir, ['show', `${main}:${file}`]); lines.set(file, r.status === 0 && r.stdout.length < 8 << 20 ? new Set(r.stdout.split('\n')) : null); } }
     if (lines.get(file)?.has(text)) return true;
     // A file moved or renamed carries its lines to another path: a line of a main file that this commit no longer has at that path is public.
     if (!sha) return false;
