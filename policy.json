@@ -17,6 +17,14 @@
         "disallowed-file"
       ],
       "reason": "ignore list"
+    },
+    {
+      "id": "pre-commit-config",
+      "glob": ".pre-commit-config.yaml",
+      "rules": [
+        "disallowed-file"
+      ],
+      "reason": "pre-commit hook config at the repository root; content still scanned"
     }
   ],
   "packageAllow": [

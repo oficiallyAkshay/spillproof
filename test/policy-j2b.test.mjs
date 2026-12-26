@@ -14,13 +14,18 @@ test('policy.json holds no waiver for a named file or lockfile of another reposi
   assert.equal(policyJson.fileRuleAllow, undefined);
   assert.deepEqual(policyJson.lockfileAllow.map((a) => a.glob), ['rust/Cargo.lock']);
   assert.equal(policyJson.lineAllow, undefined);
-  assert.deepEqual(policyJson.pathAllow.map((a) => a.glob), ['**/.gitignore', '**/.npmignore']);
+  assert.deepEqual(policyJson.pathAllow.map((a) => a.glob), ['**/.gitignore', '**/.npmignore', '.pre-commit-config.yaml']);
 });
 test('rust/Cargo.lock is allowed, and a root Cargo.lock or another .lock is not', () => {
   const policy = loadPolicy();
   assert.equal(checkPath('rust/Cargo.lock', { policy }), null);
   assert.equal(checkPath('Cargo.lock', { policy }), 'other-lockfile');
   assert.equal(checkPath('rust/other.lock', { policy }), 'other-lockfile');
+});
+test('the pre-commit config at the root passes, and a nested copy still fails', () => {
+  const policy = loadPolicy();
+  assert.equal(checkPath('.pre-commit-config.yaml', { policy }), null);
+  assert.equal(checkPath('sub/.pre-commit-config.yaml', { policy }), 'disallowed-file');
 });
 test('a root uv.lock is an other-lockfile finding again', () => assert.equal(checkPath('uv.lock', { policy: loadPolicy() }), 'other-lockfile'));
 test('a real-looking home path in test/mod.test.ts and test/hook-redact.test.ts is reported', () => {
