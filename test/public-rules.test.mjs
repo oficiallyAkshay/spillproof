@@ -84,3 +84,7 @@ test('hostname: the same words as a quoted host, a URL, a comment, a mail addres
   for (const f of ['c.json', 'c.toml', 'c.yaml', 'notes.txt', 'README.md']) assert.equal(hit(`host: ${name}\n"${name}"`, f), true, f);
   assert.equal(hit(`# ${name}`, 'a.py'), true, 'python comment');
 });
+
+test('hostname: a property read in a vue, svelte or mts file passes', () => {
+  for (const file of ['a.vue', 'b.svelte', 'c.mts', 'd.cts', 'e.astro']) assert.equal(hit(`const a = ${prop('c', 'local')};`, file), false, file);
+});

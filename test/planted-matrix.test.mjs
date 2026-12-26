@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from '../src/selfcheck.mjs';
-import { KINDS, WAYS, GROUPS, PUSH_WAYS, KIND_NAMES, cells, pushWith, commitCell } from './matrix.mjs';
+import { KINDS, WAYS, GROUPS, PUSH_WAYS, KIND_NAMES, cells, pushWith, pushWithOpts, commitCell } from './matrix.mjs';
 
 test('the four groups hold every way once, and every way has a builder and a place', () => {
   const grouped = GROUPS.flat();
@@ -21,12 +21,32 @@ test('the four groups hold every way once, and every way has a builder and a pla
 test('look-alikes pass: example keys, reserved addresses, 555 numbers, long numbers in drawings and test dummies', () => {
   const carriers = ['new-line', 'commit-message', 'symlink-target', 'picture-metadata', 'archive-zip'];
   const failed = [];
-  for (const kind of KIND_NAMES) for (const value of KINDS[kind].lookalikes) for (const way of carriers) {
+  const text = KIND_NAMES.filter((k) => !KINDS[k].file);
+  // one push for each way holds every text look-alike, one on each line; a push that is not clean is read again value by value
+  const merged = Object.assign({}, ...text.map((k) => KINDS[k].opts || {}));
+  const all = text.flatMap((k) => KINDS[k].lookalikes.filter((v) => typeof v === 'string').map((v) => [k, v]));
+  for (const way of carriers.filter((w) => !['symlink-target', 'picture-metadata'].includes(w))) {
+    const res = pushWithOpts(way, all.map(([, v]) => v).join('\n'), merged);
+    if (!res || (res.pass && !res.findings.length && !(res.warnings || []).length)) continue;
+    for (const [kind, value] of all) {
+      const one = pushWith(way, kind, value);
+      if (one && (!one.pass || one.findings.length || (one.warnings || []).length)) failed.push(`${way}/${kind}: ${[...one.findings, ...(one.warnings || [])].map((f) => f.rule).join(' ')} for ${JSON.stringify(value).length} chars`);
+    }
+    if (!failed.length) failed.push(`${way}: the look-alikes together were refused: ${[...res.findings, ...(res.warnings || [])].map((f) => f.rule).join(' ')}`);
+  }
+  // a link target and a picture field are short: one push for each value
+  for (const way of ['symlink-target', 'picture-metadata']) for (const [kind, value] of all) {
+    const one = pushWith(way, kind, value);
+    if (one && (!one.pass || one.findings.length || (one.warnings || []).length)) failed.push(`${way}/${kind}: ${[...one.findings, ...(one.warnings || [])].map((f) => f.rule).join(' ')}`);
+  }
+  // a look-alike of a file kind is a file with another name or other content
+  for (const kind of KIND_NAMES.filter((k) => KINDS[k].file)) for (const value of KINDS[kind].lookalikes) for (const way of ['new-file', 'archive-zip']) {
     const res = pushWith(way, kind, value);
-    if (res && (!res.pass || res.findings.length)) failed.push(`${way}/${kind}: ${res.findings.map((f) => f.rule).join(' ')} for ${JSON.stringify(value).length} chars`);
+    if (res && (!res.pass || res.findings.length || (res.warnings || []).length)) failed.push(`${way}/${kind}: ${[...res.findings, ...(res.warnings || [])].map((f) => f.rule).join(' ')}`);
   }
   assert.deepEqual(failed, []);
   assert.ok(KIND_NAMES.filter((k) => KINDS[k].lookalikes.length).length >= 12);
+  assert.ok(KIND_NAMES.filter((k) => !KINDS[k].lookalikes.length).every((k) => KINDS[k].file), 'only a whole-file kind may have no look-alike');
 });
 
 // ---- a reader turned off in a copy of the source ----
@@ -38,7 +58,7 @@ const copyOfSource = () => {
 };
 const L = (s) => s; // the replaced lines, as the source holds them
 const MUTATIONS = [
-  { reader: 'file names', from: "scanLine(`history:${label}:${file}`, 0, file); nameTexts.push([`history:${label}:${file}`, file]);", to: '', ways: ['file-name', 'renamed-file'], kinds: ['private-word', 'phone'] },
+  { reader: 'file names', from: "scanName(`history:${label}:${file}`, file); nameTexts.push([`history:${label}:${file}`, file, true]);", to: '', ways: ['file-name', 'renamed-file'], kinds: ['private-word', 'phone'] },
   { reader: 'added lines', from: 'if (e.text === undefined || !isNew(e.file, e.text)) continue;', to: 'continue;', ways: ['new-line', 'changed-line', 'symlink-target', 'submodule-address', 'renamed-file-edited', 'conflict-resolution'], kinds: ['private-word', 'phone'] },
   { reader: 'commit messages', from: "...(commits || []).map(({ sha, body }) => [`commit:${sha.slice(0, 8)}`, body]), ", to: '', ways: ['commit-message'], kinds: ['private-word'] },
   { reader: 'commit message lines', from: "for (const { sha, body } of commits || []) body.split('\\n').forEach((l, i) => scanLine(`commit:${sha.slice(0, 8)}`, i + 1, l));", to: '', ways: ['commit-message'], kinds: ['phone'] },
@@ -57,7 +77,7 @@ for (const m of MUTATIONS) {
     const dir = copyOfSource();
     try {
       const file = path.join(dir, 'src', 'push.mjs'); const text = fs.readFileSync(file, 'utf8');
-      assert.ok(text.includes(m.from), 'the line to turn off is in the source');
+      assert.ok(text.includes(m.from), `the line to turn off is in the source: when a change rewrites it, copy its new text into the \`from\` of the entry for "${m.reader}" in test/planted-matrix.test.mjs`);
       fs.writeFileSync(file, text.replace(m.from, m.to));
       const { runPush } = await import(pathToFileURL(file).href);
       const missed = [];
@@ -72,7 +92,7 @@ void L;
 const COMMIT_MUTATIONS = [
   { reader: 'class remarks', from: 'const own = priv ? [] : classFindings(texts, opts);', to: 'const own = [];', way: 'new-line', kinds: ['ticket-id', 'owner-remark'] },
   { reader: 'keys of gitleaks', from: "const r = textFindings(texts, env, extraToml, priv ? 'keys' : undefined);", to: 'const r = { findings: [] };', way: 'new-line', kinds: ['aws-key', 'token'] },
-  { reader: 'the private list', from: 'extraToml = privateToml(l.lines);', to: 'extraToml = undefined;', way: 'new-line', kinds: ['private-word'] },
+  { reader: 'the private list', from: 'extraToml = privateToml(l.lines, opts.owner || ownerOfDir(dir));', to: 'extraToml = undefined;', way: 'new-line', kinds: ['private-word'] },
   { reader: 'staged lines', from: 'if (e.text !== undefined) by.get(e.file).push([e.text, e.line]);', to: '', way: 'new-file', kinds: ['private-word', 'phone'] },
   { reader: 'the commit message', from: "return judge({ dir, texts: [['commit-message', text]], opts, env });", to: 'return { code: 0, lines: [], findings: [] };', way: 'commit-message', kinds: ['private-word', 'phone'] },
   { reader: 'lines a merge brings itself', from: 'rows.filter(([t]) => theirs.has(t))', to: '[]', way: 'merge-added-line', kinds: ['private-word'] },
@@ -82,7 +102,7 @@ for (const m of COMMIT_MUTATIONS) {
     const dir = copyOfSource();
     try {
       const file = path.join(dir, 'src', 'precommit.mjs'); const text = fs.readFileSync(file, 'utf8');
-      assert.ok(text.includes(m.from), 'the line to turn off is in the source');
+      assert.ok(text.includes(m.from), `the line to turn off is in the source: when a change rewrites it, copy its new text into the \`from\` of the entry for "${m.reader}" in test/planted-matrix.test.mjs`);
       fs.writeFileSync(file, text.replace(m.from, m.to));
       const mod = await import(pathToFileURL(file).href);
       const missed = m.kinds.filter((kind) => commitCell(m.way, kind, { pre: mod.runPreCommit, msg: mod.runCommitMsg }).state === 'missed');
@@ -92,3 +112,9 @@ for (const m of COMMIT_MUTATIONS) {
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 }
+
+test('every pinned line to turn off is in the source, so a rewritten line fails here at once and names the reader', () => {
+  const text = fs.readFileSync(path.join(ROOT, 'src', 'push.mjs'), 'utf8');
+  const gone = MUTATIONS.filter((m) => !text.includes(m.from)).map((m) => m.reader);
+  assert.deepEqual(gone, []);
+});

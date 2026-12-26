@@ -2,7 +2,7 @@
 // (a commit message, a pull request title or body). Used by `spillproof --diff` and by the session hook.
 // Findings carry the rule id, a file label and a line number only, never the matched text.
 import { makeTextScanner, loadPatterns } from './content.mjs';
-import { readConfigured, privateToml } from './privaterules.mjs';
+import { readConfigured, privateToml, ownerOfDir } from './privaterules.mjs';
 import { textFindings } from './gitleaks.mjs';
 
 // The public patterns and classes, as a screen for text.
@@ -58,7 +58,7 @@ export function scanDiff(screen, diff) {
   const out = [];
   for (const e of diffAdded(String(diff ?? '').split('\n'))) {
     if (e.text === undefined) { if (e.file !== '/dev/null') for (const rule of screen.scan(e.file)) out.push({ rule, file: e.file, line: 0 }); }
-    else for (const rule of screen.scan(e.text)) out.push({ rule, file: e.file, line: e.line });
+    else for (const rule of screen.scan(e.text, e.file)) out.push({ rule, file: e.file, line: e.line });
   }
   return out;
 }
@@ -74,7 +74,7 @@ export function runDiff(diff, opts = {}) {
     const plain = readConfigured({ command, sources: opts.privateSources }, opts.env || process.env);
     if (plain.fault) findings.push({ rule: 'private-list-unreadable', file: 'private-list', line: 0 });
     else {
-      const tf = textFindings(addedTexts(diff), opts.env || process.env, privateToml(plain.lines));
+      const tf = textFindings(addedTexts(diff), opts.env || process.env, privateToml(plain.lines, opts.owner || ownerOfDir(process.cwd())));
       if (tf.fault) notes.push(tf.fault); else findings.push(...tf.findings);
     }
   } else notes.push('no private list command is set: private word check skipped (the public rules ran)');

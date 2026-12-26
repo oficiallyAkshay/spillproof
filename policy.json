@@ -67,5 +67,12 @@
   ],
   "githubDir": {
     "note": ".github/ is already allowed by the baseline allowlist (ALLOWED_DOTDIRS); the policy does not widen it."
-  }
+  },
+  "lockfileAllow": [
+    {
+      "id": "rust-cargo-lock",
+      "glob": "rust/Cargo.lock",
+      "reason": "lockfile of the shipped Rust port, one exact path"
+    }
+  ]
 }

@@ -16,7 +16,7 @@ import { makeTextScanner, loadPatterns } from './content.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { historyDiff } from './gate.mjs';
 import { runGitleaksRange, gitleaksFault, textFindings } from './gitleaks.mjs';
-import { readConfigured, privateToml } from './privaterules.mjs';
+import { readConfigured, privateToml, ownerOf } from './privaterules.mjs';
 import { sourceInRepo } from './privatesources.mjs';
 import { loadPolicy } from './policy.mjs';
 import { settingsFault } from './settings.mjs';
@@ -95,6 +95,34 @@ function mergeNews(sections, parents) {
     return { files, lines };
   });
   return (file, text) => sides.every((s) => (text === undefined ? s.files.has(file) : s.lines.has(`${file}\0${text}`)));
+}
+
+// What the remote's main already holds. A line that is in the same file on main is public already, whatever commit brought it: a squash
+// that main took, a cherry-pick, a rebase of a branch that main took in part. Only a file or a line main lacks is new.
+function mainHolder(dir, main) {
+  if (!main) return () => false;
+  const lines = new Map(); let all;
+  return (file, text, sha) => {
+    if (text === undefined) return git(dir, ['cat-file', '-e', `${main}:${file}`]).status === 0;
+    if (!lines.has(file)) { const r = git(dir, ['show', `${main}:${file}`]); lines.set(file, r.status === 0 && r.stdout.length < 8 << 20 ? new Set(r.stdout.split('\n')) : null); }
+    if (lines.get(file)?.has(text)) return true;
+    // A file moved or renamed carries its lines to another path: a line of a main file that this commit no longer has at that path is public.
+    if (!sha) return false;
+    if (all === undefined) {
+      const r = git(dir, ['grep', '-I', '-z', '-n', '-e', '', main]); all = null;
+      if (r.status === 0 && r.stdout.length < 64 << 20) {
+        all = new Map(); const pre = `${main}:`;
+        // Each hit is one line: main:path NUL line-number NUL text.
+        for (const l of r.stdout.split('\n')) {
+          const i = l.indexOf('\0'); const j = l.indexOf('\0', i + 1);
+          if (i < 0 || j < 0 || !l.startsWith(pre)) continue;
+          const txt = l.slice(j + 1); const set = all.get(txt) || new Set(); set.add(l.slice(pre.length, i)); all.set(txt, set);
+        }
+      }
+    }
+    for (const other of all?.get(text) || []) if (other !== file && git(dir, ['cat-file', '-e', `${sha}:${other}`]).status !== 0) return true;
+    return false;
+  };
 }
 
 function parseLines(text) {
@@ -195,7 +223,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   if (plain?.fault) return fail(plain.fault);
   const inside = sourceInRepo(sources, dir);
   if (inside) return fail(inside);
-  const extraToml = plain ? privateToml(plain.lines) : undefined;
+  const extraToml = plain ? privateToml(plain.lines, opts.owner || ownerOf(url)) : undefined;
   if (!ci && !plain) return fail('no private list is set, so the push cannot be screened for your private words: set privateListCommand or privateSources in the settings file, or SPILLPROOF_PRIVATE_LIST_COMMAND');
   const pat = loadPatterns(opts.patternFile, opts.patternText);
   if (pat.problems.length) return fail('the pattern file in your settings cannot be used: fix it, then push again');
@@ -224,7 +252,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       const byBytes = bytesRule(f.data); if (byBytes) add(byBytes, label);
       if (isOtherPacked(f.data)) add('history-unreadable', label);
       for (const m of metadataTexts(f.data)) { lines(label, m); packedTexts.push([label, m]); }
-      if (!f.data.includes(0)) { const text = f.data.toString('utf8'); lines(label, text); packedTexts.push([label, text]); const r = textRule(text); if (r) add(r, label); }
+      if (!f.data.includes(0)) { const text = f.data.toString('utf8'); lines(label, text); packedTexts.push([label, text]); const r = textRule(text, label); if (r) add(r, label); }
     }
   }
 
@@ -256,6 +284,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
     if (peel.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); continue; }
     tips.push({ ...e, tip: peel.stdout.trim() });
   }
+  const onMain = mainHolder(dir, remoteInfo.main);
   const own = new Set(opts.ownRootBranches || DEFAULT_OWN_ROOT_BRANCHES);
   for (const t of tips) {
     const fresh = git(dir, ['rev-list', '-n', '1', t.tip, ...remoteExcl]);
@@ -315,7 +344,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       if (!diffs) add('history-unreadable', 'history-diff');
       else for (const sha of shas) {
         const label = sha.slice(0, 8);
-        const sections = diffs.get(sha) || []; const isNew = mergeNews(sections, parents.get(sha) ?? 0);
+        const sections = diffs.get(sha) || []; const byParents = mergeNews(sections, parents.get(sha) ?? 0); const isNew = (file, text) => byParents(file, text) && !onMain(file, text, sha);
         for (const sec of sections) {
           const seen = new Set();
           for (const [meta, file] of sec.raw) {
@@ -335,7 +364,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
             scanLine(f, e.line, e.text);
             texts.set(e.file, `${texts.get(e.file) || ''}${e.text}\n`);
           }
-          for (const [file, text] of texts) { const r = textRule(text); if (r) add(r, `history:${label}:${file}`); }
+          for (const [file, text] of texts) { const r = textRule(text, file); if (r) add(r, `history:${label}:${file}`); }
           // gitleaks reads no merge, so what a merge itself adds meets its rules and the private list as plain text.
           if (parents.get(sha) > 1) for (const [file, text] of texts) nameTexts.push([`history:${label}:${file}`, text]);
         }
@@ -358,7 +387,17 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       try { fs.chmodSync(outDir, 0o700); } catch { /* not ours */ }
       const gl = runGitleaksRange({ dir, logOpts: range.join(' '), findingsDir: outDir, runId, extraToml, rules: ci ? ci.rules || undefined : undefined });
       if (gl.fault) return fail(gl.fault);
-      findings.push(...gl.findings);
+      // gitleaks reads each patch whole: a find on a line the same file on main already holds is not new.
+      const full = new Map(shas.map((x) => [x.slice(0, 8), x])); const blobText = new Map();
+      const heldFind = (f) => {
+        const m = /^history:([0-9a-f]{8}):(.+)$/.exec(f.file); const sha = m && full.get(m[1]);
+        if (!sha || !f.line) return false;
+        const k = `${sha}:${m[2]}`;
+        if (!blobText.has(k)) { const r = git(dir, ['show', k]); blobText.set(k, r.status === 0 ? r.stdout.split('\n') : null); }
+        const text = blobText.get(k)?.[f.line - 1];
+        return text !== undefined && onMain(m[2], text, sha);
+      };
+      findings.push(...gl.findings.filter((f) => !heldFind(f)));
       out.runId = runId; out.outDir = outDir; out.gitleaksReports = gl.raw;
     }
   }

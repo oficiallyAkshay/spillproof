@@ -26,11 +26,12 @@ const WHATSAPP = /^‎?\[?\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4},?\s+\d{1,2}:\d{2}(?::\
 const INSERT = /^\s*INSERT\s+INTO\s/i;
 const count = (lines, re) => { let n = 0; for (const l of lines) if (re.test(l)) n++; return n; };
 
-// The rule the text of a whole file gives (or of all the lines a push adds to it), or null.
-export function textRule(text) {
+// The rule the text of a whole file gives (a code file's INSERT lines are queries it runs, not rows) (or of all the lines a push adds to it), or null.
+const CODE_FILE = /\.(?:mjs|cjs|js|jsx|ts|tsx|mts|cts|vue|svelte|astro|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|cs|php)$/i;
+export function textRule(text, file = '') {
   const lines = text.split('\n');
   if (text.startsWith(SQLITE_MAGIC)) return 'database-file';
-  if (/^-- (?:MySQL dump|PostgreSQL database dump)\b/m.test(text) || (/^PRAGMA foreign_keys/m.test(text) && /^BEGIN TRANSACTION/m.test(text)) || count(lines, INSERT) >= 3) return 'database-file';
+  if (/^-- (?:MySQL dump|PostgreSQL database dump)\b/m.test(text) || (/^PRAGMA foreign_keys/m.test(text) && /^BEGIN TRANSACTION/m.test(text)) || (!CODE_FILE.test(file) && count(lines, INSERT) >= 3)) return 'database-file';
   if (count(lines, WHATSAPP) >= 3) return 'message-export';
   if (/^BEGIN:VCARD/m.test(text)) return 'message-export';
   const head = lines.slice(0, 60);

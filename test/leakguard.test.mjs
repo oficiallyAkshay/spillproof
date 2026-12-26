@@ -165,3 +165,11 @@ test('a push with no private list command is stopped, and says how to set one', 
 });
 
 test('the frozen test list file itself is untouched by these tests', () => assert.ok(fs.existsSync(TEST_LIST)));
+
+test('a code file with INSERT queries and an SVG with path numbers are not exports or phone numbers', () => {
+  const q = 'const a = "INSERT INTO t VALUES (1)";\n'.repeat(3);
+  const seg = ['415', '555', '1234'].join(' ');
+  const svg = `<svg><path d="M ${seg} L ${seg}"/></svg>\n`;
+  const r = gateOn({ 'src/db.mjs': q, 'assets/icon.svg': svg });
+  assert.deepEqual(r.findings, []);
+});

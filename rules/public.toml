@@ -347,7 +347,7 @@ regex = '''(?i)(?:^|[^a-z0-9-])([a-z0-9][a-z0-9-]*\.(?:local|lan|internal))(?:$|
 secretGroup = 1
 keywords = [".local", ".lan", ".internal"]
 [[rules.allowlists]]
-paths = ['''\.(?:mjs|cjs|js|jsx|ts|tsx|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|cs|php)$''']
+paths = ['''\.(?:mjs|cjs|js|jsx|ts|tsx|mts|cts|vue|svelte|astro|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|cs|php)$''']
 [[rules.allowlists]]
 regexes = ['''(?i)^(?:env|settings)\.local$''']
 
@@ -357,7 +357,7 @@ regexes = ['''(?i)^(?:env|settings)\.local$''']
 id = "hostname-in-code"
 description = "private host name found in code (.local, .lan or .internal, quoted, in a comment, in a URL or with a port). It names a machine you run. Use a placeholder host."
 tags = ["pack:private-network", "sure"]
-path = '''\.(?:mjs|cjs|js|jsx|ts|tsx|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|cs|php)$'''
+path = '''\.(?:mjs|cjs|js|jsx|ts|tsx|mts|cts|vue|svelte|astro|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|cs|php)$'''
 regex = '''(?im)^(?:[^\"'`\n]|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`)*"(?:(?:[^"\\\n]|\\.)*?[^"\\\na-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|^(?:[^\"'`\n]|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`)*'(?:(?:[^'\\\n]|\\.)*?[^'\\\na-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|^(?:[^\"'`\n]|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`)*`(?:(?:[^`\\\n$]|\\.|\$[^{`\\\n]|\$\{[^}\n]*\})*?[^`\\\na-z0-9-${])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|//(?:.*[^a-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|/\*(?:.*[^a-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|^[ \t]*\*(?:.*[^a-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|(?:^|[ \t])#(?:.*[^a-z0-9-])?[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|@[a-z0-9][a-z0-9-]*\.(?:local|lan|internal)(?:$|[^a-z0-9-])|(?:^|[^a-z0-9-])[a-z0-9][a-z0-9-]*\.(?:local|lan|internal):[0-9]'''
 keywords = [".local", ".lan", ".internal"]
 [[rules.allowlists]]

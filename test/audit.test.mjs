@@ -193,3 +193,34 @@ test('gitleaks runs on 2 cores at low priority in an audit', () => {
   assert.ok(fs.existsSync(log), r.stdout + r.stderr);
   for (const l of fs.readFileSync(log, 'utf8').trim().split('\n')) assert.equal(l, '2 19');
 });
+
+// A made-up disk image in the UDIF layout: one block map of the given chunks, then the plist and the 512-byte trailer.
+function makeDmg(chunks, { encrypted = false } = {}) {
+  const bodies = chunks.map((c) => c.body); const offs = []; let pos = 0;
+  for (const b of bodies) { offs.push(pos); pos += b.length; }
+  const mish = Buffer.alloc(204 + 40 * (chunks.length + 1)); mish.write('mish', 0, 'latin1'); mish.writeUInt32BE(chunks.length + 1, 200);
+  chunks.forEach((c, i) => { const o = 204 + i * 40; mish.writeUInt32BE(c.type, o); mish.writeBigUInt64BE(BigInt(i), o + 8); mish.writeBigUInt64BE(1n, o + 16); mish.writeBigUInt64BE(BigInt(offs[i]), o + 24); mish.writeBigUInt64BE(BigInt(c.body.length), o + 32); });
+  mish.writeUInt32BE(0xffffffff, 204 + chunks.length * 40);
+  const xml = Buffer.from(`<plist><dict><key>resource-fork</key><dict><key>blkx</key><array><dict><key>Data</key><data>${mish.toString('base64')}</data></dict></array></dict></dict></plist>`);
+  const koly = Buffer.alloc(512); koly.write('koly', 0, 'latin1'); koly.writeBigUInt64BE(BigInt(pos), 216); koly.writeBigUInt64BE(BigInt(xml.length), 224);
+  const out = Buffer.concat([...bodies, xml, koly]);
+  if (encrypted) out.write('encrcdsa', 0, 'latin1');
+  return out;
+}
+const sector = (s) => Buffer.concat([Buffer.from(s), Buffer.alloc(512 - s.length)]);
+const rel = (r) => ({ ...r, unreadable: r.unreadable.filter((u) => u.part === 'releases') });
+const dmgGh = (buf) => fakeGh({ lists: { releases: [[1, 'v1', 'one', 'notes', [[7, 'App.dmg']]]] }, assets: { 7: buf } });
+
+test('a release disk image is opened and read, and an unreadable one is still named', async () => {
+  const zlib = await import('node:zlib');
+  const clean = makeDmg([{ type: 1, body: sector('hello') }, { type: 0x80000005, body: zlib.deflateSync(sector('more text')) }]);
+  const ok = rel(audit(cleanRepo(), dmgGh(clean)));
+  assert.deepEqual(ok.unreadable, []); assert.deepEqual(ok.findings, []);
+  const leaky = makeDmg([{ type: 0x80000005, body: zlib.deflateSync(sector(`inside ${ADDR}`)) }]);
+  const bad = rel(audit(cleanRepo(), dmgGh(leaky)));
+  assert.deepEqual(bad.unreadable, []); assert.ok(bad.findings.length > 0, 'a leak inside the image is found'); assert.ok(bad.findings.every((f) => f.where.includes('App.dmg')));
+  const odd = audit(cleanRepo(), dmgGh(makeDmg([{ type: 0x80000004, body: sector('x') }])));
+  assert.ok(odd.unreadable.some((u) => /App\.dmg.*not opened here/.test(u.why)));
+  assert.ok(audit(cleanRepo(), dmgGh(makeDmg([{ type: 1, body: sector('x') }], { encrypted: true }))).unreadable.some((u) => /encrypted/.test(u.why)));
+  assert.ok(audit(cleanRepo(), dmgGh(Buffer.from('not an image'))).unreadable.some((u) => /App\.dmg/.test(u.why)));
+});

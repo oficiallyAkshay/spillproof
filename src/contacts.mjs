@@ -6,8 +6,8 @@ import { innerPath } from './policy.mjs';
 // Standard fakes: reserved example domains and top-level names (RFC 2606), and the reserved 555 range (555-0100 to 555-0199).
 const FAKE_DOMAINS = ['example.com', 'example.org', 'example.net'];
 const FAKE_TLDS = new Set(['invalid', 'test', 'example', 'localhost']);
-// Public addresses every repository carries: git's own ssh user and the no-reply mailboxes of the hosts.
-const PUBLIC_EMAILS = new Set(['git@github.com', 'noreply@github.com', 'noreply@anthropic.com']);
+// Public addresses every repository carries: git's own ssh user and the no-reply mailboxes and the support address of GitHub.
+const PUBLIC_EMAILS = new Set(['git@github.com', 'noreply@github.com', 'noreply@anthropic.com', `support@${'github.com'}`]);
 const NOREPLY_HOST = /(^|\.)users\.noreply\.github\.com$/;
 
 const EMAIL_RE = /(?<![A-Za-z0-9._%+-])([A-Za-z0-9][A-Za-z0-9._%+-]*)@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])/g;
@@ -62,7 +62,8 @@ export function makeContactScanner({ publicContacts = [], fakeAllow = [], placeh
       if (fakeEmail(m[1], m[2]) || ok('email', m[0]) || (placeholders && placeholders.personal.includes(m[2].toLowerCase()) && placeholders.locals.has(m[1].toLowerCase()))) continue;
       rules.push('unknown-email'); break;
     }
-    phones: for (const re of PHONE_RES) {
+    // The numbers of an SVG path or points list are drawing data, not a phone number.
+    phones: for (const re of /\.svg$/i.test(file) ? [] : PHONE_RES) {
       re.lastIndex = 0;
       while ((m = re.exec(text))) {
         const d = digitsOf(m[0]);

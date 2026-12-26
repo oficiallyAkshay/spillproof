@@ -21,9 +21,31 @@ export function readPrivateList(command, env = process.env, timeout = limitMs('S
   return { lines };
 }
 
+// The account that owns a repository, from its GitHub address (ssh, scp-style or https); null for any other address.
+export function ownerOf(url) {
+  const m = /^(?:git@github\.com:|(?:ssh|https?|git):\/\/(?:[^@/]*@)?github\.com\/)([A-Za-z0-9-]+)\/[^/]+$/.exec(String(url || '').trim());
+  return m ? m[1] : null;
+}
+
+// The owner of the repository in a folder, from its origin address; null when there is no origin.
+export function ownerOfDir(dir) {
+  const r = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: dir, encoding: 'utf8' });
+  return r.status === 0 ? ownerOf(r.stdout.trim()) : null;
+}
+
+// A workflow line that pins a public action by its full commit id: `uses: owner/name@<40 hex>`, with at most a version note after it.
+// The action's owner is public (the run fetches it by that name), so a word of the list inside it passes; the same line with anything else on it still fires.
+const PIN_LINE = String.raw`^\s*(?:-\s*)?uses:\s*[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}\s*(?:#\s*v?[0-9][0-9A-Za-z.+-]*)?\s*$`;
+
 // The gitleaks rule text for the entries, to be added after the public rules.
-export function privateToml(lines) {
-  return `\n[[rules]]\nid = "${PRIVATE_RULE_ID}"\ndescription = "an entry of the private list"\nregex = '''(?i)(?:${lines.map((l) => `(?:${l})`).join('|')})'''\n`;
+// With an `owner` (the account that owns the pushed repository), a word of the list that sits only inside that account's own handle
+// passes: the rule then matches the whole name the word is part of, and the handle on its own is allowed. The same word anywhere else still fires.
+export function privateToml(lines, owner = null) {
+  const body = lines.map((l) => `(?:${l})`).join('|');
+  const pin = `[[rules.allowlists]]\nregexTarget = "line"\nregexes = ['''${PIN_LINE}''']\n`;
+  if (!owner || !/^[A-Za-z0-9-]+$/.test(owner)) return `\n[[rules]]\nid = "${PRIVATE_RULE_ID}"\ndescription = "an entry of the private list"\nregex = '''(?i)(?:${body})'''\n${pin}`;
+  const around = '[A-Za-z0-9_-]*';
+  return `\n[[rules]]\nid = "${PRIVATE_RULE_ID}"\ndescription = "an entry of the private list"\nregex = '''(?i)${around}(?:${body})${around}'''\n[[rules.allowlists]]\nregexes = ['''(?i)^${owner}$''']\n${pin}`;
 }
 
 // The one small interface every private source answers: read({ ...settings }, env, timeout) -> { lines } or { fault }.
