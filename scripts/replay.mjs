@@ -173,7 +173,7 @@ export function pushesOf(dir, { repo, number, baseRef, headSha }) {
   return pushes;
 }
 
-export function collect({ repos, work, limit }) {
+export function collect({ repos, work, limit, log = () => {} }) {
   const all = []; const problems = [];
   for (const repo of repos) {
     const dir = path.join(work, repo.replace('/', '__') + '.git');
@@ -186,6 +186,7 @@ export function collect({ repos, work, limit }) {
         if (!head) { problems.push(`${repo}#${p.number}: head not found`); continue; }
         all.push(...pushesOf(dir, { repo, number: p.number, baseRef: `refs/heads/${p.baseRefName}`, headSha: head }));
       }
+      log(`read ${repo}: ${all.length} pushes so far`);
     } catch { problems.push(`${repo}: could not be read`); }
   }
   return { pushes: all, problems };
@@ -197,7 +198,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!reposFile) { console.error('usage: node scripts/replay.mjs --repos <file> [--work dir] [--limit n] [--judged f] [--reviewed f] [--min-pushes n] [--min-merges n]'); process.exit(2); }
   const repos = fs.readFileSync(reposFile, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   const work = arg('work', fs.mkdtempSync(path.join(os.tmpdir(), 'replay-')));
-  const { pushes, problems } = collect({ repos, work, limit: Number(arg('limit', '200')) });
+  const { pushes, problems } = collect({ repos, work, limit: Number(arg('limit', '200')), log: (l) => console.error(l) });
   const t = replayAll(pushes, { opts: {}, judged: readVerdicts(arg('judged')), reviewed: readVerdicts(arg('reviewed')), min: { pushes: Number(arg('min-pushes', '500')), merges: Number(arg('min-merges', '100')) }, log: (l) => console.error(l) });
   t.errors += problems.length; if (problems.length) { t.problems.push(...problems.map((p) => `repository not read: ${p}`)); t.ok = false; }
   for (const l of summary(t)) console.log(l);
