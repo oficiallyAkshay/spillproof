@@ -168,7 +168,7 @@ for (const [what, gl] of [['exits nonzero', () => fakeGl('exit 3')]]) {
     const g = gl();
     const r = spill([mk('dir-'), '--allow-no-wordlist'], noGl({ SPILLPROOF_GITLEAKS: g }));
     assert.equal(r.status, 2, r.stdout + r.stderr);
-    assert.match(r.stderr, new RegExp(`tool fault: gitleaks at ${g.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} failed to run \\(.+\\); reinstall it`));
+    assert.match(r.stderr, new RegExp(`tool fault: gitleaks at ${g.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} failed to run \\(.+\\); install a current gitleaks`));
     assert.doesNotMatch(r.stdout + r.stderr, /tree:0/);
   });
 }
