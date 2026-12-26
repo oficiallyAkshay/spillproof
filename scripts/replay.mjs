@@ -108,7 +108,7 @@ export function replayAll(pushes, { opts, env = process.env, judged = new Map(),
   const o = { ...opts, privateLines: lst.lines };
   for (const p of pushes) {
     let r;
-    try { r = replayPush({ ...p, opts: o, env }); } catch { t.errors++; log(`error ${p.repo}#${p.pr}`); continue; }
+    try { r = replayPush({ ...p, opts: o, env }); } catch (e) { t.errors++; log(`error ${p.repo}#${p.pr}: ${String(e && e.message).slice(0, 120)}`); continue; }
     // A push the screen could not read is not a read push, whatever it says.
     const unread = r.result.findings.find((f) => f.rule === 'history-unreadable');
     if (unread) { t.errors++; log(`not read ${p.repo}#${p.pr}: history unreadable`); continue; }
