@@ -98,6 +98,8 @@ Object.assign(KINDS, {
   'disallowed-dir': { file: 'clients/notes.md', rule: 'disallowed-dir', content: 'x\n', onlyWays: [], onlyWhy: 'the push check reads text, names and who made a commit; the list of allowed files is judged by the gate and the scan on a tree, not on a push', lookalikes: [{ file: 'guides/notes.md', content: 'x\n' }] },
   // the author check reads who made a commit or a tag: only the ways that set a person carry it
   'identity': { value: 'quenby-fakeson', rule: 'identity', lookalikes: [OK_ID.name], opts: { allowedNames: [OK_ID.name], allowedEmails: [OK_ID.email] }, placeOf: /^(commit|tag):[0-9a-f]{8}$/, plainOf: (way) => (/email/.test(way) ? OK_ID.email : OK_ID.name), onlyWays: ['author-name', 'author-email', 'committer-name', 'committer-email'], onlyWhy: 'the identity check reads who made a commit or a tag, not a line or a name' },
+  // a Co-authored-by line names a person in a commit message: only the commit message carries it, and only the push check reads it
+  'identity-trailer': { value: `${NL}Co-authored-by: quenby-fakeson <quenby@mail.invalid>`, rule: 'identity-trailer', lookalikes: [`${NL}Co-authored-by: ${OK_ID.name} <${OK_ID.email}>`], noCommit: 'the commit-msg check reads the message for leaks; who a co-author is, is judged at push', onlyWays: ['commit-message'], onlyWhy: 'a Co-authored-by line lives only in a commit message' },
 });
 
 // the look-alike of the repo-name kind must differ from the name in a way the rule's word boundary allows to pass
@@ -243,13 +245,14 @@ export function commitCell(way, kind, { pre = realPre, msg = realMsg } = {}) {
   if (k.file && spec.kinds === 'text') return { state: 'cannot', why: 'a file kind needs a whole file' };
   if (!k.file && spec.kinds === 'file') return { state: 'cannot', why: 'a text kind is not a file' };
   const lim = limitOf(k, way); if (lim) return { state: 'cannot', why: lim };
+  if (k.noCommit) return { state: 'cannot', why: k.noCommit };
   if (k.file) return { state: 'cannot', why: 'the commit check reads lines; a file kind is read by name and bytes at push' };
   const env = { ...GIT_ENV, PATH: process.env.PATH };
   const opts = { privateListCommand: listCmd(), ...(k.opts || {}) };
   return staged(way, kind, { pre, msg, env, opts });
 }
 
-const TEXT_KINDS = (way) => KIND_NAMES.filter((k) => !KINDS[k].file && !limitOf(KINDS[k], way));
+const TEXT_KINDS = (way) => KIND_NAMES.filter((k) => !KINDS[k].file && !KINDS[k].noCommit && !limitOf(KINDS[k], way));
 const stagedCache = new Map();
 function staged(way, kind, { pre, msg, env, opts: own }) {
   const k = KINDS[kind]; const spec = WAYS[way];

@@ -9,14 +9,13 @@ import { KINDS, KIND_NAMES } from './matrix.mjs';
 
 // The rules the code itself names (a path, a person), beside the ones of the rules file.
 const CODE_RULES = ['disallowed-file', 'disallowed-dir', 'identity'];
-// A rule of the code that is a fault of the tool or of a setup step, not a leak, or that has no plant yet. Each has its reason.
+// A rule of the code that is a fault of the tool or of a setup step, not a leak, with no plant. Each has its reason.
 const FAULT = 'a fault of the tool or of a setup step, not a leak';
 const EXCEPTIONS = {
   'config-repo-create-denied': FAULT, 'config-repo-declined': FAULT, 'config-repo-missing': FAULT, 'config-repo-not-private': FAULT,
   'config-repo-owner': FAULT, 'config-repo-public': FAULT, 'config-repo-unreadable': FAULT,
   'history-unreadable': FAULT, 'private-list-unreadable': FAULT, 'pattern-file-unreadable': FAULT, 'pattern-invalid': FAULT,
   'tarball-no-files-field': FAULT, 'tarball-pack-error': FAULT,
-  'identity-trailer': 'a Co-authored-by line of a commit message, read by the identity check; it has no plant yet',
 };
 
 export const rulesInFile = (text) => [...text.matchAll(/^id = "([^"]+)"/gm)].map((m) => m[1]);
