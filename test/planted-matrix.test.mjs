@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from '../src/selfcheck.mjs';
-import { KINDS, WAYS, GROUPS, PUSH_WAYS, KIND_NAMES, cells, pushWith, commitCell } from './matrix.mjs';
+import { KINDS, WAYS, GROUPS, PUSH_WAYS, KIND_NAMES, cells, pushWith, pushWithOpts, commitCell } from './matrix.mjs';
 
 test('the four groups hold every way once, and every way has a builder and a place', () => {
   const grouped = GROUPS.flat();
@@ -21,12 +21,32 @@ test('the four groups hold every way once, and every way has a builder and a pla
 test('look-alikes pass: example keys, reserved addresses, 555 numbers, long numbers in drawings and test dummies', () => {
   const carriers = ['new-line', 'commit-message', 'symlink-target', 'picture-metadata', 'archive-zip'];
   const failed = [];
-  for (const kind of KIND_NAMES) for (const value of KINDS[kind].lookalikes) for (const way of carriers) {
+  const text = KIND_NAMES.filter((k) => !KINDS[k].file);
+  // one push for each way holds every text look-alike, one on each line; a push that is not clean is read again value by value
+  const merged = Object.assign({}, ...text.map((k) => KINDS[k].opts || {}));
+  const all = text.flatMap((k) => KINDS[k].lookalikes.filter((v) => typeof v === 'string').map((v) => [k, v]));
+  for (const way of carriers.filter((w) => !['symlink-target', 'picture-metadata'].includes(w))) {
+    const res = pushWithOpts(way, all.map(([, v]) => v).join('\n'), merged);
+    if (!res || (res.pass && !res.findings.length && !(res.warnings || []).length)) continue;
+    for (const [kind, value] of all) {
+      const one = pushWith(way, kind, value);
+      if (one && (!one.pass || one.findings.length || (one.warnings || []).length)) failed.push(`${way}/${kind}: ${[...one.findings, ...(one.warnings || [])].map((f) => f.rule).join(' ')} for ${JSON.stringify(value).length} chars`);
+    }
+    if (!failed.length) failed.push(`${way}: the look-alikes together were refused: ${[...res.findings, ...(res.warnings || [])].map((f) => f.rule).join(' ')}`);
+  }
+  // a link target and a picture field are short: one push for each value
+  for (const way of ['symlink-target', 'picture-metadata']) for (const [kind, value] of all) {
+    const one = pushWith(way, kind, value);
+    if (one && (!one.pass || one.findings.length || (one.warnings || []).length)) failed.push(`${way}/${kind}: ${[...one.findings, ...(one.warnings || [])].map((f) => f.rule).join(' ')}`);
+  }
+  // a look-alike of a file kind is a file with another name or other content
+  for (const kind of KIND_NAMES.filter((k) => KINDS[k].file)) for (const value of KINDS[kind].lookalikes) for (const way of ['new-file', 'archive-zip']) {
     const res = pushWith(way, kind, value);
-    if (res && (!res.pass || res.findings.length)) failed.push(`${way}/${kind}: ${res.findings.map((f) => f.rule).join(' ')} for ${JSON.stringify(value).length} chars`);
+    if (res && (!res.pass || res.findings.length || (res.warnings || []).length)) failed.push(`${way}/${kind}: ${[...res.findings, ...(res.warnings || [])].map((f) => f.rule).join(' ')}`);
   }
   assert.deepEqual(failed, []);
   assert.ok(KIND_NAMES.filter((k) => KINDS[k].lookalikes.length).length >= 12);
+  assert.ok(KIND_NAMES.filter((k) => !KINDS[k].lookalikes.length).every((k) => KINDS[k].file), 'only a whole-file kind may have no look-alike');
 });
 
 // ---- a reader turned off in a copy of the source ----
