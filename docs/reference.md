@@ -179,7 +179,7 @@ Fixtures contain synthetic tokens that secret scanners will flag.
 ## Policy (policy.json)
 
 Reviewed, narrow allowances; every entry carries a reason and a test that fails if it is removed.
-- `pathAllow`: public ecosystem files, by glob: `**/.gitignore`, `**/.npmignore` and `.pre-commit-config.yaml` (at the root only). Only the path rule is waived; every content check still runs on the file.
+- `pathAllow`: public ecosystem files, by glob: `**/.gitignore`, `**/.npmignore` `.pre-commit-config.yaml` (at the root only), and the dotfiles ossemble ships on purpose: `.ossemble/state.json`, `templates/*/.pre-commit-config.yaml`, `examples/*/.pre-commit-config.yaml` and `templates/coderabbit/.coderabbit.yaml` (each by exact path). Only the path rule is waived; every content check still runs on the file.
 - `packageAllow` (`--package`, or `packageMode` in the config): extra path allowances used only in package mode, for what a package ships: the `.changeset/` folder, each vendored tools folder named in the settings file's `packageAllowDirs` (folder names at the root, such as `[".tools"]`), and font files (`.woff`, `.woff2`, `.ttf`, `.otf`, by exact extension; also exempt from `binary-file`). Allowed by file path only: secret-file names (`.env`, `.pem`, keys) and every content check still run, so a secret in the text of an allowed file, or a font-adjacent name such as `inter.woff2.env`, is still a finding. Default mode ignores this list.
 
 - `lockfileAllow` (J2b): waives `other-lockfile` for one exact path (`rust/Cargo.lock`, the lockfile of the shipped Rust port).
