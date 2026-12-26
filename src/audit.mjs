@@ -5,6 +5,7 @@
 // The audit reaches GitHub only through the user's own `gh` (and `curl` for an image the text links); no module here opens a connection.
 // A part that cannot be read is named in `unreadable` and fails the audit: it never counts as clean.
 //   result: { pass, findings: [{ rule, where, count }], unreadable: [{ part, why }], notes, parts: [{ part, state }] }
+import { readDmg } from './dmg.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -242,7 +243,11 @@ function checkAsset(where, name, buf, env, extraToml, imageOnly = false) {
       const r = unpack[0] === 'tar' ? spawnSync('tar', ['-xf', arc, '-C', out], { env: cleanEnv() }) : spawnSync('unzip', ['-qq', '-o', arc, '-d', out], { env: cleanEnv() });
       if (r.status !== 0) unreadable.push(`${where} is an archive that could not be opened`);
       else for (const f of walk(out)) { if (f.endsWith('/')) continue; try { one(`${where}!${f}`, f, fs.readFileSync(path.join(out, f))); } catch { unreadable.push(`${where}!${f} could not be read`); } }
-    } else if (/\.(?:gz|bz2|xz|7z|rar|zst|dmg|jar|whl|deb|rpm|pkg|msi|exe)$/i.test(name)) {
+    } else if (ext === '.dmg') {
+      const d = readDmg(buf);
+      if (d.why) unreadable.push(`${where} is a disk image that this audit cannot open: ${d.why}`);
+      else one(`${where}!disk`, 'disk.bin', d.data);
+    } else if (/\.(?:gz|bz2|xz|7z|rar|zst|jar|whl|deb|rpm|pkg|msi|exe)$/i.test(name)) {
       unreadable.push(`${where} is a packed file that this audit cannot open`);
     } else one(where, name, buf);
     if (scanned.length) {
