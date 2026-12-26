@@ -8,6 +8,8 @@ const FAKE_DOMAINS = ['example.com', 'example.org', 'example.net'];
 const FAKE_TLDS = new Set(['invalid', 'test', 'example', 'localhost']);
 // Public addresses every repository carries: git's own ssh user and the no-reply mailboxes and the support address of GitHub.
 const PUBLIC_EMAILS = new Set(['git@github.com', 'noreply@github.com', 'noreply@anthropic.com', `support@${'github.com'}`]);
+// A mailbox that only sends and reads nothing (noreply@, no-reply@, do-not-reply@) names no person, at any domain.
+const NOREPLY_LOCAL = /^(?:no-?reply|do-?not-?reply)$/i;
 const NOREPLY_HOST = /(^|\.)users\.noreply\.github\.com$/;
 
 const EMAIL_RE = /(?<![A-Za-z0-9._%+-])([A-Za-z0-9][A-Za-z0-9._%+-]*)@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9-])/g;
@@ -24,7 +26,7 @@ const kindOf = (v) => v.includes('@') ? 'email' : /^\+?[\d\s().-]+$/.test(v) && 
 
 function fakeEmail(local, domain) {
   const d = domain.toLowerCase();
-  return FAKE_DOMAINS.some((f) => d === f || d.endsWith(`.${f}`)) || FAKE_TLDS.has(d.slice(d.lastIndexOf('.') + 1)) || NOREPLY_HOST.test(d) || PUBLIC_EMAILS.has(`${local}@${d}`.toLowerCase());
+  return FAKE_DOMAINS.some((f) => d === f || d.endsWith(`.${f}`)) || FAKE_TLDS.has(d.slice(d.lastIndexOf('.') + 1)) || NOREPLY_HOST.test(d) || NOREPLY_LOCAL.test(local) || PUBLIC_EMAILS.has(`${local}@${d}`.toLowerCase());
 }
 function fakePhone(digits) {
   const n = digits.length === 11 && digits[0] === '1' ? digits.slice(1) : digits;
