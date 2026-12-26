@@ -45,3 +45,14 @@ test('a diff scan allows the owner handle of the repository in its own address, 
   const longer = runDiff(diff(`${HANDLE}-extra`), { privateListCommand: cmd(), owner: HANDLE });
   assert.ok(longer.findings.some((f) => f.rule === 'private-word'));
 });
+
+test('a uses: pin line may name an action owner that holds a private word, and nothing else on a line may', () => {
+  const sha = 'a'.repeat(40);
+  const diff = (t) => `diff --git a/w.yml b/w.yml\n--- /dev/null\n+++ b/w.yml\n@@ -0,0 +1 @@\n+${t}\n`;
+  const n = (t, owner) => runDiff(diff(t), { privateListCommand: cmd(), owner }).findings.filter((f) => f.rule === 'private-word').length;
+  assert.equal(n(`      - uses: ${HANDLE}-org/tool@${sha} # v1.2.3`, 'someone-else'), 0);
+  assert.equal(n(`- uses: ${HANDLE}-org/tool/sub@${sha}`, null), 0);
+  assert.ok(n(`      - uses: ${HANDLE}-org/tool@v1`, 'someone-else') > 0);
+  assert.ok(n(`      - uses: ${HANDLE}-org/tool@${sha} # ${HANDLE} said so`, 'someone-else') > 0);
+  assert.ok(n(`      - run: echo ${HANDLE}-org/tool@${sha}`, 'someone-else') > 0);
+});
