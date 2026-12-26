@@ -1,0 +1,18 @@
+{
+  "badge": "2,480 (7d) \u2022 2,480 (all-time)",
+  "last7": 2480,
+  "last7_short": "2,480",
+  "metric": "clones",
+  "repo": "oficiallyAkshay/spillproof",
+  "schema": 1,
+  "since": "2026-12-10",
+  "total": 2480,
+  "total_short": "2,480",
+  "updated": "2026-12-26",
+  "window": {
+    "count": 2480,
+    "days": 14,
+    "uniques": 417
+  },
+  "window_short": "2,480"
+}
