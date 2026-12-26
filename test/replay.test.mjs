@@ -60,7 +60,9 @@ test('a squash that main took does not block a branch carrying the same lines', 
 test('a branch cut from an old main, a rename, a large file and a delete read clean', () => {
   const r = repo();
   r.g('switch', '-q', '-c', 'feature');
-  r.g('mv', 'src/a.mjs', 'src/renamed.mjs'); r.w('data/big.txt', 'x'.repeat((1 << 20) + 10)); r.g('rm', '-q', 'README.md'); const tip = r.c('rename, big, delete');
+  r.g('mv', 'src/a.mjs', 'src/renamed.mjs'); r.w('data/big.txt', 'x'.repeat((1 << 20) + 10)); r.g('rm', '-q', 'README.md');
+  // The tip is dated an hour ahead, so main's two later commits always count as main at the time of the push, however the clock ticks.
+  sh(r.d, ['add', '-A', '-f']); sh(r.d, ['commit', '-q', '-m', 'rename, big, delete'], undefined, { GIT_COMMITTER_DATE: new Date(Date.now() + 3600e3).toISOString() }); const tip = r.g('rev-parse', 'HEAD');
   r.g('switch', '-q', 'main'); r.w('src/m.mjs', 'export const m = 1;\n'); r.c('main one'); r.w('src/n.mjs', 'export const n = 1;\n'); const m = r.c('main two');
   const pushes = pushesOf(r.d, { repo: 'made/up', number: 2, baseRef: 'main', headSha: tip });
   assert.equal(pushes.length, 1);
