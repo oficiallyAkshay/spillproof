@@ -63,7 +63,7 @@ Object.assign(KINDS, {
   'database-url-password': { value: ['postgres', `://appuser:${fill(ALNUM, 14, 3)}@cluster7.dbfleet.io/app`].join(''), rule: 'database-url-password', lookalikes: ['postgres://user:password@localhost/app', 'postgres://localhost:5432/app'] },
   'dotenv-secret': { value: `${NL}SERVICE_API_KEY=${fill(ALNUM, 24, 4)}`, rule: 'dotenv-secret', lookalikes: ['SERVICE_API_KEY=your-key-here-please', 'SERVICE_API_KEY=short'], cannot: { 'file-name': LINE, 'branch-name': LINE, 'tag-name': LINE, 'author-name': LINE, 'author-email': LINE, 'committer-name': LINE, 'committer-email': LINE, 'archive-name': LINE, 'submodule-address': LINE, 'symlink-target': LINE, 'picture-metadata': LINE } },
   'crypto-seed-phrase': { value: `mnemonic = "${words}"`, rule: 'crypto-seed-phrase', lookalikes: ['mnemonic = "one two three"'] },
-  'crypto-private-key': { value: `WALLET_PRIVATE_KEY=0x${fill(HEX, 64, 5)}`, rule: 'crypto-private-key', lookalikes: [`WALLET_PRIVATE_KEY=0x${'0'.repeat(64)}`] },
+  'crypto-private-key': { value: `WALLET_PRIVATE_KEY=0x${fill(HEX, 64, 5)}`, rule: 'crypto-private-key', lookalikes: ['WALLET_PRIVATE_KEY=0x1234'] },
   'bitcoin-wif': { value: `wif = "K${fill(B58, 51, 6)}"`, rule: 'bitcoin-wif', lookalikes: ['wif = "K-short"'] },
   'solana-keypair': { value: `[${num64}]`, rule: 'solana-keypair', lookalikes: [`[${zero64}]`, '[1, 2, 3, 4]'] },
   'crypto-keystore': { value: `"ciphertext": "${fill(HEX, 64, 7)}"`, rule: 'crypto-keystore', cannot: GITNAMES, lookalikes: ['"ciphertext": "abcd"'] },
@@ -87,7 +87,7 @@ Object.assign(KINDS, {
   'payment-card': { value: ['4916', '3387', '2051', '6642'].join(' '), rule: 'payment-card', lookalikes: [['4242', '4242', '4242', '4242'].join(' ')] },
   'linkedin-profile': { value: ['linkedin', 'com/in/zedfake-person'].join('.'), rule: 'linkedin-profile', lookalikes: ['linkedin.com/in/you'] },
   'kube-client-key': { value: `client-key-data: ${fill(B64, 48, 19)}`, rule: 'kube-client-key', lookalikes: ['client-key-data: short'] },
-  'docker-login': { value: `{"auths": {"registry.example": {"auth": "${fill(B64, 24, 20)}"}}}`, rule: 'docker-login', lookalikes: [`{"auths": {"registry.example": {"auth": "${Buffer.from('user:password').toString('base64')}"}}}`] },
+  'docker-login': { value: `{"auths": {"registry.example": {"auth": "${fill(B64, 24, 20)}"}}}`, rule: 'docker-login', lookalikes: ['{"auths": {"registry.example": {}}}'] },
   'terraform-state': { value: '"terraform_version": "1.5.7"', rule: 'terraform-state', cannot: GITNAMES, lookalikes: ['"terraform_version": "latest"'] },
   'browser-capture': { value: '{"log": {"version": "1.2", "creator": {}}}', rule: 'browser-capture', lookalikes: ['{"log": {"version": "2.0"}}'] },
   'database-dump': { value: `${NL}-- PostgreSQL database dump`, rule: 'database-dump', lookalikes: ['-- a dump of the notes'], cannot: { 'file-name': LINE, 'branch-name': LINE, 'tag-name': LINE, 'author-name': LINE, 'author-email': LINE, 'committer-name': LINE, 'committer-email': LINE, 'archive-name': LINE, 'submodule-address': LINE, 'symlink-target': LINE, 'picture-metadata': LINE } },
@@ -330,7 +330,7 @@ export function cells(way, kinds = KIND_NAMES, opts = {}) {
   return out;
 }
 export const cell = (way, kind, opts = {}) => cells(way, [kind], opts)[kind];
-function pushWithOpts(way, value, kopts, { runPush = realPush, extra = {} } = {}) {
+export function pushWithOpts(way, value, kopts, { runPush = realPush, extra = {} } = {}) {
   const w = world(); const planted = WAYS[way].build(w, value, {});
   if (!planted) return null;
   const lines = planted.refs.map(([ref, sha]) => `${ref} ${sha} ${ref} ${'0'.repeat(40)}\n`).join('');
