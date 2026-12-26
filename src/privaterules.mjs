@@ -26,6 +26,12 @@ export function ownerOf(url) {
   return m ? m[1] : null;
 }
 
+// The owner of the repository in a folder, from its origin address; null when there is no origin.
+export function ownerOfDir(dir) {
+  const r = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: dir, encoding: 'utf8' });
+  return r.status === 0 ? ownerOf(r.stdout.trim()) : null;
+}
+
 // The gitleaks rule text for the entries, to be added after the public rules.
 // With an `owner` (the account that owns the pushed repository), a word of the list that sits only inside that account's own handle
 // passes: the rule then matches the whole name the word is part of, and the handle on its own is allowed. The same word anywhere else still fires.

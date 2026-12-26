@@ -7,7 +7,7 @@ import { git } from './files.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { makeTextScanner } from './content.mjs';
 import { textFindings, gitleaksFault } from './gitleaks.mjs';
-import { readConfigured, privateToml } from './privaterules.mjs';
+import { readConfigured, privateToml, ownerOfDir } from './privaterules.mjs';
 
 export const COMMIT_LIST_WAIT_MS = 800;
 
@@ -28,7 +28,7 @@ function judge({ dir, texts, opts = {}, env = process.env }) {
   let extraToml;
   if (!priv && (command || opts.privateSources?.length || opts.privateLines?.length)) {
     const l = readConfigured({ command, sources: opts.privateSources, lines: opts.privateLines }, env, COMMIT_LIST_WAIT_MS);
-    if (l.fault) say.push('warning: the private list could not be read in time: the push check will still read it'); else extraToml = privateToml(l.lines);
+    if (l.fault) say.push('warning: the private list could not be read in time: the push check will still read it'); else extraToml = privateToml(l.lines, opts.owner || ownerOfDir(dir));
   } else if (!priv) say.push('warning: no private list is set: the push check reads the public rules only');
   const own = priv ? [] : classFindings(texts, opts);
   for (const f of own) say.push(`${f.rule} ${f.file}:${f.line}`);

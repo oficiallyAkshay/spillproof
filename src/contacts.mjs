@@ -62,7 +62,8 @@ export function makeContactScanner({ publicContacts = [], fakeAllow = [], placeh
       if (fakeEmail(m[1], m[2]) || ok('email', m[0]) || (placeholders && placeholders.personal.includes(m[2].toLowerCase()) && placeholders.locals.has(m[1].toLowerCase()))) continue;
       rules.push('unknown-email'); break;
     }
-    phones: for (const re of PHONE_RES) {
+    // The numbers of an SVG path or points list are drawing data, not a phone number.
+    phones: for (const re of /\.svg$/i.test(file) ? [] : PHONE_RES) {
       re.lastIndex = 0;
       while ((m = re.exec(text))) {
         const d = digitsOf(m[0]);
