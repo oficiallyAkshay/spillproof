@@ -49,6 +49,18 @@ test('placeholder emails and non-Tailscale 100.x addresses still pass', () => {
   ].join('\n'));
   assert.deepEqual(runGate(dir, gateOpts()).findings, []);
 });
+test('a mailbox that only sends and the fixed Tailscale name server address pass', () => {
+  const dir = candidate([CLEAN], { git: false });
+  write(dir, 'docs/ok.md', [
+    `send from ${'noreply'}@acme-shop.org and ${'no-reply'}@mail-vendor.net and ${'do-not-reply'}@shop.test-vendor.io`,
+    `resolver ${ip(100, 100, 100, 100)} and a list ("::1", "${ip(100, 100, 100, 100)}")`,
+    '',
+  ].join('\n'));
+  assert.deepEqual(runGate(dir, gateOpts()).findings, []);
+  write(dir, 'src/p.mjs', `x('${ip(100, 100, 100, 101)}')\ny('${'jane.noreply'}@acme-shop.org')\n`);
+  const r = rulesOf(runGate(dir, gateOpts()));
+  assert.ok(r.includes('tailscale-ip@src/p.mjs') && r.includes('unknown-email@src/p.mjs'), r.join(','));
+});
 test('Tailscale range edges: the first and the last address of the block are findings', () => {
   const dir = candidate([CLEAN], { git: false });
   write(dir, 'src/lo.mjs', `x('${ip(100, 64, 0, 1)}')\n`);
