@@ -20,9 +20,20 @@ export function readPrivateList(command, env = process.env, timeout = 30000) {
   return { lines };
 }
 
+// The account that owns a repository, from its GitHub address (ssh, scp-style or https); null for any other address.
+export function ownerOf(url) {
+  const m = /^(?:git@github\.com:|(?:ssh|https?|git):\/\/(?:[^@/]*@)?github\.com\/)([A-Za-z0-9-]+)\/[^/]+$/.exec(String(url || '').trim());
+  return m ? m[1] : null;
+}
+
 // The gitleaks rule text for the entries, to be added after the public rules.
-export function privateToml(lines) {
-  return `\n[[rules]]\nid = "${PRIVATE_RULE_ID}"\ndescription = "an entry of the private list"\nregex = '''(?i)(?:${lines.map((l) => `(?:${l})`).join('|')})'''\n`;
+// With an `owner` (the account that owns the pushed repository), a word of the list that sits only inside that account's own handle
+// passes: the rule then matches the whole name the word is part of, and the handle on its own is allowed. The same word anywhere else still fires.
+export function privateToml(lines, owner = null) {
+  const body = lines.map((l) => `(?:${l})`).join('|');
+  if (!owner || !/^[A-Za-z0-9-]+$/.test(owner)) return `\n[[rules]]\nid = "${PRIVATE_RULE_ID}"\ndescription = "an entry of the private list"\nregex = '''(?i)(?:${body})'''\n`;
+  const around = '[A-Za-z0-9_-]*';
+  return `\n[[rules]]\nid = "${PRIVATE_RULE_ID}"\ndescription = "an entry of the private list"\nregex = '''(?i)${around}(?:${body})${around}'''\n[rules.allowlist]\nregexes = ['''(?i)^${owner}$''']\n`;
 }
 
 // The one small interface every private source answers: read({ ...settings }, env, timeout) -> { lines } or { fault }.
