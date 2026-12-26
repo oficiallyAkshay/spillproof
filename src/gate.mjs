@@ -89,7 +89,7 @@ export function runGate(target, opts = {}) {
     if (!buf) return null;
     const byBytes = bytesRule(buf); if (byBytes) add(byBytes, id);
     if (isBinary(buf)) { if (!IMAGE_EXT.has(ext) && !pathAllowed(policy, file, 'binary-file')) add('binary-file', id); return null; }
-    const byText = textRule(buf.toString('utf8')); if (byText) add(byText, id);
+    const byText = textRule(buf.toString('utf8'), file); if (byText) add(byText, id);
     return buf;
   };
 

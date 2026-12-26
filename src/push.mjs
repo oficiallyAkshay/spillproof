@@ -247,7 +247,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       const byBytes = bytesRule(f.data); if (byBytes) add(byBytes, label);
       if (isOtherPacked(f.data)) add('history-unreadable', label);
       for (const m of metadataTexts(f.data)) { lines(label, m); packedTexts.push([label, m]); }
-      if (!f.data.includes(0)) { const text = f.data.toString('utf8'); lines(label, text); packedTexts.push([label, text]); const r = textRule(text); if (r) add(r, label); }
+      if (!f.data.includes(0)) { const text = f.data.toString('utf8'); lines(label, text); packedTexts.push([label, text]); const r = textRule(text, label); if (r) add(r, label); }
     }
   }
 
@@ -356,7 +356,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
             scanLine(f, e.line, e.text);
             texts.set(e.file, `${texts.get(e.file) || ''}${e.text}\n`);
           }
-          for (const [file, text] of texts) { const r = textRule(text); if (r) add(r, `history:${label}:${file}`); }
+          for (const [file, text] of texts) { const r = textRule(text, file); if (r) add(r, `history:${label}:${file}`); }
           // gitleaks reads no merge, so what a merge itself adds meets its rules and the private list as plain text.
           if (parents.get(sha) > 1) for (const [file, text] of texts) nameTexts.push([`history:${label}:${file}`, text]);
         }

@@ -122,7 +122,7 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes }) {
   // The same rules a tree file gets: the public and private rules in gitleaks, then the pattern file and the class rules.
   const command = opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
   let extraToml; let listFault = null;
-  if (command) { const l = readPrivate({ command }, env); if (l.fault) listFault = 'private list: the command did not answer'; else extraToml = privateToml(l.lines); }
+  if (command) { const l = readPrivate({ command }, env); if (l.fault) listFault = 'private list: the command did not answer'; else extraToml = privateToml(l.lines, opts.owner || F.split('/')[0]); }
   const pat = loadPatterns(opts.patternFile, opts.patternText);
   const scan = makeTextScanner({ patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } });
   // texts: [[where, text]] -> findings and read failures
@@ -131,7 +131,7 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes }) {
     if (listFault) unreadable.push(listFault);
     for (const [where, text] of texts) {
       for (const r of scan(text, where)) findings.push({ rule: r, file: where });
-      const byText = textRule(text); if (byText) findings.push({ rule: byText, file: where });
+      const byText = textRule(text, where); if (byText) findings.push({ rule: byText, file: where });
     }
     if (texts.length) {
       const tf = textFindings(texts, env, extraToml);
@@ -233,7 +233,7 @@ function checkAsset(where, name, buf, env, extraToml, imageOnly = false) {
         if (ext !== 'svg') return;
       }
       scanned.push([w, b.toString(isBinary(b) ? 'latin1' : 'utf8')]);
-      if (!isBinary(b)) { const r = textRule(b.toString('utf8')); if (r) add(r, w); }
+      if (!isBinary(b)) { const r = textRule(b.toString('utf8'), w); if (r) add(r, w); }
     };
     const ext = path.extname(name).toLowerCase();
     const unpack = /\.(?:tar\.gz|tgz|tar|tar\.bz2|tar\.xz)$/i.test(name) ? ['tar', ['-xf']] : ext === '.zip' ? ['unzip', ['-qq', '-o']] : null;

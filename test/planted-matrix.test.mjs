@@ -92,7 +92,7 @@ void L;
 const COMMIT_MUTATIONS = [
   { reader: 'class remarks', from: 'const own = priv ? [] : classFindings(texts, opts);', to: 'const own = [];', way: 'new-line', kinds: ['ticket-id', 'owner-remark'] },
   { reader: 'keys of gitleaks', from: "const r = textFindings(texts, env, extraToml, priv ? 'keys' : undefined);", to: 'const r = { findings: [] };', way: 'new-line', kinds: ['aws-key', 'token'] },
-  { reader: 'the private list', from: 'extraToml = privateToml(l.lines);', to: 'extraToml = undefined;', way: 'new-line', kinds: ['private-word'] },
+  { reader: 'the private list', from: 'extraToml = privateToml(l.lines, opts.owner || ownerOfDir(dir));', to: 'extraToml = undefined;', way: 'new-line', kinds: ['private-word'] },
   { reader: 'staged lines', from: 'if (e.text !== undefined) by.get(e.file).push([e.text, e.line]);', to: '', way: 'new-file', kinds: ['private-word', 'phone'] },
   { reader: 'the commit message', from: "return judge({ dir, texts: [['commit-message', text]], opts, env });", to: 'return { code: 0, lines: [], findings: [] };', way: 'commit-message', kinds: ['private-word', 'phone'] },
   { reader: 'lines a merge brings itself', from: 'rows.filter(([t]) => theirs.has(t))', to: '[]', way: 'merge-added-line', kinds: ['private-word'] },
