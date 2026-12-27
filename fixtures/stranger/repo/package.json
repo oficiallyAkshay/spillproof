@@ -1,0 +1,8 @@
+{
+  "name": "tidepool",
+  "version": "1.0.0",
+  "description": "Prints tide tables.",
+  "type": "module",
+  "files": ["src"],
+  "license": "MIT"
+}

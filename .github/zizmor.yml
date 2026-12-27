@@ -1,0 +1,6 @@
+# The release workflow installs a newer npm on purpose: trusted publishing needs npm 11.5.1 or newer, and the runner's Node 22 brings an
+# older one. The version is pinned in the step. This is the only ad-hoc install.
+rules:
+  adhoc-packages:
+    ignore:
+      - release.yml

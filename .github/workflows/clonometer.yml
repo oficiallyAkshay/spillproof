@@ -1,0 +1,74 @@
+# GitHub disables a scheduled workflow on a public repository after 60 days
+# with no commit to the repository; any commit, on any branch, resets that
+# clock, so a repository that commits regularly never sees this schedule
+# stop.
+#
+# One scheduled workflow holds both counters, with the visibility guard written
+# once. Every 6 hours the guard job reads the visibility; on a private
+# repository the later jobs are skipped and the run passes, so a tick spends one
+# short runner. On a public repository Clonometer counts first, then Footfall
+# reads the ledger it wrote (branch badges) and pushes its numbers to its own
+# store branch, never main. No secret here beyond TRAFFIC_TOKEN.
+name: clonometer
+on:
+  schedule: [{cron: "17 */6 * * *"}]
+  workflow_dispatch:
+permissions: {}
+concurrency: {group: clonometer}
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      public: ${{ steps.visibility.outputs.public }}
+    steps:
+      - name: Read the repository visibility
+        id: visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if private="$(gh api "repos/${REPOSITORY}" --jq .private)" && [ "${private}" = "false" ]; then
+            echo "public=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "public=false" >> "$GITHUB_OUTPUT"
+            echo "The repository is private, or its visibility could not be read: clonometer skipped"
+          fi
+
+  count:
+    needs: guard
+    if: needs.guard.outputs.public == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The action reads traffic over its own fine-grained PAT (see TRAFFIC_TOKEN
+    # below); it never touches the built-in GITHUB_TOKEN, so no permission is
+    # granted here.
+    permissions: {}
+    steps:
+      # TRAFFIC_TOKEN: a fine-grained personal access token scoped to this
+      # repository only, with two repository permissions: "Administration"
+      # read, for the GitHub traffic API, and "Contents" write, to push the
+      # numbers to the storage branch.
+      - uses: oficiallyAkshay/clonometer@b1cc1b48ac9a6a38ae505cf060a0a1de82682413 # v1.2.0
+        with:
+          token: ${{ secrets.TRAFFIC_TOKEN }}
+
+  footfall:
+    needs: count
+    if: needs.count.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true # zizmor: ignore[artipacked] Footfall pushes its store branch with plain git, so the checkout keeps the token
+      - name: Write the Footfall config
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          printf '{"version":"1.0","repository":"%s","clonometer_branch":"badges","store_branch":"footfall","sources":[{"id":"clonometer","adapter":"clonometer"}]}\n' "$REPOSITORY" > footfall.config.json
+      - uses: oficiallyAkshay/footfall@66091f63dd517c08cd92f80a88c10e6eccc44054 # v1.0.0

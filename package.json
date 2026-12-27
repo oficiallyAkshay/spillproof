@@ -1,0 +1,47 @@
+{
+  "name": "spillproof",
+  "version": "0.3.1",
+  "description": "Leak scanner for your own repositories: scans a tree and its history and reports only rule id, file and line.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "spillproof": "bin/spillproof.mjs",
+    "spillproof-screen": "bin/screen.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "hooks",
+    "rules",
+    "policy.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "SPILLPROOF_NO_ACTIVITY=1 node --test --test-concurrency=2 test/*.test.mjs",
+    "selfcheck": "node bin/spillproof.mjs --selfcheck",
+    "site": "node site/build.mjs",
+    "preview": "node site/serve.mjs",
+    "dup": "jscpd --min-lines 8 --min-tokens 70 --reporters console src bin scripts hooks site",
+    "knip": "knip"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "jscpd": "5.4.4",
+    "knip": "6.58.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oficiallyAkshay/spillproof.git"
+  },
+  "homepage": "https://github.com/oficiallyAkshay/spillproof#readme",
+  "bugs": {
+    "url": "https://github.com/oficiallyAkshay/spillproof/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

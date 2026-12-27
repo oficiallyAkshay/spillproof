@@ -1,0 +1,94 @@
+name: repo-checks
+
+# The full checks of a pull request, in one job. Each tool is one step named for the tool. Every step runs even when an
+# earlier one failed, and the job fails when a blocking step fails. A tool that is missing or crashes fails its step.
+# The tools: zizmor, actionlint, spillproof, osv-scanner, lychee (and lychee-outside), jscpd, knip and shellcheck run from
+# pinned images (.github/repo-checks/Dockerfile) and pinned npm packages (package-lock.json); the update bot raises both.
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: repo-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: install npm tools
+        run: npm ci --ignore-scripts
+      - name: zizmor
+        if: ${{ !cancelled() }}
+        run: docker run --rm -v "${PWD}:/repo:ro" -w /repo "$(sh .github/repo-checks/image.sh zizmor)" --offline .
+      - name: actionlint
+        if: ${{ !cancelled() }}
+        run: docker run --rm -v "${PWD}:/repo:ro" -w /repo "$(sh .github/repo-checks/image.sh actionlint)" -color
+      # The action itself, on the new commits of this pull request: general rules only (--ci), no private list.
+      - name: spillproof
+        if: ${{ !cancelled() }}
+        uses: ./ # zizmor: ignore[self-repository] the action of this repository, by its own path
+      - name: osv-scanner
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          image="$(sh .github/repo-checks/image.sh osv)"
+          scan() {
+            # Exit 0: nothing found. Exit 1: vulnerabilities found. Exit 128: no package files. Anything else is a crash.
+            code=0
+            docker run --rm -v "$1:/src:ro" -w /src "${image}" scan source --recursive --format json . > "$2" || code=$?
+            case "${code}" in
+              0|1) ;;
+              128) echo '{"results":[]}' > "$2" ;;
+              *) echo "osv-scanner failed with exit ${code}" >&2; return 1 ;;
+            esac
+          }
+          git worktree add --detach "${RUNNER_TEMP}/base" "${BASE_SHA}"
+          scan "${RUNNER_TEMP}/base" "${RUNNER_TEMP}/osv-base.json"
+          scan "${PWD}" "${RUNNER_TEMP}/osv-head.json"
+          node .github/repo-checks/osv-new.mjs "${RUNNER_TEMP}/osv-base.json" "${RUNNER_TEMP}/osv-head.json"
+      - name: lychee
+        if: ${{ !cancelled() }}
+        run: docker run --rm -v "${PWD}:/repo:ro" -w /repo "$(sh .github/repo-checks/image.sh lychee)" --config lychee.toml --offline --root-dir /repo .
+      - name: lychee-outside
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: docker run --rm -v "${PWD}:/repo:ro" -w /repo "$(sh .github/repo-checks/image.sh lychee)" --config lychee.toml --scheme https --max-retries 2 --root-dir /repo .
+      - name: jscpd
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          npx jscpd --silent --reporters json --output "${RUNNER_TEMP}/jscpd" src bin scripts hooks site .github/repo-checks
+          git diff --name-only "${BASE_SHA}" HEAD > "${RUNNER_TEMP}/changed.txt"
+          node .github/repo-checks/clones.mjs "${RUNNER_TEMP}/jscpd/jscpd-report.json" "${RUNNER_TEMP}/changed.txt" | tee -a "${GITHUB_STEP_SUMMARY}"
+      - name: knip
+        if: ${{ !cancelled() }}
+        run: npx knip
+      - name: shellcheck
+        if: ${{ !cancelled() }}
+        run: |
+          # Every tracked shell script: a name ending in .sh or .bash, or a shell on the first line.
+          files=()
+          while IFS= read -r f; do
+            case "${f}" in
+              *.sh|*.bash) files+=("${f}") ;;
+              *) if [ -f "${f}" ] && head -n 1 "${f}" | grep -Eq '^#!.*[/ ](ba|da|k)?sh( |$)'; then files+=("${f}"); fi ;;
+            esac
+          done < <(git ls-files)
+          if [ "${#files[@]}" -eq 0 ]; then echo "no shell script found: a repository with scripts must find them" >&2; exit 1; fi
+          printf '%s\n' "${files[@]}"
+          docker run --rm -v "${PWD}:/repo:ro" -w /repo "$(sh .github/repo-checks/image.sh shellcheck)" "${files[@]}"

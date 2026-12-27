@@ -1,0 +1,5 @@
+{
+  "references": "15-page board in the direction round: sqlite.org, helix-editor.com, age, pre-commit.com, gitleaks.io, atuin.sh, htmx.org, maccy.app, biomejs.dev, plausible.io/data-policy, goatcounter.com; anti-references: gitguardian.com, semgrep.dev, trufflesecurity.com, sigstore.dev",
+  "directions": "A Level (scroll tips the cup), B Redacted (a README whose private words turn into black bars), C Sieve (lines fall through a screen)",
+  "pick": { "words": "Logo A: tipped cup, liquid level, Site B: Redacted (suggested)", "date": "2026-12-23" }
+}
