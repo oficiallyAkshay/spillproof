@@ -17,6 +17,46 @@
         "disallowed-file"
       ],
       "reason": "ignore list"
+    },
+    {
+      "id": "pre-commit-config",
+      "glob": ".pre-commit-config.yaml",
+      "rules": [
+        "disallowed-file"
+      ],
+      "reason": "pre-commit hook config at the repository root; content still scanned"
+    },
+    {
+      "id": "ossemble-state",
+      "glob": ".ossemble/state.json",
+      "rules": [
+        "disallowed-dir"
+      ],
+      "reason": "state file ossemble ships on purpose, one exact path; content still scanned"
+    },
+    {
+      "id": "ossemble-template-pre-commit",
+      "glob": "templates/*/.pre-commit-config.yaml",
+      "rules": [
+        "disallowed-file"
+      ],
+      "reason": "pre-commit config a shipped template carries; content still scanned"
+    },
+    {
+      "id": "ossemble-example-pre-commit",
+      "glob": "examples/*/.pre-commit-config.yaml",
+      "rules": [
+        "disallowed-file"
+      ],
+      "reason": "pre-commit config a shipped example carries; content still scanned"
+    },
+    {
+      "id": "ossemble-coderabbit-template",
+      "glob": "templates/coderabbit/.coderabbit.yaml",
+      "rules": [
+        "disallowed-file"
+      ],
+      "reason": "review-bot config template, one exact path; content still scanned"
     }
   ],
   "packageAllow": [
