@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.1
+
+- A `Signed-off-by` line of a Dependabot commit that holds the public support address of GitHub passes, in a commit message, a push and a pull request check. Any other address in the same message is still refused. The test is in `test/wrong-blocks.test.mjs`.
+
 - The private word check lets a word of the list pass inside the owner name of a workflow line that pins a public action by its full commit id (`uses: owner/name@<40 hex>`). The same word anywhere else on that line, or on an unpinned line, still fires.
 
 - The planted-leak table now plants every rule of the rules file and of the code that refuses a file or a person (55 kinds in 23 ways), and a test fails when a rule has no planted kind and no exception with its reason.
