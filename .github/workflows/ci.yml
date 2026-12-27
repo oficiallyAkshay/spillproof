@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # test/planted-replay.test.mjs pushes the last commits of this history again, and skips with fewer than 3.
+          # test/planted-replay.test.mjs pushes the last commits of this history again; with fewer than 3 (the one-commit public snapshot) it builds its own past commits.
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

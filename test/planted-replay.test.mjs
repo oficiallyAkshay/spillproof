@@ -12,15 +12,30 @@ import { mk, sh, GIT_ENV, OK_ID } from './helpers.mjs';
 import { KINDS, WAYS, WORD } from './matrix.mjs';
 
 const REAL = 6;
-const real = (args) => spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8' });
-const commits = () => { const r = real(['rev-list', '--max-count', String(REAL + 1), 'HEAD']); return r.status === 0 ? r.stdout.trim().split('\n').filter(Boolean) : []; };
+const count = (dir) => { const r = spawnSync('git', ['-C', dir, 'rev-list', '--max-count', String(REAL + 1), 'HEAD'], { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim().split('\n').filter(Boolean) : []; };
+// The public repository is a one-commit snapshot, so a push to main has no past commits to push again. Then the past commits are made
+// from the files of this repository, a few at a time, in the order of their names: a test never skips for want of history.
+function history() {
+  if (count(ROOT).length >= 3) return ROOT;
+  const dir = mk('rp-hist-');
+  const files = sh(ROOT, ['ls-files', '-z']).split('\0').filter(Boolean).sort();
+  sh(dir, ['init', '-q', '-b', 'main']);
+  const per = Math.ceil(files.length / (REAL + 1));
+  for (let i = 0; i < files.length; i += per) {
+    for (const f of files.slice(i, i + per)) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(dir, f)); }
+    sh(dir, ['add', '-A', '-f']); sh(dir, ['commit', '-q', '-m', `past work ${i / per + 1}`]);
+  }
+  return dir;
+}
+const SOURCE = history();
+const commits = () => count(SOURCE);
 
 function replayWorld() {
   const base = mk('rp-'); const remote = path.join(base, 'remote.git'); const work = path.join(base, 'work');
   const list = path.join(base, 'list'); fs.writeFileSync(list, `${WORD}\n`);
   const shas = commits(); const bottom = shas[shas.length - 1];
   sh(base, ['init', '-q', '--bare', '-b', 'main', remote]);
-  sh(base, ['clone', '-q', '--no-local', ROOT, work]);
+  sh(base, ['clone', '-q', '--no-local', SOURCE, work]);
   sh(work, ['switch', '-q', '-c', 'replay', shas[0]]);
   sh(work, ['push', '-q', remote, `${bottom}:refs/heads/main`]);
   const who = (f) => [...new Set(sh(work, ['log', '--format=' + f, `${bottom}..${shas[0]}`]).trim().split('\n').filter(Boolean))];
@@ -33,7 +48,7 @@ const push = (w, sha) => runPush({ dir: w.work, lines: `refs/heads/replay ${sha}
 const CARRIERS = ['new-line', 'commit-message', 'archive-zip'];
 const KIND_SET = ['private-word', 'aws-key', 'phone', 'database-file'];
 
-test('the real commits alone, pushed again, pass (so a refusal below is the plant)', { skip: commits().length < 3 }, () => {
+test('the real commits alone, pushed again, pass (so a refusal below is the plant)', () => {
   const w = replayWorld();
   const r = push(w, w.shas[0]);
   assert.deepEqual(r.findings, []);
@@ -43,7 +58,7 @@ test('the real commits alone, pushed again, pass (so a refusal below is the plan
 for (const way of CARRIERS) for (const kind of KIND_SET) {
   const k = KINDS[kind]; const spec = WAYS[way];
   if ((k.file && spec.kinds === 'text') || (!k.file && spec.kinds === 'file')) continue;
-  test(`replay: ${kind} planted by ${way} on top of real past commits is refused at its place; a plain value passes`, { skip: commits().length < 3 }, () => {
+  test(`replay: ${kind} planted by ${way} on top of real past commits is refused at its place; a plain value passes`, () => {
     const run = (value) => { const w = replayWorld(); return push(w, spec.build({ work: w.work }, value, k.file ? k : {}).refs[0][1]); };
     const bad = run(k.file ? k.file : k.value);
     assert.ok(!bad.pass);
