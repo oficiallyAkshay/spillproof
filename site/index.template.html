@@ -61,18 +61,16 @@ pre{margin:0 0 1rem;background:var(--wash);border:1px solid var(--rule);border-r
 .result .v{color:var(--blue);font-weight:700}
 .src{font-size:.88rem;color:var(--soft);margin:.6rem 0 0}
 .numbers{padding:3rem 0;border-top:1px solid var(--rule)}
-.numbers .sample{display:inline-block;margin:0 0 1.2rem;padding:.3rem .7rem;background:var(--blue);color:var(--paper);font:700 .8rem/1.4 ui-monospace,Menlo,monospace}
-.numbers .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:2rem;max-width:44rem;margin:0 0 1rem}
-.numbers .pan{border-top:4px solid var(--ink);padding-top:.8rem}
-.numbers .pan.lk{border-top-color:var(--blue)}
-.numbers .n{margin:0 0 .4rem}
-.numbers .v{font:700 1.2rem/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.numbers .v.big{display:block;font-size:clamp(2.8rem,9vw,4.2rem);font-weight:760;line-height:1.05;letter-spacing:-.03em}
+.numbers h2{font-size:clamp(1.6rem,4.6vw,2.6rem);line-height:1.2;margin:0 0 1.2rem;letter-spacing:-.02em;max-width:44rem}
+.numbers .v{font:700 1rem/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.numbers .v.big{font-size:inherit;font-weight:760;color:var(--blue)}
 .numbers .v.nd{font-size:.9rem;font-weight:400;color:var(--soft)}
-.numbers .v.big.nd{font-size:1.1rem;line-height:1.6;letter-spacing:0}
-.numbers .bl{color:var(--soft);margin:0 0 1rem}
-.numbers .nrow{display:flex;justify-content:space-between;align-items:baseline;padding:.55rem 0;border-top:1px solid var(--rule)}
-.numbers .open .v,.numbers .open span:first-child{color:var(--blue)}
+.numbers .bars{display:flex;flex-wrap:wrap;gap:.2rem;max-width:56rem;margin:0 0 1.6rem}
+.numbers .bars i{display:block;height:.45rem;background:var(--bar);border-radius:1px}
+.numbers .rest{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem 2rem;max-width:44rem;margin:0 0 1rem}
+.numbers .rest div{border-top:1px solid var(--rule);padding-top:.5rem}
+.numbers dt{color:var(--soft);font-size:.88rem}
+.numbers dd{margin:.2rem 0 0}
 .cant,.install{padding:3rem 0;border-top:1px solid var(--rule)}
 .limits{margin:0 0 1rem;padding:0;list-style:none}
 .limits li{margin:0 0 .9rem;padding-left:1.6rem;position:relative;max-width:38rem}
@@ -161,7 +159,7 @@ footer .row{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center}
   <li>A leak that is already public. It reports a leak in an older commit and never rewrites history.</li>
   <li>Repositories on a machine without <code>Node 20</code> and <code>gitleaks</code>. Without gitleaks the scan fails.</li>
 </ul>
-<p>It sends nothing anywhere: no network, no telemetry, no install script. <a href="https://github.com/oficiallyAkshay/spillproof/blob/main/test/no-network.test.mjs">The test</a> checks it.</p>
+<p>By default it sends nothing anywhere and has no install script. Sharing anonymous totals is optional: the numbers above count only people who chose to share, and never a word it found. <a href="https://github.com/oficiallyAkshay/spillproof/blob/main/test/no-network.test.mjs">The test</a> checks it.</p>
 </section>
 
 <section class="install">

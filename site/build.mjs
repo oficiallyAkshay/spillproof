@@ -3,7 +3,7 @@
 // Run: node site/build.mjs
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { section, script, SAMPLE } from './numbers.mjs';
+import { section, script } from './numbers.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (p) => fs.readFileSync(new URL(p, root), 'utf8');
@@ -16,16 +16,16 @@ export function resultLines() {
   return m[1].trim().split('\n');
 }
 
-export function page({ sample = false } = {}) {
+export function page() {
   const result = resultLines().map((l) => (l.startsWith('FAIL') ? `<span class="v">${esc(l)}</span>` : esc(l))).join('\n');
-  const tail = sample ? '' : `<script>${script}</script>`;
-  return read('site/index.template.html').replace('{{RESULT}}', () => result).replace('{{NUMBERS}}', () => section(sample ? SAMPLE : null)).replace('{{NUMBERS_SCRIPT}}', () => tail);
+  const tail = `<script>${script}</script>`;
+  return read('site/index.template.html').replace('{{RESULT}}', () => result).replace('{{NUMBERS}}', () => section()).replace('{{NUMBERS_SCRIPT}}', () => tail);
 }
 
-export function build(out = new URL('site/dist/', root), { sample = false } = {}) {
+export function build(out = new URL('site/dist/', root)) {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
-  fs.writeFileSync(new URL('index.html', out), page({ sample }));
+  fs.writeFileSync(new URL('index.html', out), page());
   for (const f of COPY) fs.copyFileSync(new URL(`assets/${f}`, root), new URL(f, out));
   return fileURLToPath(out);
 }

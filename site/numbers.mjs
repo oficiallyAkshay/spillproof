@@ -1,10 +1,10 @@
-// The numbers block of the site: two panels (Reach, Leaks), each with one headline number and detail rows under it.
-// The published page ships every number as "not enough data yet" and fills it from products/spillproof.json on the footfall branch.
-// The preview (npm run preview) fills it with clearly marked SAMPLE numbers instead.
+// The numbers block of the site, Look A: one sentence, "spillproof has found N leaks.", and one redaction bar for each leak.
+// The page ships every number as "not enough data yet" and the script fills it from products/spillproof.json on the
+// footfall branch. A number the file does not hold as a whole count of zero or more stays "not enough data yet", never 0.
 
 export const DATA_URL = 'https://raw.githubusercontent.com/oficiallyAkshay/spillproof/footfall/products/spillproof.json';
-export const SAMPLE = { repos: 412, installs: 1280, checks: 58640, found: 733, fixed: 690, open: 43 };
 export const NO_DATA = 'not enough data yet';
+export const MAX_BARS = 1000; // a bar for each leak up to this many; the sentence always holds the whole count
 
 // Short form of a count: 950 stays 950, 1,280 is 1.3k, 58,640 is 58.6k, 1,200,000 is 1.2m, 3,400,000,000 is 3.4b.
 export function short(v) {
@@ -20,31 +20,24 @@ export function short(v) {
   return String(v);
 }
 
-const cell = (key, sample, cls = '') => {
-  const v = sample?.[key];
-  return v === undefined
-    ? `<span class="v nd ${cls}" data-k="${key}">${NO_DATA}</span>`
-    : `<span class="v ${cls}" data-k="${key}" title="${v.toLocaleString('en-US')}">${short(v)}</span>`;
-};
+const cell = (key, cls = '') => `<span class="v nd ${cls}" data-k="${key}">${NO_DATA}</span>`;
 
-export function section(sample) {
-  const c = (k, cls) => cell(k, sample, cls);
-  return `<section class="numbers" id="numbers"${sample ? '' : ` data-file="${DATA_URL}"`}>
-<h2>What spillproof has done so far</h2>
-${sample ? '<p class="sample">SAMPLE NUMBERS for this preview. They are not real counts.</p>' : ''}
-<div class="cols">
-  <div class="pan"><p class="n">Reach</p>${c('repos', 'big')}<p class="bl">Repositories protected</p>
-    <div class="nrow"><span>Installs</span>${c('installs')}</div>
-    <div class="nrow"><span>Checks run</span>${c('checks')}</div></div>
-  <div class="pan lk"><p class="n">Leaks</p>${c('found', 'big')}<p class="bl">Leaks found</p>
-    <div class="nrow"><span>Leaks fixed</span>${c('fixed')}</div>
-    <div class="nrow open"><span>Leaks still open</span>${c('open')}</div></div>
-</div>
+export function section() {
+  return `<section class="numbers" id="numbers" data-file="${DATA_URL}" data-max="${MAX_BARS}">
+<h2>spillproof has found ${cell('found', 'big')} leaks.</h2>
+<div class="bars" id="bars" aria-hidden="true"></div>
+<dl class="rest">
+  <div><dt>Repositories protected</dt><dd>${cell('repos')}</dd></div>
+  <div><dt>Installs</dt><dd>${cell('installs')}</dd></div>
+  <div><dt>Checks run</dt><dd>${cell('checks')}</dd></div>
+  <div><dt>Leaks fixed</dt><dd>${cell('fixed')}</dd></div>
+  <div><dt>Leaks still open</dt><dd>${cell('open')}</dd></div>
+</dl>
 <p class="src">Totals only, from people who chose to share. No one is counted twice, because spillproof keeps no install id.</p>
 </section>`;
 }
 
-// Runs in the browser: a number the file does not hold as a whole count of zero or more stays "not enough data yet".
+// Runs in the browser.
 export const script = `(function(){
   var el=document.getElementById('numbers');if(!el||!el.dataset.file||!window.fetch)return;
   var short=${short.toString()};
@@ -54,6 +47,11 @@ export const script = `(function(){
       var v=d[n.dataset.k];
       if(typeof v!=='number'||!isFinite(v)||v<0||Math.floor(v)!==v)return;
       n.textContent=short(v);n.title=v.toLocaleString('en-US');n.classList.remove('nd');
+      if(n.dataset.k==='found'){
+        var b=document.getElementById('bars'),c=Math.min(v,Number(el.dataset.max)),f=document.createDocumentFragment();
+        for(var i=0;i<c;i++){var s=document.createElement('i');s.style.width=(.7+((i*7)%5)*.3)+'rem';f.appendChild(s)}
+        b.appendChild(f);
+      }
     });
   }).catch(function(){});
 })();`;

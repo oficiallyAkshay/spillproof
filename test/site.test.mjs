@@ -59,21 +59,26 @@ test('the live page holds the numbers block with every number unread, and reads 
   const html = page();
   assert.ok(html.includes(DATA_URL) && DATA_URL.includes('/footfall/products/spillproof.json'));
   assert.ok(html.includes('from people who chose to share'));
-  for (const l of ['Installs', 'Repositories protected', 'Checks run', 'Leaks found', 'Leaks fixed', 'Leaks still open']) assert.ok(html.includes(l), l);
+  for (const l of ['Installs', 'Repositories protected', 'Checks run', 'Leaks fixed', 'Leaks still open']) assert.ok(html.includes(l), l);
   const keys = [...html.matchAll(/data-k="(\w+)">not enough data yet</g)].map((m) => m[1]);
-  assert.deepEqual(keys, ['repos', 'installs', 'checks', 'found', 'fixed', 'open']);
+  assert.deepEqual(keys, ['found', 'repos', 'installs', 'checks', 'fixed', 'open']);
   assert.ok(!/SAMPLE/.test(html) && !/data-k="\w+"[^>]*>0</.test(html), 'no sample and no zero');
   assert.ok(!/unique|visitors/i.test(html.replace('keeps no install id', '')), 'no unique users');
 });
 
-test('the preview page is the same page with marked sample numbers in short form', () => {
-  const html = page({ sample: true });
-  assert.match(html, /SAMPLE NUMBERS/);
-  for (const k of ['58.6k', '1.3k', '733', '690', '43']) assert.ok(html.includes(`>${k}<`), k);
-  assert.ok(!html.includes('not enough data yet') && !html.includes(DATA_URL));
-  const out = new URL(`file://${mk('site-')}/`);
-  build(out, { sample: true });
-  assert.ok(fs.readFileSync(new URL('index.html', out), 'utf8').includes('SAMPLE NUMBERS'));
+test('Look A: one sentence with the found count, one bar for each leak drawn by the script, and no sample or review bar', () => {
+  const html = page();
+  assert.match(html, /<h2>spillproof has found <span class="v nd big" data-k="found">not enough data yet<\/span> leaks\.<\/h2>/);
+  assert.ok(html.includes('id="bars"'), 'the bar strip exists');
+  assert.ok(!/<i[ >]/.test(html.split('<script>')[0]), 'no bar is drawn before data');
+  assert.ok(html.includes("createElement('i')") && html.includes('Math.min(v,'), 'the script draws a bar for each leak, up to a cap');
+  assert.ok(!/SAMPLE|_review|bar\.js|Look B/i.test(html), 'no sample numbers, review bar or second look');
+});
+
+test('the page no longer says that it sends nothing anywhere; sharing totals is optional', () => {
+  const html = page();
+  assert.ok(!/sends nothing anywhere: no network, no telemetry/.test(html));
+  assert.match(html, /Sharing anonymous totals is optional/);
 });
 
 test('short form: k for thousands, m for millions, b for billions, never 1000k', () => {
