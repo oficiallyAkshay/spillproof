@@ -53,3 +53,18 @@ test('the page tells one story in four steps and a stage that changes with each'
   for (const k of ['state-0', 'state-1', 'state-2', 'state-3', 'PUSH REFUSED', 'IntersectionObserver']) assert.ok(html.includes(k), k);
   assert.match(html, /prefers-reduced-motion:reduce/);
 });
+
+test('the three sample number looks reach the preview build only, each marked as sample and holding all six numbers', () => {
+  const published = new URL(`file://${mk('site-')}/`);
+  build(published);
+  const preview = new URL(`file://${mk('site-')}/`);
+  build(preview, { withLooks: true });
+  for (const f of ['numbers-a.html', 'numbers-b.html', 'numbers-c.html']) {
+    assert.ok(!fs.existsSync(new URL(f, published)), `${f} is not published`);
+    const html = fs.readFileSync(new URL(f, preview), 'utf8');
+    assert.match(html, /SAMPLE NUMBERS/);
+    for (const l of ['Installs', 'Repositories protected', 'Checks run', 'Leaks found', 'Leaks fixed', 'Leaks still open']) assert.ok(html.includes(l), `${f} ${l}`);
+    assert.ok(!/unique|visitors/i.test(html.replace('keeps no install id', '')), 'no unique users');
+  }
+  assert.ok(!page().includes('SAMPLE'), 'the live page is unchanged');
+});

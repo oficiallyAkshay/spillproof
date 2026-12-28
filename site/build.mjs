@@ -3,6 +3,7 @@
 // Run: node site/build.mjs
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { looks } from './looks.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (p) => fs.readFileSync(new URL(p, root), 'utf8');
@@ -20,10 +21,11 @@ export function page() {
   return read('site/index.template.html').replace('{{RESULT}}', result);
 }
 
-export function build(out = new URL('site/dist/', root)) {
+export function build(out = new URL('site/dist/', root), { withLooks = false } = {}) {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(new URL('index.html', out), page());
+  if (withLooks) for (const [name, html] of Object.entries(looks())) fs.writeFileSync(new URL(name, out), html);
   for (const f of COPY) fs.copyFileSync(new URL(`assets/${f}`, root), new URL(f, out));
   return fileURLToPath(out);
 }
