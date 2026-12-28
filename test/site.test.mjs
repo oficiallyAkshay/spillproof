@@ -100,7 +100,7 @@ async function filled(file) {
   const rows = {};
   const cells = [...html.matchAll(/data-k="(\w+)">([^<]*)</g)].map(([, k, words]) => {
     const group = { fixed: 'legend', open: 'legend', repos: 'reach', checks: 'reach', installs: 'reach' }[k];
-    if (group) rows[k] = el(new RegExp(`data-row="${k}"[^>]* hidden`).test(html));
+    if (group) rows[k] = el(html.split(`data-row="${k}"`)[1].split('>')[0].includes(' hidden'));
     return { dataset: { k }, textContent: words, classList: { remove() {} }, closest: (q) => (q === '[data-row]' ? rows[k] : groups[group]) ?? null };
   });
   let bars = 0;
