@@ -1,6 +1,7 @@
 // The numbers block of the site, Look A: one sentence, "spillproof has found N leaks.", and one redaction bar for each leak.
-// The page ships every number as "not enough data yet" and the script fills it from products/spillproof.json on the
-// footfall branch of the Footfall repository. A number the file does not hold as a whole count of zero or more stays "not enough data yet", never 0.
+// The page ships with no number: faded bars and one "not enough data yet". The script fills it from products/spillproof.json on
+// the footfall branch of the Footfall repository. A number the file does not hold as a whole count of zero or more stays
+// hidden with its label, never 0.
 
 export const DATA_URL = 'https://raw.githubusercontent.com/oficiallyAkshay/footfall/footfall/products/spillproof.json';
 export const NO_DATA = 'not enough data yet';
@@ -20,10 +21,12 @@ export function short(v) {
   return String(v);
 }
 
-const cell = (key) => `<span class="v nd" data-k="${key}">${NO_DATA}</span>`;
+const PLACEHOLDER_BARS = 730; // the faded bars behind "not enough data yet"; they count nothing
+
+const cell = (key) => `<span class="v" data-k="${key}"></span>`;
 
 // Look A. The page opens with every number unread (html data-state="empty"); the script sets data-state="data" once
-// the file gives the found count, and fills each other number that it holds as a whole count of zero or more.
+// the file gives the found count, and shows each other number that it holds as a whole count of zero or more.
 export function section() {
   return `<section class="numbers" id="numbers" data-file="${DATA_URL}" data-max="${MAX_BARS}">
 <div class="look-a">
@@ -31,24 +34,24 @@ export function section() {
   <div class="tl-card tl-sheet">
     <div class="tl-field">
       <span class="tl-scan" aria-hidden="true"></span>
-      <svg id="tl-bars" role="img" aria-label="One redaction bar for each leak found. Solid bars are fixed, outlined bars are still open."></svg>
+      <svg id="tl-bars" aria-hidden="true" role="img" aria-label="One redaction bar for each leak found. Solid bars are fixed, outlined bars are still open."></svg>
       <p class="tl-nodata none">${NO_DATA}</p>
     </div>
-    <ul class="tl-legend has">
-      <li class="lg-fixed"><i aria-hidden="true"></i>${cell('fixed')} fixed</li>
-      <li class="open lg-open"><i aria-hidden="true"></i>${cell('open')} still open</li>
+    <ul class="tl-legend" data-group hidden>
+      <li class="lg-fixed" data-row="fixed" hidden><i aria-hidden="true"></i>${cell('fixed')} fixed</li>
+      <li class="open lg-open" data-row="open" hidden><i aria-hidden="true"></i>${cell('open')} still open</li>
     </ul>
   </div>
-  <div class="tl-reach">
+  <div class="tl-reach" data-group hidden>
     <p class="n">Reach</p>
     <dl>
-      <div><dt>Repositories protected</dt><dd>${cell('repos')}</dd></div>
-      <div><dt>Checks run</dt><dd>${cell('checks')}</dd></div>
-      <div><dt>Installs</dt><dd>${cell('installs')}</dd></div>
+      <div data-row="repos" hidden><dt>Repositories protected</dt><dd>${cell('repos')}</dd></div>
+      <div data-row="checks" hidden><dt>Checks run</dt><dd>${cell('checks')}</dd></div>
+      <div data-row="installs" hidden><dt>Installs</dt><dd>${cell('installs')}</dd></div>
     </dl>
   </div>
 </div>
-<p class="src">Totals only, from people who chose to share. No one is counted twice, because spillproof keeps no install id.</p>
+<p class="src"><span class="has">Totals only, from people who chose to share. No one is counted twice, because spillproof keeps no install id.</span><span class="none">Totals from people who chose to share.</span></p>
 </section>`;
 }
 
@@ -62,7 +65,7 @@ export const script = `(function(){
   function whole(v){return typeof v==='number'&&isFinite(v)&&v>=0&&Math.floor(v)===v}
   function draw(){
     var W=Math.floor(svg.parentNode.clientWidth);if(!W||W===lastW)return;lastW=W;
-    var n=Math.min(found,max),o=Math.min(open,n);
+    var has=root.dataset.state==='data',n=has?Math.min(found,max):${PLACEHOLDER_BARS},o=has?Math.min(open,n):0;
     var z=W<500?{min:6,max:22,h:7,row:12,gap:3}:W<800?{min:9,max:32,h:9,row:15,gap:4}:{min:11,max:38,h:11,row:19,gap:6};
     var seed=7,rnd=function(){seed=(seed*16807)%2147483647;return seed/2147483647};
     var openAt={};for(var k=0;k<o;k++)openAt[Math.min(n-1,Math.floor((k+.5)*n/o))]=1;
@@ -82,7 +85,7 @@ export const script = `(function(){
       if(last){y+=z.row*.7;left=4+Math.floor(rnd()*4)}
     }
     svg.textContent='';svg.appendChild(frag);
-    var H=Math.ceil(y-z.row+z.h+1);
+    var H=Math.max(0,Math.ceil(y-z.row+z.h+1));
     svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('height',H);
     svg.style.setProperty('--step',(1400/line).toFixed(1)+'ms');
   }
@@ -94,17 +97,19 @@ export const script = `(function(){
     },{rootMargin:'0px 0px -30% 0px'});
     io.observe(sec.querySelector('.tl-sheet'));
   }
+  draw();addEventListener('resize',draw);
   fetch(sec.dataset.file,{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(d){
     if(!d||typeof d!=='object'||d.status!=='ok')return;
     var g=function(k){return d[k]||{}},im=g('impact');
     var at={found:im.found,fixed:im.fixed,open:im.open,repos:g('adoption').repos,checks:g('usage').checks,installs:d.installs_sending};
     [].forEach.call(sec.querySelectorAll('[data-k]'),function(n){
       var v=at[n.dataset.k];if(!whole(v))return;
-      n.textContent=short(v);n.title=v.toLocaleString('en-US');n.classList.remove('nd');
+      n.textContent=short(v);n.title=v.toLocaleString('en-US');
+      var row=n.closest('[data-row]');if(row){row.hidden=false;n.closest('[data-group]').hidden=false}
     });
     if(!whole(at.found))return;
     found=at.found;if(whole(at.open))open=at.open;
     root.dataset.state='data';
-    draw();play();addEventListener('resize',draw);
+    svg.removeAttribute('aria-hidden');lastW=0;draw();play();
   }).catch(function(){});
 })();`;

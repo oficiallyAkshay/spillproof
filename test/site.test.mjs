@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { page, resultLines, build } from '../site/build.mjs';
 import { mk } from './helpers.mjs';
-import { short, script, DATA_URL, NO_DATA } from '../site/numbers.mjs';
+import { short, script, section, DATA_URL, NO_DATA } from '../site/numbers.mjs';
 
 const text = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -63,7 +63,7 @@ test('the live page holds the numbers block with every number unread, and reads 
   const keys = [...html.matchAll(/data-k="(\w+)"/g)].map((m) => m[1]);
   assert.deepEqual(keys, ['found', 'fixed', 'open', 'repos', 'checks', 'installs']);
   assert.ok(html.includes('<html data-state="empty"'), 'the page opens in the no-data state');
-  assert.equal([...html.matchAll(/not enough data yet</g)].length >= 5, true);
+  assert.equal([...html.matchAll(/not enough data yet</g)].length, 1);
   assert.ok(!/>\s*0\s*</.test(html.split('<section class="numbers"')[1].split('</section>')[0]), 'no zero');
   assert.ok(!/unique|visitors/i.test(html.replace('keeps no install id', '')), 'no unique users');
 });
@@ -89,25 +89,66 @@ test('short form: k for thousands, m for millions, b for billions, never 1000k',
   for (const [v, s] of cases) assert.equal(short(v), s, String(v));
 });
 
-// Runs the page script on stand-in elements and gives the words of each number.
+// Runs the page script on stand-in elements built from the block's own markup, and gives what a reader sees.
 async function filled(file) {
-  const cells = ['found', 'fixed', 'open', 'repos', 'checks', 'installs'].map((k) => ({ dataset: { k }, textContent: NO_DATA, classList: { remove() {} } }));
-  const sec = { dataset: { file: DATA_URL, max: '1000' }, querySelectorAll: () => cells };
-  const root = { dataset: {} };
-  const document = { documentElement: root, getElementById: (id) => (id === 'numbers' ? sec : { parentNode: { clientWidth: 0 } }) };
-  const fetch = async () => ({ ok: true, json: async () => file });
+  const html = section();
+  const el = (hidden) => ({ hidden });
+  const groups = {
+    legend: el(/<ul class="tl-legend[^"]*"[^>]* hidden/.test(html)),
+    reach: el(/<div class="tl-reach[^"]*"[^>]* hidden/.test(html)),
+  };
+  const rows = {};
+  const cells = [...html.matchAll(/data-k="(\w+)">([^<]*)</g)].map(([, k, words]) => {
+    const group = { fixed: 'legend', open: 'legend', repos: 'reach', checks: 'reach', installs: 'reach' }[k];
+    if (group) rows[k] = el(new RegExp(`data-row="${k}"[^>]* hidden`).test(html));
+    return { dataset: { k }, textContent: words, classList: { remove() {} }, closest: (q) => (q === '[data-row]' ? rows[k] : groups[group]) ?? null };
+  });
+  let bars = 0;
+  const node = () => ({ style: { setProperty() {} }, setAttribute() {}, appendChild() {} });
+  const svg = { ...node(), parentNode: { clientWidth: 1000 }, classList: { add() {} }, removeAttribute() {}, set textContent(v) { bars = 0; }, appendChild(f) { bars = f.rects(); } };
+  const group = () => { const g = { ...node(), n: 0, appendChild() { g.n++; } }; return g; };
+  const fragment = () => { const kids = []; return { appendChild: (g) => kids.push(g), rects: () => kids.reduce((t, g) => t + g.n, 0) }; };
+  const sec = { dataset: { file: DATA_URL, max: '1000' }, querySelectorAll: () => cells, querySelector: () => null };
+  const root = { dataset: { state: 'empty' } };
+  const document = { documentElement: root, getElementById: (id) => (id === 'numbers' ? sec : svg), createElementNS: (ns, tag) => (tag === 'g' ? group() : node()), createDocumentFragment: fragment };
+  const fetch = async () => ({ ok: !!file, json: async () => file });
   new Function('document', 'window', 'matchMedia', 'fetch', 'addEventListener', script)(document, { fetch }, () => ({ matches: true }), fetch, () => {});
+  const atLoad = bars;
   await new Promise((r) => setImmediate(r));
-  return { words: Object.fromEntries(cells.map((c) => [c.dataset.k, c.textContent])), state: root.dataset.state };
+  const seen = cells.filter((c) => (c.dataset.k === 'found' ? root.dataset.state === 'data' : !rows[c.dataset.k].hidden && !c.closest('[data-group]').hidden));
+  return { words: Object.fromEntries(seen.map((c) => [c.dataset.k, c.textContent])), state: root.dataset.state, atLoad, bars, reach: !groups.reach.hidden, legend: !groups.legend.hidden };
 }
+
+// The words a reader can see with the given state: hidden elements and the other state's words are dropped.
+const shown = (state) => section()
+  .replace(/<(ul|div|li)\b[^>]* hidden>[^]*?<\/\1>/g, '')
+  .replace(new RegExp(`<(span|p) class="(?:tl-nodata )?${state === 'empty' ? 'has' : 'none'}">(?:[^<]|<span[^<]*</span>)*</\\1>`, 'g'), '');
+
+test('no data: faded bars, one "not enough data yet", no Reach list, the short note', async () => {
+  for (const file of [null, { status: 'no data yet' }]) {
+    const at = await filled(file);
+    assert.deepEqual(at, { words: {}, state: 'empty', atLoad: 730, bars: 730, reach: false, legend: false });
+  }
+  const html = shown('empty');
+  assert.equal(html.split(NO_DATA).length - 1, 1);
+  assert.ok(html.includes('Totals from people who chose to share.'));
+  assert.ok(!html.includes('Reach') && !html.includes('install id'));
+  assert.ok(section().split(NO_DATA).length - 1 === 1, 'the block holds the words once');
+});
+
+test('part data: each number present shows, a missing one is hidden with its label, never 0', async () => {
+  const some = await filled({ status: 'ok', adoption: { repos: 470 }, impact: { found: 1280, open: 90 } });
+  assert.deepEqual(some.words, { found: '1.3k', open: '90', repos: '470' });
+  assert.deepEqual([some.state, some.bars, some.reach, some.legend], ['data', 1000, true, true]);
+  const found = await filled({ status: 'ok', impact: { found: 12 } });
+  assert.deepEqual([found.words, found.reach, found.legend], [{ found: '12' }, false, false]);
+  const noHeadline = await filled({ status: 'ok', installs_sending: 3, impact: { fixed: 4 } });
+  assert.deepEqual(noHeadline.words, { fixed: '4', installs: '3' });
+  assert.deepEqual([noHeadline.state, noHeadline.bars], ['empty', 730]);
+});
 
 test('a file in the documented shape fills each number on the page', async () => {
   const file = { version: '1.0', product: 'spillproof', status: 'ok', window_days: 30, installs_sending: 310, active_installs: 190, usage: { checks: 58640 }, adoption: { repos: 470 }, impact: { found: 1280, fixed: 1190, open: 90 } };
-  assert.deepEqual(await filled(file), { words: { found: '1.3k', fixed: '1.2k', open: '90', repos: '470', checks: '58.6k', installs: '310' }, state: 'data' });
-});
-
-test('a "no data yet" file leaves every number unread', async () => {
-  const { words, state } = await filled({ version: '1.0', product: 'spillproof', status: 'no data yet' });
-  assert.deepEqual([...new Set(Object.values(words))], [NO_DATA]);
-  assert.equal(state, undefined);
+  const { words, state } = await filled(file);
+  assert.deepEqual({ words, state }, { words: { found: '1.3k', fixed: '1.2k', open: '90', repos: '470', checks: '58.6k', installs: '310' }, state: 'data' });
 });

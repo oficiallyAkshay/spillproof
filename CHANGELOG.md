@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The website's numbers block with no data shows faded bars and one "not enough data yet", with no list under it. A number the totals file does not hold is hidden with its label. The tests are in `test/site.test.mjs`.
 - Settings files of common tools pass by their name: `.jsonc` files (for example `knip.jsonc`) and `.jscpd.json`. What they hold is read like any other file. The test is in `test/gate.test.mjs`.
 - The full scan reads a file up to 16 MB. Until now a file over 5 MB was refused unread as `file-too-large`. The test is in `test/gate.test.mjs`.
 - An audit of a repository with very many finds ends with its count. From about 120,000 finds in one part, for example many releases that each hold the same files, it stopped with "Maximum call stack size exceeded" and gave no result. The test is in `test/audit.test.mjs`.
