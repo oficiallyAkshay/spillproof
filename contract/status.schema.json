@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spillproof.invalid/contract/status.schema.json",
+  "title": "status",
+  "description": "The totals for a stated time range, whether anything leaks now, and each open leak.",
+  "type": "object",
+  "required": ["contract_version", "generated_at", "range", "totals", "leaking_now", "open_leaks"],
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": { "$ref": "common.schema.json#/$defs/version" },
+    "generated_at": { "$ref": "common.schema.json#/$defs/time" },
+    "range": {
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "common.schema.json#/$defs/time" },
+        "to": { "$ref": "common.schema.json#/$defs/time" }
+      }
+    },
+    "totals": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["runs", "repositories_checked", "leaks_found", "open_now", "by_kind", "unknown_reason"],
+          "additionalProperties": false,
+          "properties": {
+            "runs": { "$ref": "common.schema.json#/$defs/count" },
+            "repositories_checked": { "$ref": "common.schema.json#/$defs/count" },
+            "leaks_found": { "$ref": "common.schema.json#/$defs/count" },
+            "open_now": { "$ref": "common.schema.json#/$defs/count" },
+            "by_kind": { "$ref": "common.schema.json#/$defs/kind_counts" },
+            "unknown_reason": { "const": null }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["runs", "repositories_checked", "leaks_found", "open_now", "by_kind", "unknown_reason"],
+          "additionalProperties": false,
+          "properties": {
+            "runs": { "const": null },
+            "repositories_checked": { "const": null },
+            "leaks_found": { "const": null },
+            "open_now": { "const": null },
+            "by_kind": { "type": "array", "maxItems": 0 },
+            "unknown_reason": { "$ref": "common.schema.json#/$defs/unknown_reason" }
+          }
+        }
+      ]
+    },
+    "leaking_now": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["state", "unknown_reason"],
+          "additionalProperties": false,
+          "properties": { "state": { "enum": ["yes", "no"] }, "unknown_reason": { "const": null } }
+        },
+        {
+          "type": "object",
+          "required": ["state", "unknown_reason"],
+          "additionalProperties": false,
+          "properties": { "state": { "const": "unknown" }, "unknown_reason": { "$ref": "common.schema.json#/$defs/unknown_reason" } }
+        }
+      ]
+    },
+    "open_leaks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["repository", "kind", "age_ms", "next_step"],
+        "additionalProperties": false,
+        "properties": {
+          "repository": { "$ref": "common.schema.json#/$defs/repo_name" },
+          "kind": { "$ref": "common.schema.json#/$defs/kind" },
+          "age_ms": { "$ref": "common.schema.json#/$defs/count" },
+          "next_step": { "$ref": "common.schema.json#/$defs/next_step" }
+        }
+      }
+    }
+  }
+}
