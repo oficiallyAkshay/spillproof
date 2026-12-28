@@ -188,7 +188,7 @@ jobs:
       - uses: oficiallyAkshay/spillproof@<full commit id of a release>
 ```
 
-It refuses to start when it is given a private list, hashes or a settings file. The log holds the repository's rule ids and counts only. The full checks stay in the release step.
+It refuses to start when it is given a private list, hashes or a settings file. The log holds the repository's rule ids and counts only. The full checks stay in ci, and a release waits for them.
 
 ## In ci: the moment a repository goes public
 
@@ -257,7 +257,7 @@ On the maintainer's machine a launchd job runs it every 3 minutes with `--catch-
 No release waits for a schedule or for a person to raise a version. Each pull request decides if it is a release, and its merge cuts it.
 
 - A pull request shows a job named `release due` when it changes a file users run since the newest release tag: `bin/`, `src/`, `hooks/`, `rules/`, `policy.json`, `action.yml` or `action/`. The job is skipped when only words, tests or CI changed. It needs no write access and is not a required check.
-- A push to main runs the release workflow, which uses the same code (`scripts/release-due.mjs`). When a release is due it runs the self-check and the whole suite, then publishes one GitHub release at that commit, within minutes.
+- A push to main runs the release workflow, which uses the same code (`scripts/release-due.mjs`). When a release is due it publishes the version on npm and one GitHub release at that commit. It publishes only code that the required `ci` job passed (`scripts/ci-passed.mjs`): at once when the pull request tested exactly the merged code, else after the ci run of the commit passes. It runs no test a second time.
 - The next version is the newest release tag with its patch number raised by one. Releases run one at a time; a later run compares with the newest release tag, so it covers what an earlier one missed and never repeats a version.
 - You can start the release workflow by hand. Nothing starts or holds a release on a schedule.
-- Pin the action in other repositories to the full commit id the release names. Publishing to npm is not part of this.
+- Pin the action in other repositories to the full commit id the release names.

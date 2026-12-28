@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A release no longer runs the tests again. It publishes only code that the required `ci` job passed: at once when the pull request tested exactly the merged code, else after the ci run of the commit (`scripts/ci-passed.mjs`; the tests are in `test/ci-passed.test.mjs`). CI runs the suite in 5 parts, the Node version checks and the stop checks use the gitleaks that starts fast, and the push times are measured in two jobs. No check is dropped.
 - The website's numbers block with no data shows faded bars and one "not enough data yet", with no list under it. A number the totals file does not hold is hidden with its label. The tests are in `test/site.test.mjs`.
 - Settings files of common tools pass by their name: `.jsonc` files (for example `knip.jsonc`) and `.jscpd.json`. What they hold is read like any other file. The test is in `test/gate.test.mjs`.
 - The full scan reads a file up to 16 MB. Until now a file over 5 MB was refused unread as `file-too-large`. The test is in `test/gate.test.mjs`.
@@ -16,7 +17,7 @@
 - A push of a commit with many common lines (such as `});`) in a repository with many files no longer takes minutes. The paths of each commit are read once, not with one git process for each main file that holds the same line. What a push refuses is the same, with one exception that is stricter: when git cannot read the commit, a line is not taken as public. The tests are in `test/wrong-blocks.test.mjs`.
 - CI runs one named step for each of 17 failures of a push (`stops-list-missing` to `stops-no-base-commit`, in `scripts/stops.mjs`). Each builds the failure while it runs, and passes only when the push is stopped in under a minute with one plain line that says what failed. The tests are in `test/stops.test.mjs`, `test/failures.test.mjs` and its 50-commit and refused-push-report cases.
 - The name of a new branch or tag is always read, also when its commit is already on the remote or was scanned before. Until now such a push passed as "nothing new to scan", so a private word in the name was not seen. The tests are in `test/push.test.mjs`.
-- The ci workflow runs the whole suite once, on one Node version, in 3 parts at the same time, with a gitleaks that starts ten times faster than the released Linux program, and a short check on the oldest and the newest Node version. The planted-leak table plants all kinds of one way in one push, where it made one push for each kind; a kind that push does not catch is pushed again on its own. Every cell is still tested. The one required check `ci` still fails when a part fails, is cancelled or is missing. `scripts/file-times.mjs` prints the seconds of each test file for `test/timings.json`.
+- The ci workflow runs the whole suite once, on one Node version, in several parts at the same time, with a gitleaks that starts ten times faster than the released Linux program, and a short check on the oldest and the newest Node version. The planted-leak table plants all kinds of one way in one push, where it made one push for each kind; a kind that push does not catch is pushed again on its own. Every cell is still tested. The one required check `ci` still fails when a part fails, is cancelled or is missing. `scripts/file-times.mjs` prints the seconds of each test file for `test/timings.json`.
 
 ## 0.3.1
 
