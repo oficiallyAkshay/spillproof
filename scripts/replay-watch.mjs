@@ -9,6 +9,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { postStatus } from './replay-status.mjs';
+import { scanNewest } from './own-scan.mjs';
 
 const SHA = /^[0-9a-f]{40}$/;
 const sh = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 3600000, ...opts });
@@ -73,6 +74,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     try { r = replayCommit(repo, w.sha, { checkout: realCheckout(clone, work), exec }); } catch { r = 'failure'; }
     console.log(`${w.kind} change ${w.pr}: replay ${r}`);
     if (r === 'cannot') cannot.push(w.pr); else if (r !== 'success') bad++;
+  }
+  // --own-scan <audits.mjs> --audits-file <audits.json>: the newest release tag with no own-scan record of its version gets one history audit, recorded with its tag.
+  if (arg('own-scan')) {
+    const read = () => { try { return JSON.parse(fs.readFileSync(arg('audits-file'), 'utf8')); } catch { return null; } };
+    const audit = (sha) => {
+      const dir = realCheckout(clone, work)(sha);
+      try {
+        const r = sh('node', ['bin/spillproof.mjs', '--audit', '.', '--json'], { cwd: dir });
+        const j = JSON.parse(r.stdout || '{}');
+        return { finds: Number(j.finds ?? 0), unread: Array.isArray(j.unreadable) ? j.unreadable.length : 1 };
+      } finally { fs.rmSync(dir, { recursive: true, force: true }); sh('git', ['-C', clone, 'worktree', 'prune']); }
+    };
+    const record = (x) => { if (sh('node', [arg('own-scan'), 'record', '--version', x.version, '--finds', String(x.finds), '--unread', String(x.unread)]).status !== 0) throw new Error('record failed'); };
+    try { console.log(`own scan: ${scanNewest(repo, { read, audit, record })}`); } catch { console.log('own scan: failed'); bad++; }
   }
   if (cannot.length) console.log(`cannot be replayed on its own (no replay writer in that commit): ${cannot.join(', ')}`);
   process.exit(bad ? 1 : 0);
