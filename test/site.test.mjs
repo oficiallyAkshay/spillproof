@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { page, resultLines, build } from '../site/build.mjs';
 import { mk } from './helpers.mjs';
-import { short } from '../site/looks.mjs';
+import { short, DATA_URL } from '../site/numbers.mjs';
 
 const text = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -55,19 +55,25 @@ test('the page tells one story in four steps and a stage that changes with each'
   assert.match(html, /prefers-reduced-motion:reduce/);
 });
 
-test('the two sample ledger looks reach the preview build only, each marked as sample, holding all six numbers in short form', () => {
-  const published = new URL(`file://${mk('site-')}/`);
-  build(published);
-  const preview = new URL(`file://${mk('site-')}/`);
-  build(preview, { withLooks: true });
-  for (const f of ['numbers-ledger-1.html', 'numbers-ledger-2.html']) {
-    assert.ok(!fs.existsSync(new URL(f, published)), `${f} is not published`);
-    const html = fs.readFileSync(new URL(f, preview), 'utf8');
-    assert.match(html, /SAMPLE NUMBERS/);
-    for (const l of ['Installs', 'Repositories protected', 'Checks run', 'Leaks found', 'Leaks fixed', 'Leaks still open', '58.6k', '1.3k']) assert.ok(html.includes(l), `${f} ${l}`);
-    assert.ok(!/unique|visitors/i.test(html.replace('keeps no install id', '')), 'no unique users');
-  }
-  assert.ok(!page().includes('SAMPLE'), 'the live page is unchanged');
+test('the live page holds the numbers block with every number unread, and reads the footfall file', () => {
+  const html = page();
+  assert.ok(html.includes(DATA_URL) && DATA_URL.includes('/footfall/products/spillproof.json'));
+  assert.ok(html.includes('from people who chose to share'));
+  for (const l of ['Installs', 'Repositories protected', 'Checks run', 'Leaks found', 'Leaks fixed', 'Leaks still open']) assert.ok(html.includes(l), l);
+  const keys = [...html.matchAll(/data-k="(\w+)">not enough data yet</g)].map((m) => m[1]);
+  assert.deepEqual(keys, ['repos', 'installs', 'checks', 'found', 'fixed', 'open']);
+  assert.ok(!/SAMPLE/.test(html) && !/data-k="\w+"[^>]*>0</.test(html), 'no sample and no zero');
+  assert.ok(!/unique|visitors/i.test(html.replace('keeps no install id', '')), 'no unique users');
+});
+
+test('the preview page is the same page with marked sample numbers in short form', () => {
+  const html = page({ sample: true });
+  assert.match(html, /SAMPLE NUMBERS/);
+  for (const k of ['58.6k', '1.3k', '733', '690', '43']) assert.ok(html.includes(`>${k}<`), k);
+  assert.ok(!html.includes('not enough data yet') && !html.includes(DATA_URL));
+  const out = new URL(`file://${mk('site-')}/`);
+  build(out, { sample: true });
+  assert.ok(fs.readFileSync(new URL('index.html', out), 'utf8').includes('SAMPLE NUMBERS'));
 });
 
 test('short form: k for thousands, m for millions, b for billions, never 1000k', () => {
