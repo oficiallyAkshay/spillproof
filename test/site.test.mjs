@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { page, resultLines, build } from '../site/build.mjs';
 import { mk } from './helpers.mjs';
-import { short, DATA_URL } from '../site/numbers.mjs';
+import { short, script, DATA_URL, NO_DATA } from '../site/numbers.mjs';
 
 const text = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -57,7 +57,7 @@ test('the page tells one story in four steps and a stage that changes with each'
 
 test('the live page holds the numbers block with every number unread, and reads the footfall file', () => {
   const html = page();
-  assert.ok(html.includes(DATA_URL) && DATA_URL.includes('/footfall/products/spillproof.json'));
+  assert.ok(html.includes(DATA_URL) && DATA_URL.endsWith('/oficiallyAkshay/footfall/footfall/products/spillproof.json'));
   assert.ok(html.includes('from people who chose to share'));
   for (const l of ['Installs', 'Repositories protected', 'Checks run']) assert.ok(html.includes(l), l);
   const keys = [...html.matchAll(/data-k="(\w+)"/g)].map((m) => m[1]);
@@ -87,4 +87,27 @@ test('the page no longer says that it sends nothing anywhere; sharing totals is 
 test('short form: k for thousands, m for millions, b for billions, never 1000k', () => {
   const cases = [[0, '0'], [950, '950'], [1000, '1k'], [1280, '1.3k'], [58640, '58.6k'], [412000, '412k'], [999999, '1m'], [1200000, '1.2m'], [3400000000, '3.4b']];
   for (const [v, s] of cases) assert.equal(short(v), s, String(v));
+});
+
+// Runs the page script on stand-in elements and gives the words of each number.
+async function filled(file) {
+  const cells = ['found', 'fixed', 'open', 'repos', 'checks', 'installs'].map((k) => ({ dataset: { k }, textContent: NO_DATA, classList: { remove() {} } }));
+  const sec = { dataset: { file: DATA_URL, max: '1000' }, querySelectorAll: () => cells };
+  const root = { dataset: {} };
+  const document = { documentElement: root, getElementById: (id) => (id === 'numbers' ? sec : { parentNode: { clientWidth: 0 } }) };
+  const fetch = async () => ({ ok: true, json: async () => file });
+  new Function('document', 'window', 'matchMedia', 'fetch', 'addEventListener', script)(document, { fetch }, () => ({ matches: true }), fetch, () => {});
+  await new Promise((r) => setImmediate(r));
+  return { words: Object.fromEntries(cells.map((c) => [c.dataset.k, c.textContent])), state: root.dataset.state };
+}
+
+test('a file in the documented shape fills each number on the page', async () => {
+  const file = { version: '1.0', product: 'spillproof', status: 'ok', window_days: 30, installs_sending: 310, active_installs: 190, usage: { checks: 58640 }, adoption: { repos: 470 }, impact: { found: 1280, fixed: 1190, open: 90 } };
+  assert.deepEqual(await filled(file), { words: { found: '1.3k', fixed: '1.2k', open: '90', repos: '470', checks: '58.6k', installs: '310' }, state: 'data' });
+});
+
+test('a "no data yet" file leaves every number unread', async () => {
+  const { words, state } = await filled({ version: '1.0', product: 'spillproof', status: 'no data yet' });
+  assert.deepEqual([...new Set(Object.values(words))], [NO_DATA]);
+  assert.equal(state, undefined);
 });
