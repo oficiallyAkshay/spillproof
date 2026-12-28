@@ -20,38 +20,89 @@ export function short(v) {
   return String(v);
 }
 
-const cell = (key, cls = '') => `<span class="v nd ${cls}" data-k="${key}">${NO_DATA}</span>`;
+const cell = (key) => `<span class="v nd" data-k="${key}">${NO_DATA}</span>`;
 
+// Look A. The page opens with every number unread (html data-state="empty"); the script sets data-state="data" once
+// the file gives the found count, and fills each other number that it holds as a whole count of zero or more.
 export function section() {
   return `<section class="numbers" id="numbers" data-file="${DATA_URL}" data-max="${MAX_BARS}">
-<h2>spillproof has found ${cell('found', 'big')} leaks.</h2>
-<div class="bars" id="bars" aria-hidden="true"></div>
-<dl class="rest">
-  <div><dt>Repositories protected</dt><dd>${cell('repos')}</dd></div>
-  <div><dt>Installs</dt><dd>${cell('installs')}</dd></div>
-  <div><dt>Checks run</dt><dd>${cell('checks')}</dd></div>
-  <div><dt>Leaks fixed</dt><dd>${cell('fixed')}</dd></div>
-  <div><dt>Leaks still open</dt><dd>${cell('open')}</dd></div>
-</dl>
+<div class="look-a">
+  <h2 class="tl-head"><span class="has">spillproof has found <span class="tl-num" data-k="found"></span>&nbsp;leaks.</span><span class="none">What spillproof has found</span></h2>
+  <div class="tl-card tl-sheet">
+    <div class="tl-field">
+      <span class="tl-scan" aria-hidden="true"></span>
+      <svg id="tl-bars" role="img" aria-label="One redaction bar for each leak found. Solid bars are fixed, outlined bars are still open."></svg>
+      <p class="tl-nodata none">${NO_DATA}</p>
+    </div>
+    <ul class="tl-legend has">
+      <li class="lg-fixed"><i aria-hidden="true"></i>${cell('fixed')} fixed</li>
+      <li class="open lg-open"><i aria-hidden="true"></i>${cell('open')} still open</li>
+    </ul>
+  </div>
+  <div class="tl-reach">
+    <p class="n">Reach</p>
+    <dl>
+      <div><dt>Repositories protected</dt><dd>${cell('repos')}</dd></div>
+      <div><dt>Checks run</dt><dd>${cell('checks')}</dd></div>
+      <div><dt>Installs</dt><dd>${cell('installs')}</dd></div>
+    </dl>
+  </div>
+</div>
 <p class="src">Totals only, from people who chose to share. No one is counted twice, because spillproof keeps no install id.</p>
 </section>`;
 }
 
 // Runs in the browser.
 export const script = `(function(){
-  var el=document.getElementById('numbers');if(!el||!el.dataset.file||!window.fetch)return;
+  var sec=document.getElementById('numbers');if(!sec||!sec.dataset.file||!window.fetch)return;
+  var root=document.documentElement,svg=document.getElementById('tl-bars'),NS='http://www.w3.org/2000/svg';
   var short=${short.toString()};
-  fetch(el.dataset.file,{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(d){
-    if(!d||typeof d!=='object')return;
-    [].forEach.call(el.querySelectorAll('[data-k]'),function(n){
-      var v=d[n.dataset.k];
-      if(typeof v!=='number'||!isFinite(v)||v<0||Math.floor(v)!==v)return;
-      n.textContent=short(v);n.title=v.toLocaleString('en-US');n.classList.remove('nd');
-      if(n.dataset.k==='found'){
-        var b=document.getElementById('bars'),c=Math.min(v,Number(el.dataset.max)),f=document.createDocumentFragment();
-        for(var i=0;i<c;i++){var s=document.createElement('i');s.style.width=(.7+((i*7)%5)*.3)+'rem';f.appendChild(s)}
-        b.appendChild(f);
+  var still=matchMedia('(prefers-reduced-motion: reduce)').matches||!('IntersectionObserver' in window);
+  var found=0,open=0,max=Number(sec.dataset.max),lastW=0,played=false;
+  function whole(v){return typeof v==='number'&&isFinite(v)&&v>=0&&Math.floor(v)===v}
+  function draw(){
+    var W=Math.floor(svg.parentNode.clientWidth);if(!W||W===lastW)return;lastW=W;
+    var n=Math.min(found,max),o=Math.min(open,n);
+    var z=W<500?{min:6,max:22,h:7,row:12,gap:3}:W<800?{min:9,max:32,h:9,row:15,gap:4}:{min:11,max:38,h:11,row:19,gap:6};
+    var seed=7,rnd=function(){seed=(seed*16807)%2147483647;return seed/2147483647};
+    var openAt={};for(var k=0;k<o;k++)openAt[Math.min(n-1,Math.floor((k+.5)*n/o))]=1;
+    var i=0,line=0,y=1,left=5,frag=document.createDocumentFragment();
+    while(i<n){
+      var g=document.createElementNS(NS,'g');g.style.setProperty('--l',line);
+      var last=--left===0,end=last?W*(.35+rnd()*.35):W,x=1;
+      while(i<n){
+        var w=Math.round(z.min+rnd()*(z.max-z.min));
+        if(x+w>end-1){var rest=Math.floor(end-1-x);if(last||rest<z.min)break;w=rest}
+        var r=document.createElementNS(NS,'rect');
+        r.setAttribute('x',x);r.setAttribute('y',y);r.setAttribute('width',w);r.setAttribute('height',z.h);r.setAttribute('rx',2);
+        if(openAt[i])r.setAttribute('class','o');
+        g.appendChild(r);x+=w+z.gap;i++;
       }
+      frag.appendChild(g);line++;y+=z.row;
+      if(last){y+=z.row*.7;left=4+Math.floor(rnd()*4)}
+    }
+    svg.textContent='';svg.appendChild(frag);
+    var H=Math.ceil(y-z.row+z.h+1);
+    svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('height',H);
+    svg.style.setProperty('--step',(1400/line).toFixed(1)+'ms');
+  }
+  function play(){
+    if(played||still)return;played=true;svg.classList.add('arm');
+    var io=new IntersectionObserver(function(es){
+      if(!es[0].isIntersecting)return;io.disconnect();void svg.getBoundingClientRect();
+      svg.classList.add('go');sec.querySelector('.tl-scan').classList.add('run');
+    },{rootMargin:'0px 0px -30% 0px'});
+    io.observe(sec.querySelector('.tl-sheet'));
+  }
+  fetch(sec.dataset.file,{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(d){
+    if(!d||typeof d!=='object')return;
+    [].forEach.call(sec.querySelectorAll('[data-k]'),function(n){
+      var v=d[n.dataset.k];if(!whole(v))return;
+      n.textContent=short(v);n.title=v.toLocaleString('en-US');n.classList.remove('nd');
     });
+    if(!whole(d.found))return;
+    found=d.found;if(whole(d.open))open=d.open;
+    root.dataset.state='data';
+    draw();play();addEventListener('resize',draw);
   }).catch(function(){});
 })();`;
