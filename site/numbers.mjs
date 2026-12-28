@@ -51,7 +51,7 @@ export function section() {
     </dl>
   </div>
 </div>
-<p class="src"><span class="has">Totals only, from people who chose to share. No one is counted twice, because spillproof keeps no install id.</span><span class="none">Totals from people who chose to share.</span></p>
+<p class="src">Totals from people who chose to share.</p>
 </section>`;
 }
 
