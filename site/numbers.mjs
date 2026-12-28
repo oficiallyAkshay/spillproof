@@ -1,8 +1,8 @@
 // The numbers block of the site, Look A: one sentence, "spillproof has found N leaks.", and one redaction bar for each leak.
 // The page ships every number as "not enough data yet" and the script fills it from products/spillproof.json on the
-// footfall branch. A number the file does not hold as a whole count of zero or more stays "not enough data yet", never 0.
+// footfall branch of the Footfall repository. A number the file does not hold as a whole count of zero or more stays "not enough data yet", never 0.
 
-export const DATA_URL = 'https://raw.githubusercontent.com/oficiallyAkshay/spillproof/footfall/products/spillproof.json';
+export const DATA_URL = 'https://raw.githubusercontent.com/oficiallyAkshay/footfall/footfall/products/spillproof.json';
 export const NO_DATA = 'not enough data yet';
 export const MAX_BARS = 1000; // a bar for each leak up to this many; the sentence always holds the whole count
 
@@ -95,13 +95,15 @@ export const script = `(function(){
     io.observe(sec.querySelector('.tl-sheet'));
   }
   fetch(sec.dataset.file,{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(d){
-    if(!d||typeof d!=='object')return;
+    if(!d||typeof d!=='object'||d.status!=='ok')return;
+    var g=function(k){return d[k]||{}},im=g('impact');
+    var at={found:im.found,fixed:im.fixed,open:im.open,repos:g('adoption').repos,checks:g('usage').checks,installs:d.installs_sending};
     [].forEach.call(sec.querySelectorAll('[data-k]'),function(n){
-      var v=d[n.dataset.k];if(!whole(v))return;
+      var v=at[n.dataset.k];if(!whole(v))return;
       n.textContent=short(v);n.title=v.toLocaleString('en-US');n.classList.remove('nd');
     });
-    if(!whole(d.found))return;
-    found=d.found;if(whole(d.open))open=d.open;
+    if(!whole(at.found))return;
+    found=at.found;if(whole(at.open))open=at.open;
     root.dataset.state='data';
     draw();play();addEventListener('resize',draw);
   }).catch(function(){});
