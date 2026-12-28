@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-look="a" data-state="empty" lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -60,19 +60,98 @@ pre{margin:0 0 1rem;background:var(--wash);border:1px solid var(--rule);border-r
 @keyframes stamp{from{opacity:0;transform:rotate(-1.2deg) scale(1.5)}to{opacity:1;transform:rotate(-1.2deg)}}
 .result .v{color:var(--blue);font-weight:700}
 .src{font-size:.88rem;color:var(--soft);margin:.6rem 0 0}
+/* numbers mock-up: the page's own tokens, card, mono labels, status line and stamp */
 .numbers{padding:3rem 0;border-top:1px solid var(--rule)}
-.numbers .sample{display:inline-block;margin:0 0 1.2rem;padding:.3rem .7rem;background:var(--blue);color:var(--paper);font:700 .8rem/1.4 ui-monospace,Menlo,monospace}
-.numbers .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:2rem;max-width:44rem;margin:0 0 1rem}
-.numbers .pan{border-top:4px solid var(--ink);padding-top:.8rem}
-.numbers .pan.lk{border-top-color:var(--blue)}
-.numbers .n{margin:0 0 .4rem}
-.numbers .v{font:700 1.2rem/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.numbers .v.big{display:block;font-size:clamp(2.8rem,9vw,4.2rem);font-weight:760;line-height:1.05;letter-spacing:-.03em}
-.numbers .v.nd{font-size:.9rem;font-weight:400;color:var(--soft)}
-.numbers .v.big.nd{font-size:1.1rem;line-height:1.6;letter-spacing:0}
-.numbers .bl{color:var(--soft);margin:0 0 1rem}
-.numbers .nrow{display:flex;justify-content:space-between;align-items:baseline;padding:.55rem 0;border-top:1px solid var(--rule)}
-.numbers .open .v,.numbers .open span:first-child{color:var(--blue)}
+.numbers .look-b,html[data-look="b"] .numbers .look-a{display:none}
+html[data-look="b"] .numbers .look-b{display:block}
+.numbers .none,html[data-state="empty"] .numbers .has{display:none}
+html[data-state="empty"] .numbers span.none{display:inline}
+html[data-state="empty"] .numbers p.none{display:block}
+.numbers>.src{margin:1.25rem 0 0}
+
+.tl-card{position:relative;background:var(--wash);border:1px solid var(--rule);border-radius:8px;padding:1.25rem}
+
+/* look A */
+.numbers h2.tl-head{font-size:clamp(2rem,6.2vw,3.6rem);line-height:1.05;letter-spacing:-.02em;font-weight:760;margin:0 0 1.5rem;text-wrap:balance}
+html[data-state="empty"] .numbers h2.tl-head{font-size:1.5rem;line-height:1.2;letter-spacing:-.01em;font-weight:700;margin-bottom:.75rem}
+.tl-field{position:relative}
+.tl-field svg{display:block;width:100%;overflow:visible}
+.tl-field rect{fill:var(--bar);stroke:transparent;stroke-width:1.5}
+.tl-field rect.o{fill:transparent;stroke:var(--blue)}
+.tl-field .arm rect{fill:var(--ghost);stroke:transparent}
+.tl-field .arm g{--t:calc(var(--l) * var(--step))}
+.tl-field .arm.go rect{fill:var(--bar);transition:fill .4s var(--t),stroke .4s var(--t)}
+.tl-field .arm.go rect.o{fill:transparent;stroke:var(--blue)}
+html[data-state="empty"] .tl-field rect{fill:var(--ghost);stroke:transparent;opacity:.55;transition:none}
+html[data-state="empty"] .numbers .tl-field p.tl-nodata{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;white-space:nowrap}
+.numbers .tl-nodata{font:600 .85rem/1.5 ui-monospace,Menlo,monospace;background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:.45rem .8rem;width:max-content;max-width:none}
+.tl-legend{display:flex;flex-wrap:wrap;gap:.4rem 2rem;list-style:none;margin:1.25rem 0 0;padding:.8rem 0 0;border-top:1px solid var(--rule);font:700 1.15rem/1.5 ui-monospace,Menlo,monospace}
+.tl-legend li{display:flex;align-items:center;gap:.6rem}
+.tl-legend i{width:2rem;height:.75rem;border-radius:2px;background:var(--bar)}
+.tl-legend .open{color:var(--blue)}
+.tl-legend .open i{background:transparent;border:1.5px solid var(--blue)}
+.tl-scan{position:absolute;left:-1.25rem;right:-1.25rem;top:0;height:2px;background:var(--blue);opacity:0;pointer-events:none}
+.go~.tl-scan,.tl-scan.run{animation:tl-sweep var(--dur,1.4s) linear both}
+@keyframes tl-sweep{0%{top:0;opacity:1}95%{opacity:1}100%{top:100%;opacity:0}}
+.tl-reach{display:grid;grid-template-columns:9rem minmax(0,1fr);gap:1.5rem;margin-top:2rem;border-top:1px solid var(--rule);padding-top:1rem}
+.numbers .tl-reach .n{margin:.55rem 0 0;line-height:1.6}
+.tl-reach dl{margin:0;max-width:36rem}
+.tl-reach dl div{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding:.45rem 0;border-top:1px solid var(--rule)}
+.tl-reach dl div:first-child{border-top:0}
+.tl-reach dt{color:var(--soft)}
+.tl-reach dd{margin:0;font:700 1.2rem/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* look B */
+.tl-file{padding:1.25rem 2rem 1.5rem;overflow:hidden}
+.tl-fn{display:block;color:var(--soft);font:400 .8rem/1.4 ui-monospace,Menlo,monospace;margin-bottom:1rem}
+.tl-doc{position:relative;font:400 1rem/2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tl-doc .tl-scan{left:-2rem;right:-2rem}
+.numbers h2.tl-title{font:700 1.5rem/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:-.01em;margin:0 0 1.5rem}
+.tl-doc h3{font:700 1rem/2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0 0 .75rem}
+.tl-doc p{margin:0;max-width:none}
+.tl-cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);border-top:1px solid var(--rule)}
+.tl-cols>div{padding-top:1.25rem}
+.tl-reachb{border-left:1px solid var(--rule);padding-left:2rem}
+.tl-v{display:inline-block;position:relative;font-weight:700;line-height:1.1;vertical-align:baseline}
+.tl-v>span{display:block}
+.tl-v::after{content:"";position:absolute;left:0;right:0;top:.08em;bottom:.08em;border-radius:2px;background:var(--ghost);opacity:0;transform:translateY(-70%);pointer-events:none}
+.tl-doc p.tl-lead{margin:0 0 1rem;font-size:1.2rem}
+.tl-lead .tl-v{display:block;width:max-content;font:760 clamp(5.5rem,15vw,10rem)/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;letter-spacing:-.03em}
+.tl-after{font-weight:700}
+.tl-second{font-size:1.15rem}
+.tl-second .tl-v{font-size:2.4rem;min-width:3ch;margin:.15rem .25rem .15rem 0}
+.tl-open,.tl-open .tl-v{color:var(--blue)}
+.tl-reachb p{color:var(--soft);padding:.5rem 0}
+.tl-reachb p+p{border-top:1px solid var(--rule)}
+.tl-reachb .tl-v{color:var(--ink);font-size:1.5rem}
+.arm .tl-v::after{opacity:1;transform:none}
+.arm.go .tl-v::after{opacity:0;transform:translateY(-70%);transition:opacity .45s,transform .45s;transition-delay:calc(.25s + var(--i) * .22s)}
+.arm .tl-v>span{opacity:0}
+.arm.go .tl-v>span{opacity:1;transition:opacity .2s;transition-delay:calc(.25s + var(--i) * .22s)}
+.tl-foot{min-height:3.4rem;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+.numbers .tl-stamp{margin:0 0 0 .1rem;border:2px solid var(--ink);border-radius:4px;padding:.4rem .7rem;font:700 .9rem/1.4 ui-monospace,Menlo,monospace;transform:rotate(-1.2deg);width:max-content}
+.arm .tl-stamp{opacity:0}
+.arm.go .tl-stamp{animation:tl-stamp .5s 1.8s both cubic-bezier(.2,.9,.3,1.4)}
+@keyframes tl-stamp{from{opacity:0;transform:rotate(-1.2deg) scale(1.5)}to{opacity:1;transform:rotate(-1.2deg)}}
+html[data-state="empty"] .tl-v::after{opacity:1;transform:none;transition:none}
+html[data-state="empty"] .tl-v>span{visibility:hidden}
+
+@media (max-width:52rem){
+  .tl-card{padding:1rem}
+  .tl-scan{left:-1rem;right:-1rem}
+  .tl-file{padding:1rem 1.1rem 1.25rem}
+  .tl-doc .tl-scan{left:-1.1rem;right:-1.1rem}
+  .tl-reach{grid-template-columns:1fr;gap:.25rem}
+  .numbers .tl-reach .n{margin:0}
+  .tl-legend{font-size:1rem;gap:.4rem 1.25rem}
+  .numbers h2.tl-title{font-size:1.05rem}
+  .tl-cols{grid-template-columns:1fr}
+  .tl-reachb{border-left:0;border-top:1px solid var(--rule);padding-left:0;margin-top:1.25rem}
+  .tl-second{font-size:1rem}
+  .tl-second .tl-v{font-size:2rem}
+  .tl-reachb .tl-v{font-size:1.3rem}
+}
+@media (prefers-reduced-motion:reduce){.tl-scan{display:none}}
 .cant,.install{padding:3rem 0;border-top:1px solid var(--rule)}
 .limits{margin:0 0 1rem;padding:0;list-style:none}
 .limits li{margin:0 0 .9rem;padding-left:1.6rem;position:relative;max-width:38rem}
@@ -151,7 +230,62 @@ footer .row{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center}
 </div>
 </div>
 
-{{NUMBERS}}
+<!-- numbers mock-up -->
+<section class="numbers" id="numbers">
+  <div class="look-a">
+    <h2 class="tl-head"><span class="has">spillproof has found <span class="tl-num">733</span>&nbsp;leaks.</span><span class="none">What spillproof has found</span></h2>
+    <div class="tl-card tl-sheet">
+      <div class="tl-field">
+        <span class="tl-scan" aria-hidden="true"></span>
+        <svg id="tl-bars" role="img" aria-label="733 redaction bars, one for each leak. 690 are black, fixed. 43 are blue outlines, still open."></svg>
+        <p class="tl-nodata none">not enough data yet</p>
+      </div>
+      <ul class="tl-legend has">
+        <li><i class="ink" aria-hidden="true"></i>690 fixed</li>
+        <li class="open"><i aria-hidden="true"></i>43 still open</li>
+      </ul>
+    </div>
+    <div class="tl-reach has">
+      <p class="n">Reach</p>
+      <dl>
+        <div><dt>Repositories protected</dt><dd>412</dd></div>
+        <div><dt>Checks run</dt><dd>58.6k</dd></div>
+        <div><dt>Installs</dt><dd>1.3k</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="look-b">
+    <div class="tl-card tl-file">
+      <span class="tl-fn">TALLY.md, already public</span>
+      <div class="tl-doc">
+        <span class="tl-scan" aria-hidden="true"></span>
+        <h2 class="tl-title"># What spillproof has done</h2>
+        <div class="tl-cols">
+          <div class="tl-leaks">
+            <h3>## Leaks</h3>
+            <p class="tl-lead"><span class="tl-v" data-v="733" style="--i:0"><span>733</span></span> <span class="tl-after">leaks found.</span></p>
+            <p class="tl-second"><span class="tl-v" data-v="690" style="--i:1"><span>690</span></span> of them are fixed.</p>
+            <p class="tl-second tl-open"><span class="tl-v" data-v="43" style="--i:2"><span>43</span></span> are still open.</p>
+          </div>
+          <div class="tl-reachb">
+            <h3>## Reach</h3>
+            <p><span class="tl-v" data-v="412" style="--i:3"><span>412</span></span> repositories are protected.</p>
+            <p><span class="tl-v" data-v="58.6k" style="--i:4"><span>58.6k</span></span> checks have run.</p>
+            <p><span class="tl-v" data-v="1.3k" style="--i:5"><span>1.3k</span></span> installs so far.</p>
+          </div>
+        </div>
+      </div>
+      <div class="tl-foot">
+        <p class="tl-stamp has">PUSH ALLOWED</p>
+        <p class="tl-nodata none">not enough data yet</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="src">Totals from people who chose to share.</p>
+</section>
+<!-- /numbers mock-up -->
 
 <section class="cant">
 <h2>What it cannot know</h2>
@@ -190,6 +324,68 @@ footer .row{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center}
   steps.forEach(function(s){io.observe(s)});
 })();
 </script>
-{{NUMBERS_SCRIPT}}
+<script>
+// numbers mock-up: draws one bar per leak and plays the entrance once.
+(function () {
+  var sec = document.getElementById('numbers'); if (!sec) return;
+  var svg = document.getElementById('tl-bars'), file = sec.querySelector('.tl-file'), root = document.documentElement;
+  var FOUND = 733, OPEN = 43, NS = 'http://www.w3.org/2000/svg';
+  var still = matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window);
+  var openAt = {}, lastW = 0, played = false, io;
+  // open leaks sit evenly through the text, with a small fixed jitter
+  for (var k = 0; k < OPEN; k++) openAt[Math.floor((k + .5) * FOUND / OPEN) + ((k * 7) % 9) - 4] = 1;
+
+  function draw() {
+    var W = Math.floor(svg.parentNode.clientWidth); if (!W || W === lastW) return; lastW = W;
+    var z = W < 500 ? { min: 6, max: 22, h: 7, row: 12, gap: 3 } : W < 800 ? { min: 9, max: 32, h: 9, row: 15, gap: 4 } : { min: 11, max: 38, h: 11, row: 19, gap: 6 };
+    var seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    var i = 0, line = 0, y = 1, left = 5, frag = document.createDocumentFragment();
+    while (i < FOUND) {
+      var g = document.createElementNS(NS, 'g'); g.style.setProperty('--l', line);
+      var last = --left === 0, end = last ? W * (.35 + rnd() * .35) : W, x = 1;
+      while (i < FOUND) {
+        var w = Math.round(z.min + rnd() * (z.max - z.min));
+        if (x + w > end - 1) {
+          var rest = Math.floor(end - 1 - x); if (last || rest < z.min) break; w = rest; // full lines end flush
+        }
+        var r = document.createElementNS(NS, 'rect');
+        r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', z.h); r.setAttribute('rx', 2);
+        if (openAt[i]) r.setAttribute('class', 'o');
+        g.appendChild(r); x += w + z.gap; i++;
+      }
+      frag.appendChild(g); line++; y += z.row;
+      if (last) { y += z.row * .7; left = 4 + Math.floor(rnd() * 4); }
+    }
+    svg.textContent = ''; svg.appendChild(frag);
+    var H = Math.ceil(y - z.row + z.h + 1);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
+    svg.style.setProperty('--step', (1400 / line).toFixed(1) + 'ms');
+  }
+
+  function target() { return root.dataset.look === 'b' ? file : sec.querySelector('.tl-sheet'); }
+  function reset() {
+    svg.classList.remove('arm', 'go'); file.classList.remove('arm', 'go');
+    sec.querySelector('.tl-doc .tl-scan').classList.remove('run');
+    if (io) io.disconnect();
+  }
+  function play() {
+    reset();
+    if (still || root.dataset.state === 'empty') return;
+    var b = root.dataset.look === 'b', el = b ? file : svg;
+    el.classList.add('arm');
+    io = new IntersectionObserver(function (es) {
+      if (!es[0].isIntersecting) return;
+      io.disconnect(); void el.getBoundingClientRect();
+      el.classList.add('go'); if (b) sec.querySelector('.tl-doc .tl-scan').classList.add('run');
+    }, { rootMargin: '0px 0px -30% 0px' });
+    io.observe(target());
+  }
+  function start() { draw(); play(); }
+  addEventListener('mock:change', function () { lastW = 0; start(); });
+  addEventListener('resize', draw);
+  // bar.js runs after this file, so wait for it to set the look and the state
+  addEventListener('DOMContentLoaded', start);
+})();
+</script>
 </body>
 </html>
