@@ -24,10 +24,10 @@ test('the heaviest files go to different parts', () => {
   assert.notEqual(parts.findIndex((p) => p.includes('x')), parts.findIndex((p) => p.includes('y')));
 });
 
-test('the ci workflow runs five parts, the oldest and the newest Node version, and no other job before the one required check', () => {
+test('the ci workflow runs seven parts, the oldest and the newest Node version, and no other job before the one required check', () => {
   const ci = fs.readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  assert.match(ci, /part: \[1, 2, 3, 4, 5\]/);
-  assert.match(ci, /node scripts\/shard\.mjs check 5/);
+  assert.match(ci, /part: \[1, 2, 3, 4, 5, 6, 7\]/);
+  assert.match(ci, /node scripts\/shard\.mjs check 7/);
   assert.match(ci, /node-version: \["20", "26"\]/);
   assert.match(ci, /needs: \[test, versions, example, refuses, stops, push-time, push-time-large\]/);
 });

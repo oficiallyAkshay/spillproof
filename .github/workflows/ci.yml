@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The whole suite, once, on one Node version. It is split into 5 parts that run at the same time (scripts/shard.mjs): each
+  # The whole suite, once, on one Node version. It is split into 7 parts that run at the same time (scripts/shard.mjs): each
   # part runs in its own job, and a part that fails, is cancelled or is missing turns the ci job red.
   test:
     name: test (part ${{ matrix.part }})
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5]
+        part: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,8 +37,8 @@ jobs:
           node-version: "22"
       - uses: ./.github/actions/fast-gitleaks # zizmor: ignore[self-repository] an action of this repository, by its own path
       - name: every test file is in exactly one part
-        run: node scripts/shard.mjs check 5
-      - name: run part ${{ matrix.part }} of 5
+        run: node scripts/shard.mjs check 7
+      - name: run part ${{ matrix.part }} of 7
         env:
           SPILLPROOF_NO_ACTIVITY: "1"
           PART: ${{ matrix.part }}
@@ -52,7 +52,7 @@ jobs:
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./scripts/file-times.mjs --test-reporter-destination=stdout \
             --test-reporter=./scripts/skip-log.mjs --test-reporter-destination="${RUNNER_TEMP}/skips.log" \
-            $(node scripts/shard.mjs list "${PART}" 5)
+            $(node scripts/shard.mjs list "${PART}" 7)
           node scripts/no-skips.mjs "${RUNNER_TEMP}/skips.log"
 
   # The oldest Node version the package allows and the newest one: the scanner finds its planted leaks there, and the command
