@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { runGate } from './gate.mjs';
+import { addAll, runGate } from './gate.mjs';
 import { findingsDir as defFindingsDir, cleanEnv } from './env.mjs';
 import { homeOf as recordHome } from './activity.mjs';
 import { readPrivate, privateToml } from './privaterules.mjs';
@@ -67,13 +67,13 @@ export function runAudit({ target, opts = {}, gh, env = process.env, clone, fetc
   let tmp = null;
   const step = (name, fn) => {
     const i = plan.indexOf(name) + 1;
-    if (state.done[name]) { log(`[${i}/${plan.length}] ${name}: kept from the earlier run`); data[name] = state.done[name].data; all.push(...state.done[name].findings); parts.push({ part: name, state: 'kept' }); return; }
+    if (state.done[name]) { log(`[${i}/${plan.length}] ${name}: kept from the earlier run`); data[name] = state.done[name].data; addAll(all, state.done[name].findings); parts.push({ part: name, state: 'kept' }); return; }
     log(`[${i}/${plan.length}] ${name}`);
     const r = fn();
     const bad = r.unreadable || [];
     for (const why of bad) unreadable.push({ part: name, why });
     data[name] = r.data;
-    all.push(...r.findings);
+    addAll(all, r.findings);
     parts.push({ part: name, state: bad.length ? 'not read' : 'read' });
     // A part with a part not read is not marked done: a later run reads it again.
     if (!bad.length) { state.done[name] = { findings: r.findings, data: r.data }; save(); }
@@ -170,7 +170,7 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
       if (l.why) { unreadable.push(l.why); continue; }
       const texts = l.items.filter(([, b]) => b).map(([id, b]) => [`review:${n}:${id}`, String(b)]);
       for (const [w, x] of texts) images.push(...urlsOf(w, x));
-      const r = readTexts(texts); findings.push(...r.findings); unreadable.push(...r.unreadable);
+      const r = readTexts(texts); addAll(findings, r.findings); unreadable.push(...r.unreadable);
     }
     return { findings, unreadable: [...new Set(unreadable)], data: { images } };
   });

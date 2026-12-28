@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { ROOT } from '../src/selfcheck.mjs';
 import { runAudit, auditLines, parseTarget } from '../src/audit.mjs';
 import { readFiles, scanPrint } from '../src/asset.mjs';
+import { addAll } from '../src/gate.mjs';
 import { mk, sh, GIT_ENV, fixturePack } from './helpers.mjs';
 
 const ADDR = ['192', '168', '7', '9'].join('.');
@@ -308,4 +309,17 @@ test('new rules, a new private list or a line cut short make the files be read a
   assert.equal(scanPrint({ extraToml: 'a' }), scanPrint({ extraToml: 'a' }));
   const rule = path.join(dir, 'r.toml'); fs.writeFileSync(rule, '1'); const before = scanPrint({ files: [rule] }); fs.writeFileSync(rule, '2');
   assert.notEqual(scanPrint({ files: [rule] }), before);
+});
+
+test('an audit with more finds than a call can take as arguments ends with its count', () => {
+  const dir = mk('audit-many-'); const N = 200000;
+  const findings = Array.from({ length: N }, () => ({ rule: 'private-ip', file: 'release:v1:asset:a.zip' }));
+  const read = (over) => { const r = runAudit({ target: 'o/r', gh: fakeGh(), clone: cloneOf(cleanRepo()), fetchBytes: () => null, env, findingsDir: dir, ...over }); return r.findings.reduce((n, f) => n + f.count, 0); };
+  assert.equal(read(), 0);
+  // The finds of a part that an earlier run finished join the list the same way as those of a part read now.
+  const parts = ['files-and-history', 'issues', 'comments', 'review-comments', 'reviews', 'commit-comments', 'images'];
+  const done = Object.fromEntries([...parts.map((p) => [p, { findings: [], data: { images: [] } }]), ['releases', { findings, data: { images: [] } }]]);
+  fs.writeFileSync(path.join(dir, `audit-${crypto.createHash('sha1').update('o/r').digest('hex').slice(0, 12)}.json`), JSON.stringify({ done }));
+  assert.equal(read({ resume: true }), N);
+  const list = []; addAll(list, findings); assert.equal(list.length, N);
 });

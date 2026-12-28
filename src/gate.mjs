@@ -22,6 +22,9 @@ import { loadPolicy, pathAllowed, withPackageAllow } from './policy.mjs';
 
 const MAX_TEXT = 5 * 1024 * 1024;
 
+// Adds one by one: `push(...more)` passes each entry as an argument, and a list of about 120,000 overflows the call stack.
+export const addAll = (list, more) => { for (const x of more) list.push(x); };
+
 export function runGate(target, opts = {}) {
   const dir = path.resolve(target);
   const notes = []; const findings = [];
@@ -103,7 +106,7 @@ export function runGate(target, opts = {}) {
     if (hist.fault) { findings.push(unreadable('history-changes')); notes.push(`history: ${hist.fault}`); }
   }
   const gl = runGitleaks({ dir, isGit, findingsDir: outDir, runId, extraToml, limit: dedup, history: dedup ? (hist.fault ? {} : hist) : undefined });
-  findings.push(...gl.findings);
+  addAll(findings, gl.findings);
 
   // file set: tree files plus anything that would ship
   const all = walk(dir);
@@ -143,7 +146,7 @@ export function runGate(target, opts = {}) {
     // The commit log and the tags are read once, for the identity check and the text scan.
     const commits = readCommits(dir); const tags = tagObjects(dir);
     const id = checkIdentities(dir, { names: opts.allowedNames, emails: opts.allowedEmails, skipCommits: repo.commitAllow, commits, tags });
-    findings.push(...id.findings);
+    addAll(findings, id.findings);
     // A history read that fails is a history-unreadable finding, never a skip.
     // Nothing here is read from diff text by prefix: commits and messages come NUL-separated (a message cannot hold NUL),
     // paths come from `diff-tree --raw -z` (never quoted; -m diffs a merge against each parent, so merge-only text is read), and a file's diff is its blocks of the same call's patch, where every line after the
@@ -207,7 +210,7 @@ export function runGate(target, opts = {}) {
     }
     // gitleaks does not read commit messages or tag messages: its rules meet them as plain text.
     const msgTexts = [...(commits || []).map(({ sha, body }) => [`commit:${sha.slice(0, 8)}`, body]), ...tags.filter((t) => !t.unreadable).map((t) => [`tag:${t.oid.slice(0, 8)}`, t.message])];
-    if (msgTexts.length) { const tf = textFindings(msgTexts, process.env, extraToml); if (tf.fault) notes.push(tf.fault); else findings.push(...tf.findings); }
+    if (msgTexts.length) { const tf = textFindings(msgTexts, process.env, extraToml); if (tf.fault) notes.push(tf.fault); else addAll(findings, tf.findings); }
     if (!dedup) {
       const blobs = readBlobs(dir, [...new Set(pending.map((p) => p[2]))]);
       for (const [id, file, oid, pathOnly] of pending) checkHistoryBlob(id, file, blobs.get(oid), pathOnly);
@@ -241,7 +244,7 @@ export function runGate(target, opts = {}) {
     for (const t of tags) if (!t.unreadable) t.message.split('\n').forEach((l, i) => scanLine(`tag:${t.oid.slice(0, 8)}`, i + 1, l));
   } else notes.push('not a git repo: history checks skipped');
   // gitleaks does not read file names: the private list meets them as plain text.
-  if (extraToml) { const nf = textFindings(nameTexts, process.env, extraToml); if (nf.fault) notes.push(nf.fault); else findings.push(...nf.findings); }
+  if (extraToml) { const nf = textFindings(nameTexts, process.env, extraToml); if (nf.fault) notes.push(nf.fault); else addAll(findings, nf.findings); }
 
   // dedupe, sort, persist the full private record
   const seen = new Set(); const dedupAll = [];
