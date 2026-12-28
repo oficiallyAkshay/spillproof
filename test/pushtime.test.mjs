@@ -21,6 +21,9 @@ test('the ci workflow runs a step named push-time in the job the required check 
   assert.match(yml, /run: node scripts\/pushtime\.mjs/);
   // The gate's own list: other jobs may join it, and push-time stays in it.
   assert.match(yml, /\n  ci:\n    needs: \[[^\]]*\bpush-time\b[^\]]*\]/);
+  assert.match(yml, /\n  ci:\n    needs: \[[^\]]*\bpush-time-large\b[^\]]*\]/);
+  // The two jobs time every shape once between them.
+  assert.deepEqual([...yml.matchAll(/--shapes (\S+)/g)].flatMap((m) => m[1].split(',')).sort(), [...SHAPES].sort());
 });
 
 test('fewer than 5 runs is refused', async () => {
