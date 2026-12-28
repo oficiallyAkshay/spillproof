@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../src/selfcheck.mjs';
 import { mk } from './helpers.mjs';
+import { newestPublished } from '../scripts/release-due.mjs';
 
 const SCRIPT = path.join(ROOT, 'scripts', 'npm-mac.mjs');
 const run = (args, env = {}) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: ROOT, encoding: 'utf8', timeout: 120000, env: { PATH: process.env.PATH, HOME: mk('npm-mac-home-'), ...env } });
@@ -75,4 +76,12 @@ test('npm-linux: the ci workflow runs it as one named step on a Linux runner wit
   assert.match(job[1], /runs-on: ubuntu-/);
   assert.match(job[1], /- name: npm-linux\n\s+run: node scripts\/npm-linux\.mjs\b(?!.*--tarball)/);
   assert.doesNotMatch(ci.slice(ci.indexOf('  ci:\n')), /npm-linux/);
+});
+
+test('npm-mac: the version tested is the newest plain version npm holds, never one the release has not published', () => {
+  assert.equal(newestPublished(['0.0.0-stage', '0.0.1', '0.3.3', '0.3.10', '0.3.4-rc.1']), '0.3.10');
+  assert.equal(newestPublished(['0.0.0-stage']), null);
+  assert.equal(newestPublished([]), null);
+  const src = fs.readFileSync(SCRIPT, 'utf8');
+  assert.doesNotMatch(src, /decideHere/);
 });

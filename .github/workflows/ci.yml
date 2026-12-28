@@ -292,8 +292,8 @@ jobs:
       - run: echo "a release is due when this pull request merges"
 
   # A clean Mac takes the package from npm (not from this checkout), builds a private list from the words of its own clones and sees one
-  # made-up leak refused before a push (scripts/npm-mac.mjs). It runs on main only, after the release has put the version on npm, and waits
-  # up to 15 minutes for the registry to hold it. It is not part of the required `ci` check below: a pull request holds a version that
+  # made-up leak refused before a push (scripts/npm-mac.mjs). It runs on main only and tests the newest version npm holds (the release
+  # runs beside it, so the version of this commit may not be there yet). It is not part of the required `ci` check below: a pull request holds a version that
   # npm does not have yet.
   npm-mac:
     if: github.event_name == 'push'
@@ -321,8 +321,8 @@ jobs:
         run: node scripts/npm-mac.mjs
 
   # A clean Linux machine takes the package from npm (not from this checkout), builds a private list from the words of two sample clones
-  # and sees one made-up leak refused before a push (scripts/npm-linux.mjs, the same check as npm-mac). It runs on main only, after the
-  # release has put the version on npm, and its log holds that version. It is not part of the required `ci` check below.
+  # and sees one made-up leak refused before a push (scripts/npm-linux.mjs, the same check as npm-mac). It runs on main only, tests the newest
+  # version npm holds, and its log holds that version. It is not part of the required `ci` check below.
   npm-linux:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
