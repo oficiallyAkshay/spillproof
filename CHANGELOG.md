@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A release no longer runs the tests again. It publishes only code that the required `ci` job passed: at once when the pull request tested exactly the merged code, else after the ci run of the commit (`scripts/ci-passed.mjs`; the tests are in `test/ci-passed.test.mjs`). CI runs the suite in 5 parts, the Node version checks and the stop checks use the gitleaks that starts fast, and the push times are measured in two jobs. No check is dropped.
+- A release no longer runs the tests again. It publishes only code that the required `ci` job passed: at once when the pull request tested exactly the merged code, else after the ci run of the commit (`scripts/ci-passed.mjs`; the tests are in `test/ci-passed.test.mjs`). CI runs the suite in 7 parts, the Node version checks and the stop checks use the gitleaks that starts fast, and the push times are measured in two jobs. No check is dropped.
 - The website's numbers block with no data shows faded bars and one "not enough data yet", with no list under it. A number the totals file does not hold is hidden with its label. The tests are in `test/site.test.mjs`.
 - Settings files of common tools pass by their name: `.jsonc` files (for example `knip.jsonc`) and `.jscpd.json`. What they hold is read like any other file. The test is in `test/gate.test.mjs`.
 - The full scan reads a file up to 16 MB. Until now a file over 5 MB was refused unread as `file-too-large`. The test is in `test/gate.test.mjs`.
