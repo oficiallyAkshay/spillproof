@@ -3,14 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathAllowed } from './policy.mjs';
 
-const CODE = 'js mjs cjs ts tsx jsx mts cts json py sh bash zsh go rs rb java kt swift c h cc cpp hpp css scss html htm vue svelte php lua pl ex exs'.split(' ');
+const CODE = 'js mjs cjs ts tsx jsx mts cts json jsonc py sh bash zsh go rs rb java kt swift c h cc cpp hpp css scss html htm vue svelte php lua pl ex exs'.split(' ');
 const DOCS = 'md mdx txt rst adoc'.split(' ');
 const CONF = 'yml yaml toml'.split(' ');
 const IMG = 'png jpg jpeg gif svg webp'.split(' ');
 const ALLOWED_EXT = new Set([...CODE, ...DOCS, ...CONF, ...IMG]);
 const SECRET_EXT = new Set('pem key p12 pfx crt cer der jks keystore kdbx env pub asc gpg ppk'.split(' '));
 const NAMED = /^(README|LICENSE|LICENCE|COPYING|NOTICE|CONTRIBUTING|CODE_OF_CONDUCT|SECURITY|CHANGELOG|AGENTS)(\.[A-Za-z0-9]+)?$/;
-const ALLOWED_NAMES = new Set(['Makefile', 'Dockerfile', 'package-lock.json', '.gitlab-ci.yml', '.travis.yml']);
+const ALLOWED_NAMES = new Set(['Makefile', 'Dockerfile', 'package-lock.json', '.gitlab-ci.yml', '.travis.yml', '.jscpd.json']);
 const ALLOWED_DOTDIRS = new Set(['.github', '.circleci']);
 const OTHER_LOCKS = new Set(['yarn.lock', 'pnpm-lock.yaml', 'Pipfile.lock', 'poetry.lock', 'Gemfile.lock', 'Cargo.lock', 'composer.lock', 'go.sum', 'bun.lockb', 'bun.lock', 'uv.lock', 'mix.lock', 'Podfile.lock', 'pubspec.lock', 'packages.lock.json']);
 export const DEFAULT_DENY_DIRS = ['private', 'secret', 'secrets', 'client', 'clients', 'customer', 'customers', 'personal', 'dump', 'dumps', 'backup', 'backups', 'tmp', 'node_modules'];
