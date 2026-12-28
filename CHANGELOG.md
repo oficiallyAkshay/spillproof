@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Settings files of common tools pass by their name: `.jsonc` files (for example `knip.jsonc`) and `.jscpd.json`. What they hold is read like any other file. The test is in `test/gate.test.mjs`.
+- The full scan reads a file up to 16 MB. Until now a file over 5 MB was refused unread as `file-too-large`. The test is in `test/gate.test.mjs`.
 - An audit of a repository with very many finds ends with its count. From about 120,000 finds in one part, for example many releases that each hold the same files, it stopped with "Maximum call stack size exceeded" and gave no result. The test is in `test/audit.test.mjs`.
 
 - An audit reads each release file once. The same content under the same name is not downloaded or scanned again, in one run or the next, and its finds still count for each release. New rules, another gitleaks or a changed private list make every file be read again. A repository with 15,881 release files has 2,453 different ones. The tests are in `test/audit.test.mjs`.

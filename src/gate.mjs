@@ -20,7 +20,7 @@ import { nameRule, bytesRule, textRule } from './exports.mjs';
 import { splitFindings } from './packs.mjs';
 import { loadPolicy, pathAllowed, withPackageAllow } from './policy.mjs';
 
-const MAX_TEXT = 5 * 1024 * 1024;
+const MAX_TEXT = 16 * 1024 * 1024;
 
 // Adds one by one: `push(...more)` passes each entry as an argument, and a list of about 120,000 overflows the call stack.
 export const addAll = (list, more) => { for (const x of more) list.push(x); };

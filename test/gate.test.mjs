@@ -138,6 +138,18 @@ test('identity: a trailer with a non-allowed name and an allowed email is flagge
   assert.ok(runGate(t, gateOpts()).findings.some((f) => f.rule === 'identity-trailer'));
 });
 
+test('settings files with comments pass by name and are read; a file up to 16 MB is read, a larger one is refused', () => {
+  const dir = candidate([CLEAN], { git: false }); const addr = ['192', '168', '7', '9'].join('.');
+  const write = (f, t) => fs.writeFileSync(path.join(dir, f), t);
+  write('knip.jsonc', '{ "entry": [] } // the entry files\n'); write('.jscpd.json', '{}\n'); write('tool.jsonc', `{ "host": "${addr}" }\n`);
+  const line = 'const a = 1;\n';
+  write('big.mjs', line.repeat(500000) + `const h = "${addr}";\n`); write('huge.mjs', line.repeat(1400000));
+  const res = runGate(dir, gateOpts());
+  const by = (f) => res.findings.filter((x) => x.file === f).map((x) => x.rule);
+  assert.deepEqual([by('knip.jsonc'), by('.jscpd.json'), by('huge.mjs')], [[], [], ['file-too-large']]);
+  assert.ok(by('tool.jsonc').length && by('big.mjs').length && !by('big.mjs').includes('file-too-large'));
+});
+
 test('allowlist rules: dotfiles, secrets, other lockfiles, binaries, unknown types', () => {
   const dir = candidate([CLEAN], { git: false });
   for (const f of ['.DS_Store', '.npmrc', 'cert.pem', 'server.key', 'dump.sql', 'yarn.lock', 'blob.bin', 'data.csv', 'secrets/a.md']) {
