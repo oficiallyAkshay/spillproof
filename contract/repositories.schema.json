@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spillproof.invalid/contract/repositories.schema.json",
+  "title": "repositories",
+  "description": "Each repository with its state, last check and find counts.",
+  "type": "object",
+  "required": ["contract_version", "generated_at", "totals", "repositories"],
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": { "$ref": "common.schema.json#/$defs/version" },
+    "generated_at": { "$ref": "common.schema.json#/$defs/time" },
+    "totals": {
+      "type": "object",
+      "required": ["repositories", "by_state"],
+      "additionalProperties": false,
+      "properties": {
+        "repositories": { "$ref": "common.schema.json#/$defs/count" },
+        "by_state": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["state", "count"],
+            "additionalProperties": false,
+            "properties": {
+              "state": { "$ref": "common.schema.json#/$defs/repo_state" },
+              "count": { "$ref": "common.schema.json#/$defs/count" }
+            }
+          }
+        }
+      }
+    },
+    "repositories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "state", "last_check", "finds"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "$ref": "common.schema.json#/$defs/repo_name" },
+          "state": { "$ref": "common.schema.json#/$defs/repo_state" },
+          "last_check": { "$ref": "common.schema.json#/$defs/time_or_unknown" },
+          "finds": { "$ref": "common.schema.json#/$defs/finds" }
+        }
+      }
+    }
+  }
+}
