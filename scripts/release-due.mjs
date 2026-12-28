@@ -25,6 +25,12 @@ export function newestTag(tags) {
   });
 }
 
+// The newest plain x.y.z version of a list of published versions (a stage version such as 0.0.0-stage is left out), or null.
+export function newestPublished(versions) {
+  const tag = newestTag((versions || []).filter((v) => typeof v === 'string').map((v) => `v${v}`));
+  return tag ? tag.slice(1) : null;
+}
+
 export const nextTag = (tag) => {
   const [a, b, c] = tag ? parts(tag) : [0, 0, 0];
   return `v${a}.${b}.${c + 1}`;

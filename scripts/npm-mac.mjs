@@ -1,8 +1,8 @@
 // The `npm-mac` step of ci, on a Mac runner: a clean machine takes the package from npm (not from the checkout), builds a private
 // list from the words of its own clones, and a push with one made-up leak is refused before it leaves the machine.
 //   node scripts/npm-mac.mjs [--version <x.y.z>] [--wait-minutes <n>] [--tarball <file>] [--no-hook]
-// Without --tarball the package is `spillproof@<version>` from the npm registry (the version of the release, by default: the next tag while a release is due, else the newest tag), after a wait
-// of up to --wait-minutes (default 15) for the registry to hold it, and its provenance record must exist. --tarball is for the tests
+// Without --tarball the package is `spillproof@<version>` from the npm registry (by default the newest version npm holds, so a release that has not published yet never fails this step; with --version, after a wait
+// of up to --wait-minutes, default 15, for the registry to hold it), and its provenance record must exist. --tarball is for the tests
 // only: it installs a file in place of the registry. --no-hook skips the hook install, so the step must fail (a test of the step itself).
 // Every line it prints starts with `npm-mac: ` (`npm-linux: ` when started by npm-linux.mjs); the last one is PASS or FAIL. Nothing prints a matched word.
 import fs from 'node:fs';
@@ -10,16 +10,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decideHere } from './release-due.mjs';
+import { newestPublished } from './release-due.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const opt = (name) => { const i = argv.indexOf(name); return i < 0 ? null : argv[i + 1]; };
 const tarball = opt('--tarball');
-// The version on npm is the release tag's: the next one while a release is due, else the newest one (the release workflow stamps it).
-const released = () => { const d = decideHere(); return (d.due ? d.next : d.tag).replace(/^v/, ''); };
-const version = opt('--version') || (tarball ? '0.0.0' : released());
-const waitMinutes = Number(opt('--wait-minutes') ?? 15);
+// The release workflow runs beside this job on a push to main, so the version of this commit may not be on npm yet. By default the job
+// tests the newest version that npm holds; a failed read of the registry, or no version on it, still fails the step.
+// --version names one version, and then the job waits up to --wait-minutes (default 15) for the registry to hold it.
+const waitMinutes = Number(opt('--wait-minutes') ?? (opt('--version') ? 15 : 0));
 // npm-linux.mjs runs this same file under its own name, so the Linux step prints its own lines.
 const name = opt('--name') || 'npm-mac';
 const say = (t) => console.log(`${name}: ${t}`);
@@ -34,7 +34,16 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 
 // 1. The package from npm, with its provenance record.
 let spec = tarball;
+let version = opt('--version') || '0.0.0';
 if (!spec) {
+  if (!opt('--version')) {
+    const all = npm(['view', 'spillproof', 'versions', '--json']);
+    let list = null;
+    try { list = JSON.parse(all.stdout); } catch { /* handled below */ }
+    if (typeof list === 'string') list = [list];
+    version = all.status === 0 && Array.isArray(list) ? newestPublished(list) : null;
+    if (!version) fail('could not read a published version from the npm registry');
+  }
   spec = `spillproof@${version}`;
   const until = Date.now() + waitMinutes * 60000;
   let seen = false;
