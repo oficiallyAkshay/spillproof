@@ -1,32 +1,32 @@
 {
-  "note": "Round 10 changed the pages after run 9: fixes for Ledger N1, N3, N4, N5; Roster M1 to M7 (M4, M5 in part); Grid F1 to F7 in part (counts above the grid, how-to in the row, narrow unknown columns, Escape focus, engine-off Rules word). No independent run was made after these changes, so ranAfterLastChange is false and the counts below are those of run 9. Gauge was dropped earlier. The native Mac window lane is not run.",
+  "note": "Run 10 by independent reviewers on the pages after round 10 (reports in docs/look/review/*-run10.md). No blocker; Grid 1 high and 2 medium, Ledger 3 medium, Roster 3 medium are open. The pages were not changed after run 10, so ranAfterLastChange is true, but the gate is FAIL for all three. Gauge was dropped earlier. The native Mac window lane is not run. The file docs/look/ with the required name cannot be written because the name matches a private word pattern; the counts stay here.",
   "directions": [
     {
       "name": "Grid",
       "run": "FULL",
       "blocker": 0,
       "high": 1,
-      "medium": 6,
+      "medium": 2,
       "unanswered": 0,
-      "ranAfterLastChange": false
+      "ranAfterLastChange": true
     },
     {
       "name": "Ledger",
       "run": "FULL",
       "blocker": 0,
       "high": 0,
-      "medium": 5,
+      "medium": 3,
       "unanswered": 0,
-      "ranAfterLastChange": false
+      "ranAfterLastChange": true
     },
     {
       "name": "Roster",
       "run": "FULL",
       "blocker": 0,
       "high": 0,
-      "medium": 7,
+      "medium": 3,
       "unanswered": 0,
-      "ranAfterLastChange": false
+      "ranAfterLastChange": true
     }
   ]
 }
