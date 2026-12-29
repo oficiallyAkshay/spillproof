@@ -254,7 +254,7 @@ export function runGate(target, opts = {}) {
   const { stop: out, warn: warnings } = splitFindings(dedupAll, repo.packsOff);
   out.sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line);
   const record = path.join(outDir, `${runId}-gate.json`);
-  fs.writeFileSync(record, JSON.stringify({ target: dir, findings: out, warnings, notes, gitleaksReports: gl.raw }, null, 2), { mode: 0o600 });
+  fs.writeFileSync(record, JSON.stringify({ target: dir, findings: out, warnings, notes }, null, 2), { mode: 0o600 });
   fs.chmodSync(record, 0o600);
   const head = isGit ? git(dir, ['rev-parse', 'HEAD']) : null;
   const commit = head && head.status === 0 ? head.stdout.trim() : null;
