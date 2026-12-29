@@ -116,7 +116,7 @@ function inspector(d, ui) {
   const kinds = r.finds.by_kind.length ? `<p class="kt">${r.finds.by_kind.map((k) => `<span class="tag">${esc(KIND[k.kind])} <span class="num">${k.count}</span></span>`).join(" ")}</p>` : "";
   const note = r.state === "unreadable" ? `<p class="note warn"><b>Spillproof cannot read this repository.</b> It is not counted as clear. ${nextControl("grant_read_access")}</p>`
     : r.state === "not_checked" ? `<p class="note">This repository has not been checked yet. Check all now includes it.</p>` : "";
-  return `<div class="insp"><header class="ph"><h1 class="t plain">${esc(r.name)}</h1><p>${repoTag(r.state)}</p></header>
+  return `<div class="insp"><header class="ph"><h1 class="t plain" title="${esc(r.name)}">${esc(r.name)}</h1><p>${repoTag(r.state)}</p></header>
     ${note}${leakBlock ? `<section class="sec"><h2>Open now</h2>${leakBlock}</section>` : ""}
     <dl class="kv"><dt>Last check</dt><dd class="num">${r.last_check.value ? esc(fmtAgo(d.status ? d.status.generated_at : r.last_check.value, r.last_check.value)) : unk(r.last_check.unknown_reason)}</dd>
       <dt>Leaks found</dt><dd>${r.finds.total == null ? unk(r.finds.unknown_reason) : `<span class="num">${r.finds.total}</span>`}</dd></dl>
@@ -130,7 +130,7 @@ function repoList(d, ui) {
   const cur = (reps.find((x) => x.name === ui.repo) || firstToLook(reps)).name;
   // For a repository not checked or not readable the State tag says why; the other cells just read Unknown.
   const blank = (r) => r.state === "not_checked" || r.state === "unreadable";
-  const rows = reps.map((r) => `<tr class="${r.name === cur ? "sel" : ""}"><td><button class="link rowlink" data-repo="${esc(r.name)}" ${r.name === cur ? 'aria-current="true"' : ""}>${esc(r.name)}</button></td><td>${repoTag(r.state)}</td><td class="num quiet nw hide-s">${blank(r) ? unk() : r.last_check.value ? esc(fmtAgo(d.status ? d.status.generated_at : r.last_check.value, r.last_check.value)) : unk(r.last_check.unknown_reason)}</td><td class="nw">${blank(r) ? unk() : r.finds.total == null ? unk(r.finds.unknown_reason) : `<span class="num">${r.finds.total}</span>`}</td></tr>`).join("");
+  const rows = reps.map((r) => `<tr class="${r.name === cur ? "sel" : ""}"><td><button class="link rowlink" title="${esc(r.name)}" data-repo="${esc(r.name)}" ${r.name === cur ? 'aria-current="true"' : ""}>${esc(r.name)}</button></td><td>${repoTag(r.state)}</td><td class="num quiet nw hide-s">${blank(r) ? unk() : r.last_check.value ? esc(fmtAgo(d.status ? d.status.generated_at : r.last_check.value, r.last_check.value)) : unk(r.last_check.unknown_reason)}</td><td class="nw">${blank(r) ? unk() : r.finds.total == null ? unk(r.finds.unknown_reason) : `<span class="num">${r.finds.total}</span>`}</td></tr>`).join("");
   return `<div class="two"><div class="pane list"><table class="tbl"><thead><tr><th>Repository <span class="quiet num">${d.repositories.totals.repositories}</span></th><th>State</th><th class="hide-s">Checked</th><th>Finds</th></tr></thead><tbody>${rows}</tbody></table></div>${inspector(d, ui)}</div>`;
 }
 
