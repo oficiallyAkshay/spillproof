@@ -58,18 +58,6 @@ function strip(d) {
   return `${cov}<div class="strip-wrap"><ol class="strip${runs.length < 3 ? " few" : ""}" aria-label="Leaks found by each check, one slot for each day, oldest first">${slots}</ol></div>`;
 }
 
-// Home draws the checks once, as the chart. The same checks as a table sit behind "All checks".
-function history(d) {
-  const runs = d.runs.runs;
-  if (!runs.length) return `<p class="empty-note">No checks yet. Check all now runs the first one.</p>`;
-  const rows = runs.map((r) => `<tr>
-      <td class="num">${esc(fmtDay(r.started_at))} <span class="quiet">${esc(clockShort(r.started_at))}</span></td>
-      <td>${outcomeTag(r.outcome)}</td><td class="quiet hide-s" title="${esc(SCOPE[r.scope] || r.scope)}">${esc(SCOPE_SHORT[r.scope] || SCOPE[r.scope] || r.scope)}</td>
-      <td class="num hide-s">${r.repositories_checked.value == null ? unk(r.repositories_checked.unknown_reason) : r.repositories_checked.value}</td>
-      <td class="num">${r.finds.total == null ? "<span class=\"quiet\">Unknown</span>" : r.finds.total}</td></tr>`).join("");
-  return `${strip(d)}<details class="all-checks"><summary>All checks</summary><table class="tbl"><thead><tr><th>Checked <span class="zone">(${esc(zoneLabel(runs[0].started_at))})</span></th><th>Result</th><th class="hide-s">Scope</th><th class="hide-s">Repos</th><th>Found</th></tr></thead><tbody>${rows}</tbody></table></details>`;
-}
-
 function openCards(d) {
   const open = d.status.open_leaks;
   if (!open.length) return "";
@@ -84,7 +72,7 @@ function needsLook(d) {
 
 function home(d) {
   const st = d.status;
-  if (!st && d.error) return `<div class="pane">${errorBanner(d)}</div>`;
+  if (!st && d.error) return `<div class="pane"><h1 class="say unknown">${esc(sayHeadline(d).text)}</h1>${errorBanner(d)}</div>`;
   const known = st && ["yes", "no"].includes(st.leaking_now.state);
   const sh = sayHeadline(d), h1 = `<h1 class="say ${sh.tone}">${esc(sh.text)}</h1>`;
   const t = known ? st.totals : null;
@@ -93,7 +81,7 @@ function home(d) {
   if (none) return `<div class="pane">${h1}<p class="lede-big">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const reps = d.repositories.repositories;
   const tile = (n, label) => `<div class="tile"><b class="num">${n}</b><span>${esc(label)}</span></div>`;
-  const tiles = `<div class="tiles">${tile(d.repositories.totals.repositories, d.repositories.totals.repositories === 1 ? "repository watched" : "repositories watched")}${tile(t.runs, t.runs === 1 ? "check run" : "checks run")}${tile(t.leaks_found, t.leaks_found === 1 ? "leak found" : "leaks found")}${tile(headline(d).open, "open now")}</div>`;
+  const tiles = `<div class="tiles">${tile(d.repositories.totals.repositories, d.repositories.totals.repositories === 1 ? "repository watched" : "repositories watched")}${tile(t.runs, t.runs === 1 ? "check run" : "checks run")}${tile(t.leaks_found, t.leaks_found === 1 ? "leak found" : "leaks found")}${tile(openSplit(d).confirmed.length, openSplit(d).confirmed.length === 1 ? "leak open now" : "leaks open now")}</div>`;
   const un = new Set(openSplit(d).unconfirmed.map((l) => l.repository));
   const row = (r) => {
     const leaks = openLeaksOf(d, r.name);
@@ -105,7 +93,7 @@ function home(d) {
   const ordered = reps.slice().sort((x, y) => (y.state === "leak_open") - (x.state === "leak_open") || (y.state === "unreadable") - (x.state === "unreadable"));
   return `${h1}${tiles}<div class="cols2">
     <section class="colA"><h2>Repositories <span class="quiet">· leaks found in the last check</span></h2><ul class="rrs">${ordered.map(row).join("")}</ul>${reportLine(d)}</section>
-    <section class="colB"><h2>Checks, newest first <span class="quiet">· ${esc(fmtRange(st.range))}</span></h2>${log(d)}</section></div>`;
+    <section class="colB"><h2>Checks, newest first <span class="quiet">· ${esc(fmtRange(st.range))}</span></h2>${d.runs.runs.length ? strip(d) : ""}${log(d)}</section></div>`;
 }
 
 function log(d) {
@@ -122,7 +110,8 @@ function inspector(d, ui) {
   if (!r && d.error) return `<div class="pane"><header class="ph"><h1 class="t unknown">Engine not running</h1></header>${errorBanner(d)}</div>`;
   if (!r) return `<div class="pane"><header class="ph"><h1 class="t unknown">Nothing is watched yet</h1><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></header></div>`;
   const leaks = openLeaksOf(d, r.name);
-  const leakBlock = leaks.map((l) => `<div class="lrow"><span><b>${esc(KIND[l.kind])}</b> <span class="quiet num">Open ${esc(fmtAge(l.age_ms))}</span></span><span class="act">${nextControl(l.next_step)}</span></div>`).join("");
+  const unc = ["unreadable", "not_checked"].includes(r.state);
+  const leakBlock = leaks.map((l) => `<div class="lrow"><span><b>${esc(KIND[l.kind])}</b> <span class="quiet num">Open ${esc(fmtAge(l.age_ms))}</span>${unc ? ` <span class="rr-unc">Not confirmed: the last check could not read it.</span>` : ""}</span><span class="act">${nextControl(unc ? "grant_read_access" : l.next_step)}</span></div>`).join("");
   const kinds = r.finds.by_kind.length ? `<p class="kt">${r.finds.by_kind.map((k) => `<span class="tag">${esc(KIND[k.kind])} <span class="num">${k.count}</span></span>`).join(" ")}</p>` : "";
   const note = r.state === "unreadable" ? `<p class="note warn"><b>Spillproof cannot read this repository.</b> It is not counted as clear. ${nextControl("grant_read_access")}</p>`
     : r.state === "not_checked" ? `<p class="note">This repository has not been checked yet. Check all now includes it.</p>` : "";
@@ -165,8 +154,10 @@ export function window(d, ui) {
 export function menuPanel(d, ui) {
   const s = sayHeadline(d);
   const reps = d.repositories ? d.repositories.repositories : [];
-  const rows = reps.map((r) => `<li><button class="mp-row" data-repo="${esc(r.name)}"><span>${esc(r.name)}</span>${repoTag(r.state)}</button></li>`).join("");
-  const lk = (d.status && d.status.open_leaks || []).map((l) => `<li class="mp-leak"><button class="mp-row" data-repo="${esc(l.repository)}"><b>${esc(l.repository)}</b><span class="quiet">${esc(KIND[l.kind])} · open ${esc(fmtAge(l.age_ms))}</span><span class="mp-next">${esc(NEXT_STEP[l.next_step])}</span></button></li>`).join("");
+  const openNames = new Set((d.status && d.status.open_leaks || []).map((l) => l.repository));
+  const un = new Set(openSplit(d).unconfirmed.map((l) => l.repository));
+  const rows = reps.filter((r) => !openNames.has(r.name)).map((r) => `<li><button class="mp-row" data-repo="${esc(r.name)}"><span>${esc(r.name)}</span>${repoTag(r.state)}</button></li>`).join("");
+  const lk = (d.status && d.status.open_leaks || []).map((l) => `<li class="mp-leak"><button class="mp-row" data-repo="${esc(l.repository)}"><b>${esc(l.repository)}</b><span class="quiet">${esc(KIND[l.kind])} · open ${esc(fmtAge(l.age_ms))}</span>${un.has(l.repository) ? `<span class="rr-unc">Not confirmed: not read</span>` : ""}<span class="mp-next">${esc(NEXT_STEP[un.has(l.repository) ? "grant_read_access" : l.next_step])}</span></button></li>`).join("");
   return `<div class="mp"><b class="mp-t ${s.tone}">${esc(s.text)}</b>${errorBanner(d)}
     ${lk ? `<ul class="mp-list mp-leaks">${lk}</ul>` : ""}${rows ? `<ul class="mp-list">${rows}</ul>` : ""}
     <div class="mp-actions">${checkControl(d, ui)}</div></div>`;

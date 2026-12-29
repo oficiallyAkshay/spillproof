@@ -62,9 +62,9 @@ function conflictNote(d) {
 }
 
 function home(d, ui) {
-  if (d.error && !d.status) return `<div class="pad">${errorBanner(d)}</div>`;
-  if (!stateOk(d)) return `<div class="pad"><p class="big">Nothing recorded yet.</p><p class="quiet">Check all now writes the first record.</p></div>`;
-  if (!d.repositories || !d.repositories.totals.repositories) return `<div class="pad"><p class="big">Nothing is watched yet.</p><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
+  if (d.error && !d.status) return `<div class="pad"><h1 class="big">${esc(sayHeadline(d).text)}</h1>${errorBanner(d)}</div>`;
+  if (!stateOk(d)) return `<div class="pad"><h1 class="big">Nothing recorded yet.</h1><p class="quiet">Check all now writes the first record.</p></div>`;
+  if (!d.repositories || !d.repositories.totals.repositories) return `<div class="pad"><h1 class="big">Nothing is watched yet.</h1><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const sh = sayHeadline(d);
   const t = d.status.totals, tk = t.unknown_reason == null;
   const counts = `<dl class="counts"><div><dt>${d.repositories.totals.repositories === 1 ? "Repository" : "Repositories"} watched</dt><dd class="num">${d.repositories.totals.repositories}</dd></div>${tk ? `<div><dt>${t.runs === 1 ? "Check" : "Checks"}</dt><dd class="num">${t.runs}</dd></div><div><dt>${t.leaks_found === 1 ? "Leak" : "Leaks"} found</dt><dd class="num">${t.leaks_found}</dd></div>` : `<div><dt>Counts</dt><dd class="quiet">${esc(unknownText(t.unknown_reason))}</dd></div>`}</dl>`;

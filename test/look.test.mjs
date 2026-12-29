@@ -69,6 +69,9 @@ for (const dir of DIRECTIONS) {
       }
       for (const ui of uis) {
         const html = views[dir].window(data, ui) + views[dir].menuPanel(data, ui);
+        const seen = html.replace(/<[^>]+>/g, " ");
+        assert.doesNotMatch(seen, /\b(undefined|null|NaN)\b/, `${dir} ${name} ${ui.view}: a code word is drawn as text`);
+        if (ui.view === "home" && !ui.menu) assert.match(views[dir].window(data, ui), /<h1[ >]/, `${dir} ${name}: Home has a heading`);
         for (const tok of shownTokens(html)) {
           assert.ok(allowed.has(tok), `${dir} ${name} ${ui.view}: the number ${tok} is not in the samples`);
         }
