@@ -29,7 +29,7 @@ spillproof reads the files, the full git history and what npm would ship, and na
 
 Three steps, in the repository you are about to make public:
 
-1. Install the spillproof package from npm, globally.
+1. Install the spillproof package from its GitHub release, globally.
 2. Point it at your private list, one word or pattern on each line: `export SPILLPROOF_PRIVATE_LIST_COMMAND='cat ~/.spillproof/private.txt'`
 3. Scan: `spillproof .`
 

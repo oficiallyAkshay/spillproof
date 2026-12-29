@@ -21,7 +21,7 @@ test('the page shows the README scan result line for line, and the three steps',
   const lines = resultLines();
   assert.equal(lines.at(-1), 'FAIL (6 findings)');
   for (const l of lines) assert.ok(html.includes(l), l);
-  for (const c of ['npm install --global spillproof', "export SPILLPROOF_PRIVATE_LIST_COMMAND='cat ~/.spillproof/private.txt'", 'spillproof .']) assert.ok(html.includes(`<code>${c}</code>`), c);
+  for (const c of ['npm install --global github:oficiallyAkshay/spillproof#v0.3.10', "export SPILLPROOF_PRIVATE_LIST_COMMAND='cat ~/.spillproof/private.txt'", 'spillproof .']) assert.ok(html.includes(`<code>${c}</code>`), c);
   assert.ok(!html.includes('{{'), 'no placeholder is left');
 });
 
