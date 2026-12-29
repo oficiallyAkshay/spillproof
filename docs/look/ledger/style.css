@@ -113,3 +113,9 @@
 .row-step { margin-top: 6px; font-size: 13px; }
 /* Phone: the finds cell wraps, no content past the edge (N5). */
 @media (max-width: 720px) { .finds-c { white-space: normal; } .tbl { table-layout: fixed; } .tbl td, .tbl th { overflow-wrap: anywhere; } }
+
+/* Round 14: the answer spans the window; the chart comes before the open list in focus order. */
+.grid { margin-top: 18px; } .home > .answer, .body > .answer { margin-bottom: 0; }
+@media (max-width: 720px) { .grid .rail { order: -1; } .tbl .name-c { overflow: hidden; } .tbl .name-c b { max-width: 100%; } }
+.bars.few .slot { flex: 0 1 220px; } .bars.few .slot-bars { justify-content: flex-start; } .bars.few .col { flex: 0 1 120px; }
+.bars.few .col.low .col-track { height: 24px; } .bars.few .slot-bars { align-items: flex-end; }

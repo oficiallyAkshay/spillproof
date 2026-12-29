@@ -102,3 +102,7 @@
 .rr-n { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .rr-a { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; } .rr-f { display: none; }
 .rr-leak { font-weight: 600; color: var(--leak); }
 @media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } .cols2 { grid-template-columns: 1fr; } .rr { grid-template-columns: 1fr; } .rr-a { justify-content: flex-start; } }
+
+.say { font-size: 22px; font-weight: 650; margin: 0 0 14px; } .say.leak { color: var(--leak, inherit); }
+.rr-blind { grid-column: 1 / -1; font-size: 13px; }
+.rr-n .link { white-space: nowrap; }

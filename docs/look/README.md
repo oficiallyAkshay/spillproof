@@ -6,7 +6,7 @@ Three running pages of the same app, each an idea of its own. They read the cont
 |---|---|---|
 | `ledger/` | Time is the spine: one sentence, a chart of the checks, then what is open | Bars, one for each check, labelled on the bar |
 | `roster/` | The repositories are the spine: a sidebar and a page for each repository | A table of checks with an inline bar of the finds |
-| `grid/` | Coverage is the spine: a grid of checks by repository; each cell says what that check found there, or that it could not read | No chart of time: the checks are a row of beads under the grid |
+| `grid/` | Coverage is the spine: a grid of checks by repository; each cell says what that check found there, or that it could not read | A chart of the checks under the grid |
 
 Serve the repository root with any static server and open `docs/look/<direction>/index.html`. The bar above the menu bar switches the sample state and the theme; it is not part of the app. Query keys: `state` (full, thin, empty, clear, leak, norecord, unread, running), `theme` (auto, light, dark), `view` (home, repos, rules), `menu=1` opens the menu bar panel.
 

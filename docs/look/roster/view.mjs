@@ -21,7 +21,8 @@ function lastCheckAgo(d) {
 function reportLine(d) {
   const r = d.report;
   if (!r || r.state === "running" || r.repositories_total === 0) return "";
-  const checked = `<span class="num">${r.repositories_checked}</span> of <span class="num">${r.repositories_total}</span> repositories checked`;
+  const notYet = (d.repositories ? d.repositories.repositories : []).filter((x) => x.state === "not_checked").length;
+  const checked = notYet && r.repositories_checked === r.repositories_total ? `every repository is counted, but <span class="num">${notYet}</span> still reads Not checked yet` : `<span class="num">${r.repositories_checked}</span> of <span class="num">${r.repositories_total}</span> repositories checked`;
   const unread = r.repositories_unreadable ? `, <span class="num">${r.repositories_unreadable}</span> of them not readable` : "";
   const found = r.totals.total == null ? "" : r.totals.total > 0 ? `, <span class="num">${r.totals.total}</span> ${r.totals.total === 1 ? "leak" : "leaks"} found` : r.repositories_unreadable ? "" : ", nothing found";
   return `<p class="report quiet">${r.state === "failed" ? "Last check failed" : "Last check"} ${lastCheckAgo(d)}: ${checked}${unread}${found}.</p>`;
@@ -88,21 +89,23 @@ function home(d) {
   const st = d.status;
   if (!st && d.error) return `<div class="pane">${errorBanner(d)}</div>`;
   const known = st && ["yes", "no"].includes(st.leaking_now.state);
+  const sh = sayHeadline(d), h1 = `<h1 class="say ${sh.tone}">${esc(sh.text)}</h1>`;
   const t = known ? st.totals : null;
   const none = d.repositories && d.repositories.totals.repositories === 0;
-  if (!known) return `<div class="pane"><p class="lede-big">Check all now writes the first record.</p></div>`;
-  if (none) return `<div class="pane"><p class="lede-big">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
+  if (!known) return `<div class="pane">${h1}<p class="lede-big">Check all now writes the first record.</p></div>`;
+  if (none) return `<div class="pane">${h1}<p class="lede-big">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const reps = d.repositories.repositories;
   const tile = (n, label) => `<div class="tile"><b class="num">${n}</b><span>${esc(label)}</span></div>`;
   const tiles = `<div class="tiles">${tile(d.repositories.totals.repositories, "repositories watched")}${tile(t.runs, t.runs === 1 ? "check run" : "checks run")}${tile(t.leaks_found, t.leaks_found === 1 ? "leak found" : "leaks found")}${tile(st.totals.open_now, "open now")}</div>`;
   const row = (r) => {
     const leaks = openLeaksOf(d, r.name);
     const blank = r.state === "not_checked" || r.state === "unreadable";
-    const act = leaks.length ? leaks.map((l) => `<span class="rr-leak">${esc(KIND[l.kind])} <span class="quiet num">open ${esc(fmtAge(l.age_ms))}</span></span>${nextControl(l.next_step)}`).join("") : r.state === "unreadable" ? nextControl("grant_read_access") : r.state === "not_checked" ? `<span class="quiet">Check all now includes it.</span>` : `<span class="quiet">Nothing open.</span>`;
-    return `<li class="rr"><span class="rr-n"><button class="link" data-repo="${esc(r.name)}">${esc(r.name)}</button>${repoTag(r.state)}</span><span class="rr-a">${act}</span><span class="rr-f num">${blank ? "" : r.finds.total == null ? "" : r.finds.total}</span></li>`;
+    const blind = r.state === "unreadable" && leaks.length ? `The last check could not read it, so this find is not confirmed.` : "";
+    const act = leaks.length ? leaks.map((l) => `<span class="rr-leak">${esc(KIND[l.kind])} <span class="quiet num">open ${esc(fmtAge(l.age_ms))}</span></span>${nextControl(l.next_step)}`).join("") + (blind ? nextControl("grant_read_access") : "") : r.state === "unreadable" ? nextControl("grant_read_access") : r.state === "not_checked" ? `<span class="quiet">Check all now includes it.</span>` : `<span class="quiet">Nothing open.</span>`;
+    return `<li class="rr"><span class="rr-n"><button class="link" data-repo="${esc(r.name)}">${esc(r.name)}</button>${repoTag(r.state)}</span><span class="rr-a">${act}</span><span class="rr-f num">${blank ? "" : r.finds.total == null ? "" : r.finds.total}</span>${blind ? `<span class="rr-blind quiet">${blind}</span>` : ""}</li>`;
   };
   const ordered = reps.slice().sort((x, y) => (y.state === "leak_open") - (x.state === "leak_open") || (y.state === "unreadable") - (x.state === "unreadable"));
-  return `<h1 class="sr">Home</h1>${tiles}<div class="cols2">
+  return `${h1}${tiles}<div class="cols2">
     <section class="colA"><h2>Repositories <span class="quiet">· leaks found in the last check</span></h2><ul class="rrs">${ordered.map(row).join("")}</ul>${reportLine(d)}</section>
     <section class="colB"><h2>Checks, newest first <span class="quiet">· ${esc(fmtRange(st.range))}</span></h2>${log(d)}</section></div>`;
 }

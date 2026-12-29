@@ -11,7 +11,7 @@ export function onWidth() {}
 
 // One cell: only a read repository may say "none"; everything else says why it cannot, once per column.
 function colNote(rep) {
-  if (rep.state === "unreadable") return ["warn", "Cannot read this repository"];
+  if (rep.state === "unreadable") return ["warn", "Cannot read"];
   if (rep.state === "not_checked") return ["mute", "Not checked yet"];
   if (!["clear", "leak_open"].includes(rep.state) || rep.finds.total == null) return ["mute", unknownText(rep.finds && rep.finds.unknown_reason)];
   return null;
@@ -23,7 +23,7 @@ function cell(rep, kind) {
 
 function matrix(d, ui) {
   const reps = d.repositories.repositories, checks = d.rules.checks;
-  const head = reps.map((r) => `<th scope="col" ${r.name === ui.repo ? "data-sel" : ""}><button class="link rn" title="${esc(r.name)}" data-repo="${esc(r.name)}">${esc(r.name)}</button><div>${repoTag(r.state)}</div></th>`).join("");
+  const head = reps.map((r) => `<th scope="col" ${r.name === ui.repo ? "data-sel" : ""}><button class="link rn" title="${esc(r.name)}" data-repo="${esc(r.name)}">${esc(r.name)}</button>${colNote(r) ? "" : `<div>${repoTag(r.state)}</div>`}</th>`).join("");
   const rows = checks.map((c, i) => `<tr><th scope="row">${esc(KIND[c.id])}</th>${reps.map((r) => { const n = colNote(r); if (!n) return `<td>${cell(r, c.id)}</td>`; return i === 0 ? `<td class="merged" rowspan="${checks.length}"><span class="gc ${n[0]}">${shape(n[0])}<span>${esc(n[1])}</span></span></td>` : ""; }).join("")}</tr>`).join("");
   const running = isRunning(d, ui);
   const hasList = d.status && d.status.open_leaks.length;
@@ -37,7 +37,7 @@ function todo(d) {
   const access = blind.length ? `<section class="todo blindsec"><h2>Cannot read</h2><ol>${blind.map((r) => `<li class="blind"><div><button class="link" data-repo="${esc(r.name)}">${esc(r.name)}</button> <span class="quiet">Spillproof cannot read it, so nothing is known about it.</span></div>${nextControl("grant_read_access")}</li>`).join("")}</ol></section>` : "";
   if (!open.length) return access;
   const stateOf = (n) => { const r = d.repositories && d.repositories.repositories.find((x) => x.name === n); return r ? r.state : null; };
-  return `<section class="todo"><h2>To do</h2><ol>${open.map((l) => `<li><div><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button> <span class="quiet">${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span></div>${nextControl(l.next_step)}</li>`).join("")}</ol></section>${access}`;
+  return `<section class="todo"><h2>To do</h2><ol>${open.map((l) => `<li><div><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button> <span class="quiet">${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span></div>${stateOf(l.repository) === "unreadable" ? `<div class="quiet">The last check could not read it, so the grid cannot show it.</div>` : ""}${nextControl(l.next_step)}</li>`).join("")}</ol></section>${access}`;
 }
 
 function beads(d) {

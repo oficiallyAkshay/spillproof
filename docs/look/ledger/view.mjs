@@ -59,8 +59,9 @@ function scopeText(r) {
 
 // One slot for each day from the start of the range to the last check: a day with no check stays
 // visible, and checks of one day stand side by side in their slot.
-function chart(d) {
-  const runs = d.runs.runs.slice().reverse();
+function chart(d, ui = {}) {
+  const runs = d.runs.runs.filter((r) => !(ui.stopped && r.outcome === "running")).slice().reverse();
+  if (!runs.length) return { html: `<p class="empty-note">No finished checks to draw.</p>`, zone: zoneLabel(d.status.range.from) };
   const max = Math.max(1, ...runs.map((r) => r.finds.total || 0));
   const edges = [...runs.map((r) => r.started_at), d.status.range.from, d.status.range.to];
   const days = dayList(edges);
@@ -112,7 +113,7 @@ function offline(d) {
   return `<div class="home">${sentence(d)}${offlineNote(d)}</div>`;
 }
 
-function home(d) {
+function home(d, ui = {}) {
   const st = d.status;
   if (d.error && !st) return offline(d);
   if (!st || !["yes", "no"].includes(st.leaking_now.state)) {
@@ -126,18 +127,17 @@ function home(d) {
   const tv = (n) => tKnown ? `<dd class="num">${n}</dd>` : `<dd class="quiet">${esc(unknownText(t.unknown_reason))}</dd>`;
   let hero;
   if (!d.runs.runs.length) hero = `<p class="empty-note">No checks yet. Check all now runs the first one.</p>`;
-  else { const c = chart(d); hero = `<h2>Checks over time <span class="quiet zone">Times in ${esc(c.zone)}</span></h2>${c.html}`; }
-  return `<div class="grid">
+  else { const c = chart(d, ui); hero = `<h2>Checks over time <span class="quiet zone">Times in ${esc(c.zone)}</span></h2>${c.html}`; }
+  return `${sentence(d)}<div class="grid">
+    <section class="hero">${hero}</section>
     <aside class="rail">
-      ${sentence(d)}
       ${openList(d)}
       ${h.tone === "partial" ? partialNote(h) : ""}
       <section class="block"><h2>${esc(fmtRange(st.range))}</h2>
         <dl class="facts-dl">${d.repositories ? `<dt>Repositories watched</dt><dd class="num">${d.repositories.totals.repositories}</dd>` : ""}<dt>Checks</dt>${tv(t.runs)}<dt>Repository checks</dt>${tv(t.repositories_checked)}<dt>Leaks found</dt>${tv(t.leaks_found)}</dl>
         ${tKnown && t.by_kind && t.by_kind.length ? `<p class="kinds-line">${t.by_kind.map((k) => `<span class="tag mute">${esc(KIND[k.kind])} <span class="num">${k.count}</span></span>`).join(" ")}</p>` : ""}
         ${reportLine(d)}</section>
-    </aside>
-    <section class="hero">${hero}</section></div>`;
+    </aside></div>`;
 }
 function partialNote(h) {
   return `<p class="note warn"><button class="link" data-go="repos">Open Repositories</button> to see which${h.unread ? " and to give read access" : ""}.</p>`;
@@ -152,7 +152,7 @@ function repos(d, ui) {
   const inLast = (x) => rep && x.last_check.value && new Date(x.last_check.value) >= new Date(rep.started_at);
   const said = (x) => x.state === "not_checked" || x.state === "unreadable";
   const openBy = new Map(((d.status && d.status.open_leaks) || []).map((l) => [l.repository, l]));
-  const step = (x) => openBy.has(x.name) ? `<div class="row-step">${nextControl(openBy.get(x.name).next_step)}</div>` : x.state === "unreadable" ? `<div class="row-step quiet">Give Spillproof read access to this repository, then check again.</div>` : "";
+  const step = (x) => openBy.has(x.name) ? `<div class="row-step">${nextControl(openBy.get(x.name).next_step)}${x.state === "unreadable" ? `<div class="quiet">The last check could not read it. Give Spillproof read access to this repository, then check again.</div>` : ""}</div>` : x.state === "unreadable" ? `<div class="row-step quiet">Give Spillproof read access to this repository, then check again.</div>` : "";
   const rows = r.repositories.map((x) => `
     <tr ${x.name === ui.repo ? 'class="sel" data-sel aria-current="true"' : ""}><td class="name-c"><b title="${esc(x.name)}">${esc(x.name)}</b></td><td>${repoTag(x.state)}</td>
       <td class="quiet num">${said(x) && !x.last_check.value ? "" : inLast(x) ? "In the last check" : x.last_check.value ? esc(fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value)) : esc(unknownText(x.last_check.unknown_reason))}</td>
@@ -177,7 +177,7 @@ function rules(d) {
 
 export function window(d, ui) {
   const tab = (id, label) => `<button data-go="${id}" ${ui.view === id ? 'aria-current="page"' : ""}>${label}</button>`;
-  const body = ui.view === "repos" ? repos(d, ui) : ui.view === "rules" ? rules(d) : home(d);
+  const body = ui.view === "repos" ? repos(d, ui) : ui.view === "rules" ? rules(d) : home(d, ui);
   return `<header class="titlebar"><span class="lights"><i></i><i></i><i></i></span>${pill(d)}
       <nav class="seg" aria-label="Views">${tab("home", "Home")}${tab("repos", "Repositories")}${tab("rules", "Rules")}</nav>
       <span class="spacer"></span><span class="check">${checkControl(d, ui)}</span></header>
