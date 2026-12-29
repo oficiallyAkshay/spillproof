@@ -62,6 +62,11 @@ function scopeBase(r) {
 // One line for each check, newest first. A bar for the finds sits in the line only when the check counted;
 // a check that stopped, failed or could not count says why in words, so no line is an empty drawing.
 const REASON = { stopped: "Stopped before it counted", failed: "Failed before it counted" };
+// The engine says there is a next page. The sample answer holds none, so the control shows that answer.
+function older(d) {
+  if (!d.runs.page.next_cursor) return "";
+  return `<details class="older"><summary class="btn">Show older checks</summary><p class="quiet cover">The sample answer holds no older page of checks.</p></details>`;
+}
 function log(d, ui = {}) {
   const runs = d.runs.runs.filter((r) => !(ui.stopped && r.outcome === "running"));
   if (!runs.length) return { html: `<p class="empty-note">No finished checks to draw.</p>`, zone: zoneLabel(d.status.range.from) };
@@ -79,7 +84,7 @@ function log(d, ui = {}) {
   const all = Math.max(d.runs.page.total, d.status && d.status.totals.unknown_reason == null ? d.status.totals.runs : 0);
   const cut = all > runs.length
     ? `<p class="quiet cover">Newest <span class="num">${runs.length}</span> of <span class="num">${all}</span> checks. The totals above count all <span class="num">${all}</span>.</p>` : "";
-  return { html: `<ol class="log" aria-label="Checks, newest first, with the leaks each one found">${rows}</ol>${cut}`, zone: zoneLabel(runs[0].started_at) };
+  return { html: `<ol class="log" aria-label="Checks, newest first, with the leaks each one found">${rows}</ol>${cut}${older(d)}`, zone: zoneLabel(runs[0].started_at) };
 }
 function openList(d) {
   const open = d.status.open_leaks;
@@ -146,7 +151,7 @@ function rules(d) {
       <div class="rule-n">${!known ? "" : never ? `<span class="quiet">Not checked yet</span>` : found.has(c.id) ? `<span class="num">${found.get(c.id)}</span> found` : `<span class="quiet">None found</span>`}</div></li>`).join("");
   const readNote = known && hasUnread(d) ? " Counts are for the repositories read." : "";
   const pl = d.rules.private_list;
-  const plText = pl.state === "in_use" ? "Your private list is in use." : pl.state === "not_in_use" ? "No private list is in use. Private words and names are not checked." : unknownText(pl.unknown_reason);
+  const plText = pl.state === "in_use" ? "Your private list is in use." : pl.state === "not_in_use" ? "No private list is in use. Private words and names are not checked." : `Private list: ${unknownText(pl.unknown_reason).toLowerCase()}.`;
   return `<div class="home"><h1 class="lead plain">Rules</h1><p class="quiet lede">${esc(plText)}${readNote}${known ? "" : ` Found counts: ${esc(unknownText(d.status ? d.status.totals.unknown_reason : "engine_unavailable")).toLowerCase()}.`}</p><ul class="rules">${items}</ul></div>`;
 }
 
