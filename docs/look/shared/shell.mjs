@@ -61,7 +61,9 @@ export function mount(view) {
           <div class="window" role="region" aria-label="Spillproof">${view.window(data, ui)}</div>
         </div>
       </div>`;
-    const again = sel && root.querySelector(sel);
+    let again = sel && root.querySelector(sel);
+    // A check action turns into its opposite (Check all now to Stop) or goes off: focus goes to the control now in its place.
+    if (!again && key && key.dataset.action && ["check", "stop"].includes(key.dataset.action)) again = root.querySelector('[data-action="stop"]') || root.querySelector('[data-action="check"]:not([disabled])');
     if (again) again.focus({ preventScroll: true });
     const mark = root.querySelector("[data-sel]");
     if (mark) mark.scrollIntoView({ block: "nearest" });

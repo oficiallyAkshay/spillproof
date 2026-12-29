@@ -11,8 +11,10 @@ export function onWidth(root, narrow) {
   const todo = root.querySelector(".o-todo"), grid = root.querySelector(".o-grid");
   if (!todo || !grid) return;
   // To do first on a phone, grid first on a wide window.
-  if (todo.contains(document.activeElement)) { if (narrow) todo.after(grid); else todo.before(grid); return; }
-  if (narrow) grid.before(todo); else grid.after(todo);
+  if (todo.contains(document.activeElement)) { if (narrow) todo.after(grid); else todo.before(grid); }
+  else if (narrow) grid.before(todo); else grid.after(todo);
+  const f = document.activeElement;
+  if (f && f !== document.body && root.contains(f)) f.scrollIntoView({ block: "nearest" });
 }
 
 // One cell: only a read repository may say "none"; everything else says why it cannot, once per column.
