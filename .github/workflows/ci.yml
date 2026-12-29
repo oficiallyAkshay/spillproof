@@ -240,6 +240,35 @@ jobs:
       - name: contract-error
         run: node scripts/contract.mjs contract-error
 
+  # One named step for each kind of answer of the engine. Each runs the real command on made-up records, one for each sample state of the
+  # contract, and holds every answer to its schema (scripts/engine-check.mjs). The card counts the steps that pass.
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: engine-status
+        run: node scripts/engine-check.mjs engine-status
+      - name: engine-repositories
+        run: node scripts/engine-check.mjs engine-repositories
+      - name: engine-runs
+        run: node scripts/engine-check.mjs engine-runs
+      - name: engine-rules
+        run: node scripts/engine-check.mjs engine-rules
+      - name: engine-report
+        run: node scripts/engine-check.mjs engine-report
+      - name: engine-actions
+        run: node scripts/engine-check.mjs engine-actions
+      - name: engine-error
+        run: node scripts/engine-check.mjs engine-error
+
   # Times the push screen on pushes of the usual shapes (a small change, a new branch, a merge of main, a large push), with the private
   # list and the remote answered by local stand-ins that wait a realistic time. Red when the middle time of a shape, over 5 runs, is over 5 seconds.
   # Two jobs with two shapes each run at the same time and do not slow each other. Both run the released gitleaks, as a user on Linux does.
@@ -380,7 +409,7 @@ jobs:
   # The one context the branch ruleset requires. It exists on every run and is
   # the only job name the ruleset needs to know.
   ci:
-    needs: [test, versions, example, refuses, stops, contract, push-time, push-time-large]
+    needs: [test, versions, example, refuses, stops, contract, engine, push-time, push-time-large]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -62,6 +62,20 @@ const readLog = (file, cutoff) => {
   return { entries, pruned: entries.length !== all.length };
 };
 
+// The finds still open in a record: a find is open from the line that shows it, until a line marks it `fixed`. The writer below and the
+// engine's answers (src/engine.mjs) both read the record through this one rule. -> Map of `<repository>\0<id>` to { repository, id, rule, since }.
+export function openFinds(entries, repository = null) {
+  const open = new Map();
+  for (const e of entries) {
+    if (repository !== null && e.repository !== repository) continue;
+    for (const f of e.finds || []) {
+      const k = `${e.repository}\0${f.id}`;
+      if (f.state === 'fixed') open.delete(k); else open.set(k, { repository: e.repository, id: f.id, rule: f.rule, since: open.get(k)?.since ?? e.at });
+    }
+  }
+  return open;
+}
+
 // Writes one line for a payload. Finds still there are `new` (first time) or `open`; a find that an earlier check of the same repository
 // had, and that a later check read again and no longer sees, is `fixed`: by the agent when that check ran in one, by a person when it ran
 // in no agent, null for an audit. A place the later check did not read leaves its find open: never a guess.
@@ -72,11 +86,7 @@ export function writeActivity(p, now = Date.now()) {
   const repository = repositoryOf(p.dir, p.url);
   const file = path.join(home, 'activity.jsonl');
   const { entries, pruned } = readLog(file, now - RETAIN_DAYS * 86400000);
-  const open = new Map();
-  for (const e of entries) {
-    if (e.repository !== repository) continue;
-    for (const f of e.finds || []) { if (f.state === 'fixed') open.delete(f.id); else open.set(f.id, f.rule); }
-  }
+  const open = new Map([...openFinds(entries, repository)].map(([, f]) => [f.id, f.rule]));
   const id = (rule, place) => keyed(key, repository, rule, place);
   const now_ = new Map();
   for (const f of p.finds || []) now_.set(id(f.rule, placeOf(f.place)), f.rule);

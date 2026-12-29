@@ -22,16 +22,23 @@ import { onPublic, adminGh, makePrivate } from '../src/onpublic.mjs';
 import { runAudit, auditLines, parseTarget, defaultGh, defaultClone, defaultFetchBytes } from '../src/audit.mjs';
 import { runPreCommit, runCommitMsg, stagedTexts } from '../src/precommit.mjs';
 import { recordActivity } from '../src/activity.mjs';
+import { runEngine } from '../src/engine.mjs';
 
 const NAME = 'spillproof';
 const CLI = fileURLToPath(import.meta.url);
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --on-public <owner/name> | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path|owner/name|url] [--resume] [--json] | --before-public [path|owner/name|url] | --packs | --selfcheck`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --on-public <owner/name> | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path|owner/name|url] [--resume] [--json] | --before-public [path|owner/name|url] | --packs | --selfcheck | --engine <status|repositories|runs|rules|report|actions> [--from t] [--to t] [--page-size n] [--cursor c] [--action start|stop|join --key k]`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, resume: { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' }, 'on-public': { type: 'boolean' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, resume: { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' }, 'on-public': { type: 'boolean' }, engine: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' }, 'page-size': { type: 'string' }, cursor: { type: 'string' }, action: { type: 'string' }, key: { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
+// --engine: one answer of the contract as JSON on standard output, read from the local activity record. A failure prints the error shape.
+if (flags.engine !== undefined) {
+  const r = runEngine({ part: flags.engine, from: flags.from, to: flags.to, 'page-size': flags['page-size'], cursor: flags.cursor, action: flags.action, key: flags.key });
+  console.log(r.out); if (r.err) process.stderr.write(r.err);
+  process.exit(r.code);
+}
 if (flags.packs) { console.log(packsMarkdown()); process.exit(0); }
 if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not both', USAGE);
 // --ci screens the commits a pull request or a push adds (head, not base) by the general rules only. It takes no private list,

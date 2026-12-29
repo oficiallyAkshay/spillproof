@@ -26,4 +26,8 @@ The app knows nothing about how the engine works, and the engine nothing about t
 
 ## Checks
 
-`node scripts/contract.mjs contract-<part>` checks one part: its schema, its samples (each matches the schema, each field has a sample, the totals add up) and its facts (each fact names a field of a schema). CI runs one named step for each of the 7 parts. `test/contract.test.mjs` also plants a found text and a path in every text field of every sample and sees each refused.
+`node scripts/contract.mjs contract-<part>` checks one part: its schema, its samples (each matches the schema, each field has a sample, the totals add up) and its facts (each fact names a field of a schema). CI runs one named step for each of the 7 parts.
+
+`spillproof --engine <part>` is the engine's side: it prints one answer of the contract as JSON on standard output (see [the reference](reference.md#engine-command)), and `node scripts/engine-check.mjs engine-<part>` holds its answers, in every sample state, to the schema. CI runs one named step for each kind of answer: `engine-status`, `engine-repositories`, `engine-runs`, `engine-rules`, `engine-report`, `engine-actions` and `engine-error`. `test/contract.test.mjs` also plants a found text and a path in every text field of every sample and sees each refused.
+
+Every answer of status, repositories and runs also carries `skipped_lines`: how many lines of the record the engine could not read and skipped.

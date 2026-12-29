@@ -4,11 +4,12 @@
   "title": "runs",
   "description": "The history of checks, newest first, in pages. The request carries a page size and the cursor of the page before.",
   "type": "object",
-  "required": ["contract_version", "generated_at", "page", "runs"],
+  "required": ["contract_version", "generated_at", "skipped_lines", "page", "runs"],
   "additionalProperties": false,
   "properties": {
     "contract_version": { "$ref": "common.schema.json#/$defs/version" },
     "generated_at": { "$ref": "common.schema.json#/$defs/time" },
+    "skipped_lines": { "$ref": "common.schema.json#/$defs/count" },
     "page": {
       "type": "object",
       "required": ["size", "total", "next_cursor"],
