@@ -2,6 +2,9 @@
 .link { background: none; border: 0; padding: 0; font: inherit; color: var(--focus); cursor: pointer; font-weight: 600; } .link:hover { text-decoration: underline; }
 .openlist { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; } .openlist li { padding: 10px 14px; border-left: 5px solid var(--leak); background: var(--leak-bg); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .book { margin-top: 18px; border-top: 1px solid var(--line2); } .day { padding: 14px 0; border-bottom: 1px solid var(--line); } .day h3 { margin: 0 0 8px; font-size: 15px; } .day ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.ev { display: grid; grid-template-columns: 76px 1fr; gap: 10px; line-height: 1.45; } .ev .t { color: var(--ink2); } .ev.leaks_found { color: var(--leak); } .ev.failed { color: #8a5a10; }
+.ev { display: grid; grid-template-columns: 76px 1fr; gap: 10px; line-height: 1.45; } .ev .t { color: var(--ink2); } .ev.leaks_found { color: var(--leak); } .ev.failed { color: var(--warn); }
 .plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; line-height: 1.5; } ol.plain { list-style: decimal; padding-left: 22px; } .plain li[data-sel] { outline: 2px solid var(--focus); outline-offset: 4px; } .foot { margin-top: 12px; }
 .mp-list { list-style: none; margin: 8px 0; padding: 0; } .mp-row { display: grid; gap: 2px; width: 100%; text-align: left; background: none; border: 0; padding: 6px 0; } .openlist li { gap: 4px 6px; }
+
+.ol-t { display: grid; gap: 2px; margin-right: auto; } .ol-w { color: var(--ink); } .openlist li { flex-wrap: nowrap; justify-content: space-between; } .mp-row { padding: 8px 0; } .mp-row b { display: block; } .mp-list li + li { border-top: 1px solid var(--line); } .rc { margin: 18px 0 8px; }
+.ol-t .link { justify-self: start; text-align: left; }

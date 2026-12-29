@@ -1,7 +1,7 @@
 // Digest: the app reads like a log book. One sentence says where things stand, then each day is a
 // heading with what happened in it, in words. Numbers sit inside the sentences.
 import { KIND, SCOPE, OUTCOME, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, headline, dayId, zoneLabel } from "../shared/data.mjs";
-import { statusPill, sayHeadline, repoTag, checkControl, shape, menuIcon, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo } from "../shared/parts.mjs";
+import { statusPill, sayHeadline, repoTag, checkControl, shape, menuIcon, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo, runChart, figures } from "../shared/parts.mjs";
 
 export const name = "Digest";
 
@@ -27,10 +27,9 @@ function home(d) {
   if (!st || !["yes", "no"].includes(st.leaking_now.state)) return `<div class="pad"><p class="big">Nothing recorded yet.</p><p class="quiet">Check all now writes the first record.</p></div>`;
   if (!d.repositories || !d.repositories.totals.repositories) return `<div class="pad"><p class="big">Nothing is watched yet.</p><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const t = st.totals, reps = d.repositories.totals;
-  const open = st.open_leaks.map((l) => `<li><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button>: ${esc(KIND[l.kind]).toLowerCase()}, open <span class="num">${esc(fmtAge(l.age_ms))}</span>. ${nextControl(l.next_step)}</li>`).join("");
-  return `<div class="pad"><div class="lede"><p class="big">Spillproof watches <span class="num">${reps.repositories}</span> ${reps.repositories === 1 ? "repository" : "repositories"}.</p>
-    <p class="mid">${t.open_now ? `<b class="leakword num">${t.open_now}</b> ${t.open_now === 1 ? "leak is" : "leaks are"} open now.` : "No leak is open."} In ${esc(fmtRange(st.range))} it ran <span class="num">${t.runs}</span> checks and found <span class="num">${t.leaks_found}</span> ${t.leaks_found === 1 ? "leak" : "leaks"}.</p>
-    ${open ? `<ul class="openlist">${open}</ul>` : ""}</div><div class="book">${days(d)}</div>${reportLine(d)}</div>`;
+  const open = st.open_leaks.map((l) => `<li><span class="ol-t"><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button><span class="ol-w">${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span></span>${nextControl(l.next_step)}</li>`).join("");
+  return `<div class="pad"><div class="lede">    <p class="big">${t.open_now ? `<b class="leakword num">${t.open_now}</b> ${t.open_now === 1 ? "leak is" : "leaks are"} open now.` : "No leak is open."}</p>
+    ${open ? `<ul class="openlist">${open}</ul>` : ""}</div>${figures(d)}${runChart(d, { title: `Finds in each check, ${fmtRange(st.range)}` })}<div class="book">${days(d)}</div>${reportLine(d)}</div>`;
 }
 
 function repos(d, ui) {

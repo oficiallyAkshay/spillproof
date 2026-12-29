@@ -1,7 +1,7 @@
 // Board: the repositories are columns of work. Leaking ones sit in the first column with the action
 // on the card; what needs a look is second; clear ones are third. History is a thin strip, not the hero.
 import { KIND, REPO_STATE, SCOPE, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, unknownText, headline, openLeaksOf } from "../shared/data.mjs";
-import { statusPill, sayHeadline, repoTag, outcomeTag, checkControl, shape, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo, menuIcon } from "../shared/parts.mjs";
+import { statusPill, sayHeadline, repoTag, outcomeTag, checkControl, shape, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo, menuIcon, runChart, figures } from "../shared/parts.mjs";
 
 export const name = "Board";
 const COLS = [["leak_open", "Leaking now", "leak"], ["unreadable", "Needs a look", "warn"], ["not_checked", "Not checked yet", "mute"], ["clear", "Clear", "ok"]];
@@ -22,10 +22,7 @@ function board(d) {
 }
 
 function history(d) {
-  const runs = d.runs ? d.runs.runs : [];
-  if (!runs.length) return "";
-  const dots = runs.slice().reverse().map((r) => `<li class="dot ${r.outcome}" title="${esc(fmtDay(r.started_at))} ${esc(fmtClock(r.started_at))}, ${esc(SCOPE[r.scope])}, ${r.finds.total == null ? "unknown finds" : r.finds.total + " finds"}"><span class="sr">${esc(fmtDay(r.started_at))}</span></li>`).join("");
-  return `<section class="hist"><h2>Last ${runs.length} checks, oldest first</h2><ol class="dots">${dots}</ol></section>`;
+  return `<section class="hist">${runChart(d, { title: `Finds in each check, ${fmtRange(d.status.range)}` })}</section>`;
 }
 
 function home(d) {
@@ -34,7 +31,8 @@ function home(d) {
   if (!st || !["yes", "no"].includes(st.leaking_now.state)) return `<div class="pad"><p class="big">Nothing recorded yet.</p><p class="quiet">Check all now writes the first record.</p></div>`;
   if (!d.repositories || !d.repositories.totals.repositories) return `<div class="pad"><p class="big">Nothing is watched yet.</p><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const t = st.totals;
-  return `<div class="pad">${board(d)}${history(d)}<p class="quiet foot">${esc(fmtRange(st.range))}: <span class="num">${t.runs}</span> checks, <span class="num">${t.repositories_checked}</span> repository checks, <span class="num">${t.leaks_found}</span> ${t.leaks_found === 1 ? "leak" : "leaks"} found.</p>${reportLine(d)}</div>`;
+  const sh = sayHeadline(d);
+  return `<div class="pad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${figures(d)}${board(d)}${history(d)}${reportLine(d)}</div>`;
 }
 
 function repos(d, ui) {

@@ -128,3 +128,33 @@ export function statusPill(d) {
   }[h.tone];
   return `<span class="pill ${map[0]}" role="status">${SHAPE[map[1]]}<span>${esc(map[2])}</span></span>`;
 }
+
+// The history of the checks as a chart: one column for each check, oldest on the left, the height
+// is the number of finds. A failed, stopped, running or unknown check is a column of its own shape
+// with its word, never a bar of height zero. The legend names every kind that is drawn.
+export function runChart(d, opts = {}) {
+  const runs = d.runs ? d.runs.runs.slice().reverse() : [];
+  if (!runs.length) return `<p class="quiet">No checks yet. Check all now runs the first one.</p>`;
+  const max = Math.max(1, ...runs.map((r) => r.finds.total || 0));
+  const kinds = [...new Set(runs.map((r) => r.outcome))];
+  const cols = runs.map((r) => {
+    const n = r.finds.total, h = n ? Math.max(14, Math.round((n / max) * 96)) : 0;
+    let mark, body;
+    if (r.outcome === "leaks_found") { mark = `<span class="rc-v leak">${SHAPE.leak}<span class="num">${n}</span></span>`; body = `<span class="rc-bar leak" style="height:${h}px"></span>`; }
+    else if (r.outcome === "clear") { mark = n == null ? `<span class="rc-v mute">${SHAPE.mute}<span>${esc(unknownText(r.finds.unknown_reason))}</span></span>` : `<span class="rc-v ok">${SHAPE.ok}<span class="num">${n}</span></span>`; body = `<span class="rc-bar ok" style="height:4px"></span>`; }
+    else if (r.outcome === "failed") { mark = `<span class="rc-v warn">${SHAPE.fail}<span>Failed</span></span>`; body = `<span class="rc-bar gap warn" style="height:44px"></span>`; }
+    else if (r.outcome === "stopped") { mark = `<span class="rc-v mute">${SHAPE.stop}<span>Stopped</span></span>`; body = `<span class="rc-bar gap mute" style="height:44px"></span>`; }
+    else { mark = `<span class="rc-v mute">${SHAPE.mute}<span>${esc(OUTCOME[r.outcome])}</span></span>`; body = `<span class="rc-bar gap mute" style="height:44px"></span>`; }
+    return `<li class="rc-col" title="${esc(fmtDay(r.started_at))} ${esc(fmtClock(r.started_at))}, ${esc(OUTCOME[r.outcome])}${n == null ? "" : ", " + n + (n === 1 ? " find" : " finds")}">${mark}${body}<span class="rc-x num">${esc(fmtDay(r.started_at))}<small>${esc(fmtClock(r.started_at))}</small></span></li>`;
+  }).join("");
+  const legend = kinds.map((k) => outcomeTag(k)).join(" ");
+  return `<figure class="rc ${opts.compact ? "compact" : ""}"><figcaption>${esc(opts.title || "Finds in each check, oldest on the left")}</figcaption><ol class="rc-plot">${cols}</ol><div class="rc-legend">${legend}</div></figure>`;
+}
+
+// The three figures he asked for, each a number over its words.
+export function figures(d) {
+  const t = d.status && d.status.totals, reps = d.repositories && d.repositories.totals;
+  if (!t || !reps) return "";
+  const f = (n, label) => `<div class="fig"><b class="num">${n}</b><span>${esc(label)}</span></div>`;
+  return `<div class="figs">${f(t.runs, t.runs === 1 ? "check run" : "checks run")}${f(t.leaks_found, t.leaks_found === 1 ? "leak found" : "leaks found")}${f(reps.repositories, reps.repositories === 1 ? "repository watched" : "repositories watched")}</div>`;
+}

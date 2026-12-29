@@ -1,10 +1,12 @@
 .pad { padding: 22px 26px; } .pad h2 { font-size: 13px; margin: 0 0 10px; color: var(--ink2); font-weight: 600; } .big { font-size: 26px; font-weight: 600; margin: 8px 0; }
 .cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 14px; align-items: start; }
-.bcol { background: var(--side); border-radius: 12px; padding: 12px; border-top: 5px solid var(--ink2); } .bcol.leak { border-top-color: var(--leak); } .bcol.ok { border-top-color: var(--ok); } .bcol.warn { border-top-color: #b7791f; }
+.bcol { background: var(--side); border-radius: 12px; padding: 12px; border-top: 5px solid var(--ink2); } .bcol.leak { border-top-color: var(--leak); } .bcol.ok { border-top-color: var(--ok); } .bcol.warn { border-top-color: var(--warn); }
 .bcol h2 { margin-bottom: 10px; } .bcol ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .bcard { display: grid; gap: 6px; background: var(--raised); border: 1px solid var(--line2); border-radius: 9px; padding: 12px; } .bcard.leak_open { border-left: 4px solid var(--leak); } .bcard .link { font-weight: 700; font-size: 16px; text-align: left; }
 .link { background: none; border: 0; padding: 0; font: inherit; color: var(--focus); cursor: pointer; } .link:hover { text-decoration: underline; }
-.hist { margin-top: 22px; } .dots { list-style: none; display: flex; gap: 8px; margin: 0; padding: 0; } .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--ink2); opacity: .55; } .dot.clear { background: var(--ok); opacity: 1; } .dot.leaks_found { background: var(--leak); opacity: 1; } .dot.failed { background: #b7791f; opacity: 1; }
+.hist { margin-top: 22px; } .dots { list-style: none; display: flex; gap: 8px; margin: 0; padding: 0; } .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--ink2); opacity: .55; } .dot.clear { background: var(--ok); opacity: 1; } .dot.leaks_found { background: var(--leak); opacity: 1; } .dot.failed { background: var(--warn); opacity: 1; }
 .foot { margin-top: 14px; } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 760px) { .cols { grid-auto-flow: row; } }
 .mp-list { list-style: none; margin: 8px 0; padding: 0; } .mp-row { display: flex; justify-content: space-between; width: 100%; text-align: left; background: none; border: 0; padding: 6px 0; }
+
+.verdict { font-size: 28px; margin: 0 0 16px; font-weight: 600; } .verdict.leak { color: var(--leak); } .bcol { min-width: 0; }

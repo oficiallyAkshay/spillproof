@@ -1,7 +1,7 @@
 // Ring: the watch as a whole. One ring shows how every watched repository stands; under it, the
 // checks are a plain log, newest first. A leak is an action strip across the top, not a chart mark.
 import { KIND, REPO_STATE, SCOPE, OUTCOME, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, headline, zoneLabel } from "../shared/data.mjs";
-import { statusPill, sayHeadline, repoTag, outcomeTag, checkControl, shape, menuIcon, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo } from "../shared/parts.mjs";
+import { statusPill, sayHeadline, repoTag, outcomeTag, checkControl, shape, menuIcon, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo, runChart, figures } from "../shared/parts.mjs";
 
 export const name = "Ring";
 const TONE = { clear: "ok", leak_open: "leak", not_checked: "mute", unreadable: "warn" };
@@ -42,9 +42,10 @@ function home(d) {
   if (!st || !["yes", "no"].includes(st.leaking_now.state)) return `<div class="pad"><p class="big">Nothing recorded yet.</p><p class="quiet">Check all now writes the first record.</p></div>`;
   const t = st.totals;
   if (d.repositories && d.repositories.totals.repositories === 0) return `<div class="pad"><p class="big">Nothing is watched yet.</p><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
-  return `<div class="pad">${strip(d)}
-    <div class="two"><section class="ringcol"><h2>Repositories</h2>${ring(d)}</section>
-    <section class="tapecol"><h2>Checks, newest first</h2>${tape(d)}<p class="quiet foot">${esc(fmtRange(st.range))}: <span class="num">${t.runs}</span> checks, <span class="num">${t.repositories_checked}</span> repository checks, <span class="num">${t.leaks_found}</span> ${t.leaks_found === 1 ? "leak" : "leaks"} found.</p>${reportLine(d)}</section></div></div>`;
+  const sh = sayHeadline(d);
+  return `<div class="pad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${strip(d)}${figures(d)}
+    <div class="two"><section class="chartcol">${runChart(d, { title: `Finds in each check, ${fmtRange(st.range)}` })}<h2 class="logh">Log of the ${d.runs.runs.length} newest of ${d.runs.page.total} checks</h2>${tape(d)}${reportLine(d)}</section>
+    <section class="ringcol"><h2>Repositories</h2>${ring(d)}</section></div></div>`;
 }
 
 function repos(d, ui) {
@@ -74,5 +75,7 @@ export function window(d, ui) {
 
 export function menuPanel(d, ui) {
   const s = sayHeadline(d), ago = lastCheckAgo(d);
-  return `<div class="mp"><div class="mp-ring">${d.repositories ? ring(d, "small") : ""}</div><b class="mp-t ${s.tone}">${esc(s.text)}</b>${errorBanner(d)}${ago ? `<p class="quiet mp-last">Last check ${ago}</p>` : ""}<div class="mp-actions">${checkControl(d, ui)}</div></div>`;
+  const open = d.status ? d.status.open_leaks : [];
+  const list = open.map((l) => `<li><button class="mp-row" data-repo="${esc(l.repository)}"><b>${esc(l.repository)}</b><span class="quiet">${esc(KIND[l.kind])}, open ${esc(fmtAge(l.age_ms))}</span></button></li>`).join("");
+  return `<div class="mp"><div class="mp-head ${s.tone}"><span class="lead-icon">${menuIcon(d, ui)}</span><b>${esc(s.text)}</b></div>${errorBanner(d)}${list ? `<ul class="mp-list">${list}</ul>` : ""}${ago ? `<p class="quiet mp-last">Last check ${ago}</p>` : ""}<div class="mp-actions">${checkControl(d, ui)}</div></div>`;
 }

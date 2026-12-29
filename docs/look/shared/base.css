@@ -109,3 +109,19 @@ td:last-child .howto-box, .insp .howto-box, .act .howto-box, .mp .howto-box { le
 .quiet, .meta { font-size: max(1em, 12px); }
 .check-live svg { width: 14px; height: 14px; } .lead-icon { display: inline-block; width: 22px; height: 22px; flex: none; } .lead-icon svg { width: 100%; height: 100%; }
 .btn svg, .mb-item svg { width: 14px; height: 14px; flex: none; }
+
+/* history chart */
+.rc { margin: 0; } .rc figcaption { font-size: 13px; font-weight: 600; color: var(--ink2); margin-bottom: 10px; }
+.rc-plot { list-style: none; margin: 0 0 44px; padding: 0; display: flex; align-items: flex-end; gap: 12px; border-bottom: 1px solid var(--line2); min-height: 150px; }
+.rc-col { flex: 1 1 0; min-width: 52px; max-width: 120px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; position: relative; }
+.rc-bar { display: block; width: 70%; max-width: 56px; border-radius: 4px 4px 0 0; } .rc-bar.leak { background: var(--leak); } .rc-bar.ok { background: var(--ok); }
+.rc-bar.gap { border: 2px dashed var(--ink2); background: repeating-linear-gradient(45deg, transparent 0 5px, var(--line2) 5px 7px); } .rc-bar.gap.warn { border-color: var(--warn); }
+.rc-v { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: 12px; white-space: nowrap; } .rc-v svg { width: 11px; height: 11px; flex: none; }
+.rc-v.leak { color: var(--leak); } .rc-v.ok { color: var(--ok); } .rc-v.warn { color: var(--warn); } .rc-v.mute { color: var(--ink2); }
+.rc-x { position: absolute; top: calc(100% + 4px); display: grid; text-align: center; font-size: 12px; color: var(--ink2); line-height: 1.25; white-space: nowrap; } .rc-x small { font-size: 11px; }
+.rc-legend { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.figs { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0 0 20px; } .fig { display: grid; gap: 2px; } .fig b { font-size: 34px; line-height: 1.05; font-weight: 600; } .fig span { color: var(--ink2); font-size: 13px; }
+.alert .howto-box, .openlist .howto-box, .bcard .howto-box { left: auto; right: 0; }
+.mp-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 15px; } .mp-head.leak b { color: var(--leak); } .mp-last { margin: 8px 0; } .mp-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.check-live { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .check-live svg { width: 14px; height: 14px; flex: none; }
+.mp-list { list-style: none; margin: 8px 0; padding: 0; }
