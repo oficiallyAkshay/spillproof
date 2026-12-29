@@ -62,3 +62,5 @@
 .orow { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); } .facts-dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 8px 0; } .facts-dl dd { margin: 0; font-weight: 600; text-align: right; }
 .lede-big { font-size: 20px; color: var(--ink2); max-width: 40ch; margin-top: 30px; } .titlebar .pill { margin-right: 8px; } .col-track { height: 190px; }
 @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+
+.slot-bars { align-items: flex-end; } .col.low { flex: 0 1 64px; } .col.low .col-track { height: 36px; }

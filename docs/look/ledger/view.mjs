@@ -27,7 +27,7 @@ function chart(d) {
     const h = known ? (r.finds.total === 0 ? 3 : Math.max(8, Math.round((r.finds.total / max) * 100))) : 0;
     const val = known ? `<span class="num">${r.finds.total}</span>` : `<span class="quiet">Unknown</span>`;
     const title = `${fmtDay(r.started_at)} ${fmtClock(r.started_at)}. ${OUT_NAME(r)}. ${SCOPE[r.scope]}. ${known ? (r.finds.by_kind.map((k) => `${KIND[k.kind]} ${k.count}`).join(", ") || "Nothing found") : unknownText(r.finds.unknown_reason)}${r.duration_ms.value != null ? `. Took ${fmtDuration(r.duration_ms.value)}` : ""}`;
-    return `<div class="col" tabindex="0" title="${esc(title)}" aria-label="${esc(title)}">
+    return `<div class="col${known && r.finds.total > 0 ? "" : " low"}" tabindex="0" title="${esc(title)}" aria-label="${esc(title)}">
       <div class="col-val">${val}</div>
       <div class="col-track">${known ? `<div class="bar ${cls}" style="height:${h}%"></div>` : `<div class="stub"></div>`}</div>
       <div class="col-out">${outcomeTag(r.outcome)}</div>
