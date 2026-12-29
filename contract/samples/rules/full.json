@@ -1,0 +1,41 @@
+{
+  "contract_version": {
+    "major": 1,
+    "minor": 0
+  },
+  "generated_at": "2026-12-20T09:30:00Z",
+  "checks": [
+    {
+      "id": "old_history",
+      "text": "Looks at older commits as well as the files you have now."
+    },
+    {
+      "id": "private_word",
+      "text": "Looks for the words on your private list."
+    },
+    {
+      "id": "repo_name",
+      "text": "Looks for names of your private repositories."
+    },
+    {
+      "id": "key",
+      "text": "Looks for keys and tokens."
+    },
+    {
+      "id": "address",
+      "text": "Looks for addresses of private machines."
+    },
+    {
+      "id": "contact",
+      "text": "Looks for personal contact details."
+    },
+    {
+      "id": "file",
+      "text": "Looks for files that should never be public."
+    }
+  ],
+  "private_list": {
+    "state": "in_use",
+    "unknown_reason": null
+  }
+}
