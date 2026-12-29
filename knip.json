@@ -3,5 +3,5 @@
   "entry": [".github/repo-checks/*.mjs", "bin/*.mjs", "scripts/*.mjs", "site/*.mjs", "hooks/*.mjs", "test/*.test.mjs"],
   "project": ["**/*.{mjs,js}"],
   "ignore": ["fixtures/**"],
-  "ignoreBinaries": ["tailscale", "op", "gitleaks"]
+  "ignoreBinaries": ["tailscale", "op", "gitleaks", "jq"]
 }
