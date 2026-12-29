@@ -45,7 +45,7 @@ export function mount(view) {
         </div>
         <div class="screen${ui.menu ? " has-menu" : ""}">
           ${ui.menu ? `<div class="popover" role="dialog" aria-label="Spillproof menu">${view.menuPanel(data, ui)}</div>` : ""}
-          <div class="window" role="application" aria-label="Spillproof">${view.window(data, ui)}</div>
+          <div class="window" role="region" aria-label="Spillproof">${view.window(data, ui)}</div>
         </div>
       </div>`;
     const again = sel && root.querySelector(sel);

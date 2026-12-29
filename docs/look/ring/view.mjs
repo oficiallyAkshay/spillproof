@@ -23,8 +23,9 @@ function ring(d, size) {
 
 function strip(d) {
   const open = d.status ? d.status.open_leaks : [];
+  const stateOf = (n) => { const r = d.repositories && d.repositories.repositories.find((x) => x.name === n); return r ? r.state : null; };
   if (!open.length) return "";
-  return `<ul class="strip">${open.map((l) => `<li class="alert"><div><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button><span>${esc(KIND[l.kind])} · open <span class="num">${esc(fmtAge(l.age_ms))}</span></span></div>${nextControl(l.next_step)}</li>`).join("")}</ul>`;
+  return `<ul class="strip">${open.map((l) => `<li class="alert"><div><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button><span>${esc(KIND[l.kind])} · open <span class="num">${esc(fmtAge(l.age_ms))}</span></span>${stateOf(l.repository) && stateOf(l.repository) !== "leak_open" ? `<span class="conflict">The status reports this leak, but the repository now reads "${esc(REPO_STATE[stateOf(l.repository)].toLowerCase())}". Check again to settle it.</span>` : ""}</div>${nextControl(l.next_step)}</li>`).join("")}</ul>`;
 }
 
 function tape(d) {
@@ -44,7 +45,7 @@ function home(d) {
   if (d.repositories && d.repositories.totals.repositories === 0) return `<div class="pad"><p class="big">Nothing is watched yet.</p><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const sh = sayHeadline(d);
   return `<div class="pad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${strip(d)}${figures(d)}
-    <div class="two"><section class="chartcol">${runChart(d, { title: `Finds in each check, ${fmtRange(st.range)}` })}<h2 class="logh">Log of the ${d.runs.runs.length} newest of ${d.runs.page.total} checks</h2>${tape(d)}${reportLine(d)}</section>
+    <div class="two"><section class="chartcol">${runChart(d, {})}<h2 class="logh">Log: the newest ${d.runs.runs.length} of ${t.runs} ${t.runs === 1 ? "check" : "checks"}</h2>${tape(d)}${reportLine(d)}</section>
     <section class="ringcol"><h2>Repositories</h2>${ring(d)}</section></div></div>`;
 }
 
@@ -54,7 +55,7 @@ function repos(d, ui) {
   if (!r || !r.repositories.length) return `<div class="pad"><p class="big">Nothing is watched yet.</p></div>`;
   const cards = r.repositories.map((x) => `<li class="card ${TONE[x.state] || "mute"}" ${x.name === ui.repo ? "data-sel" : ""}><b>${esc(x.name)}</b>${repoTag(x.state)}
     <span class="quiet">${x.state === "not_checked" ? "No check yet" : x.last_check.value ? "Checked " + esc(fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value)) : esc(unknownText(x.last_check.unknown_reason))}</span>
-    <span>${x.state === "not_checked" ? "" : x.finds.total == null ? `<span class="quiet">${esc(unknownText(x.finds.unknown_reason))}</span>` : `<span class="num">${x.finds.total}</span> finds`}</span></li>`).join("");
+    <span>${x.state === "not_checked" ? "" : x.finds.total == null ? `<span class="quiet">${esc(unknownText(x.finds.unknown_reason))}</span>` : `<span class="num">${x.finds.total}</span> ${x.finds.total === 1 ? "find" : "finds"}`}</span></li>`).join("");
   return `<div class="pad"><h2>${r.totals.repositories} repositories</h2><ul class="cards">${cards}</ul></div>`;
 }
 

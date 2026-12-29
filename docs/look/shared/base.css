@@ -141,3 +141,14 @@ td:last-child .howto-box, .insp .howto-box, .act .howto-box, .mp .howto-box { le
   .titlebar .spacer { display: none; } .tbl td:first-child { white-space: normal; overflow-wrap: anywhere; }
   .ol-w, .alert span { white-space: nowrap; }
 }
+/* run 4 fixes */
+.rc-plot.short { justify-content: flex-start; } .rc-plot.short .rc-col { flex: 0 0 72px; }
+.rc-plot.n1 .rc-col, .rc-plot.n2 .rc-col, .rc-plot.n3 .rc-col { flex: 0 0 84px; max-width: 84px; } .rc-plot.n1, .rc-plot.n2, .rc-plot.n3 { justify-content: flex-start; }
+.step summary { min-height: 28px; padding: 4px 12px; border: 1px solid var(--line2); border-radius: 7px; background: var(--raised); } .step summary .next { font-weight: 600; }
+.conflict { display: block; font-size: 12px; color: var(--ink2); max-width: 46ch; }
+.titlebar > * { flex-shrink: 0; } .titlebar .spacer { flex: 1 1 0; flex-shrink: 1; }
+.rc-plot { overflow-x: auto; overflow-y: hidden; padding-top: 4px; }
+.link { overflow-wrap: anywhere; min-height: 24px; } .card b { overflow-wrap: anywhere; }
+.alert { flex-wrap: wrap; }
+@media (forced-colors: active) { .rc-bar { border: 2px solid CanvasText; } .arc { stroke: CanvasText; } .arc.leak { stroke: Mark; } }
+@media (max-width: 720px) { .titlebar { flex-wrap: wrap; min-height: 80px; } }

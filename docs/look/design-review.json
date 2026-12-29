@@ -1,8 +1,32 @@
 {
-  "note": "Run 3 was made by independent reviewers on the pages as of this commit (reports in docs/look/review/*-run3.md). It found no blocker; the high and medium findings listed are open and not yet fixed, so no direction passes. The only change after the run is a Ring phone layout fix made while the run was in progress, so ranAfterLastChange is true only for Board and Digest, which were not changed.",
+  "note": "Run 3 found no blocker; highs and mediums were open. After run 3 the shared chart, headline, leak-strip and legend faults were fixed (run 4 changes). No run was made after these changes, so no direction passes and ranAfterLastChange is false for all.",
   "directions": [
-    { "name": "Ring", "run": "FULL", "blocker": 0, "high": 2, "medium": 12, "unanswered": 0, "ranAfterLastChange": false },
-    { "name": "Board", "run": "FULL", "blocker": 0, "high": 2, "medium": 13, "unanswered": 0, "ranAfterLastChange": true },
-    { "name": "Digest", "run": "FULL", "blocker": 0, "high": 1, "medium": 10, "unanswered": 0, "ranAfterLastChange": true }
+    {
+      "name": "Ring",
+      "run": "FULL",
+      "blocker": 0,
+      "high": 2,
+      "medium": 12,
+      "unanswered": 0,
+      "ranAfterLastChange": false
+    },
+    {
+      "name": "Board",
+      "run": "FULL",
+      "blocker": 0,
+      "high": 2,
+      "medium": 13,
+      "unanswered": 0,
+      "ranAfterLastChange": false
+    },
+    {
+      "name": "Digest",
+      "run": "FULL",
+      "blocker": 0,
+      "high": 1,
+      "medium": 10,
+      "unanswered": 0,
+      "ranAfterLastChange": false
+    }
   ]
 }

@@ -1,7 +1,7 @@
 // Digest: the app reads like a log book. One sentence says where things stand, then each day is a
 // heading with what happened in it, in words. Numbers sit inside the sentences.
 import { KIND, SCOPE, OUTCOME, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, headline, dayId, zoneLabel } from "../shared/data.mjs";
-import { statusPill, sayHeadline, repoTag, checkControl, shape, menuIcon, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo, runChart, figures } from "../shared/parts.mjs";
+import { statusPill, sayHeadline, repoTag, checkControl, shape, menuIcon, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo, runChart, figures, hasUnread } from "../shared/parts.mjs";
 
 export const name = "Digest";
 
@@ -28,8 +28,8 @@ function home(d) {
   if (!d.repositories || !d.repositories.totals.repositories) return `<div class="pad"><p class="big">Nothing is watched yet.</p><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const t = st.totals, reps = d.repositories.totals;
   const open = st.open_leaks.map((l) => `<li><span class="ol-t"><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button><span class="ol-w">${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span></span>${nextControl(l.next_step)}</li>`).join("");
-  return `<div class="pad"><div class="lede">    <p class="big">${t.open_now ? `<b class="leakword num">${t.open_now}</b> ${t.open_now === 1 ? "leak is" : "leaks are"} open now.` : "No leak is open."}</p>
-    ${open ? `<ul class="openlist">${open}</ul>` : ""}</div>${figures(d)}<div class="book">${days(d)}</div>${runChart(d, { compact: true, title: `Trend: finds in each check, ${fmtRange(st.range)}` })}${reportLine(d)}</div>`;
+  return `<div class="pad"><div class="lede">    <p class="big">${t.open_now ? `<b class="leakword num">${t.open_now}</b> ${t.open_now === 1 ? "leak is" : "leaks are"} open now.` : (hasUnread(d) ? "No leak is open in the repositories read." : "No leak is open.")}</p>
+    ${open ? `<ul class="openlist">${open}</ul>` : ""}</div>${figures(d)}<div class="book">${days(d)}</div>${runChart(d, { compact: true, label: "Trend: finds in each check" })}${reportLine(d)}</div>`;
 }
 
 function repos(d, ui) {

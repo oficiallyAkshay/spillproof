@@ -137,10 +137,12 @@ export function runChart(d, opts = {}) {
   if (!runs.length) return `<p class="quiet">No checks yet. Check all now runs the first one.</p>`;
   const max = Math.max(1, ...runs.map((r) => r.finds.total || 0));
   const kinds = [...new Set(runs.map((r) => r.outcome))];
-  const cols = runs.map((r) => {
+  const unreadNote = d.report && d.report.state !== "running" && d.report.repositories_unreadable > 0;
+  const cols = runs.map((r, i) => {
     const n = r.finds.total, h = n ? Math.max(14, Math.round((n / max) * 96)) : 0;
     let mark, body;
     if (r.outcome === "leaks_found") { mark = `<span class="rc-v leak">${SHAPE.leak}<span class="num">${n}</span></span>`; body = `<span class="rc-bar leak" style="height:${h}px"></span>`; }
+    else if (r.outcome === "clear" && unreadNote && i === runs.length - 1) { mark = `<span class="rc-v warn">${SHAPE.warn}<span>Clear, ${d.report.repositories_unreadable} not read</span></span>`; body = `<span class="rc-bar gap warn" style="height:30px"></span>`; }
     else if (r.outcome === "clear") { mark = n == null ? `<span class="rc-v mute">${SHAPE.mute}<span>${esc(unknownText(r.finds.unknown_reason))}</span></span>` : `<span class="rc-v ok">${SHAPE.ok}<span class="num">${n}</span></span>`; body = `<span class="rc-bar ok" style="height:4px"></span>`; }
     else if (r.outcome === "failed") { mark = `<span class="rc-v warn">${SHAPE.fail}<span>Failed</span></span>`; body = `<span class="rc-bar gap warn" style="height:44px"></span>`; }
     else if (r.outcome === "stopped") { mark = `<span class="rc-v mute">${SHAPE.stop}<span>Stopped</span></span>`; body = `<span class="rc-bar gap mute" style="height:44px"></span>`; }
@@ -148,7 +150,12 @@ export function runChart(d, opts = {}) {
     return `<li class="rc-col" title="${esc(fmtDay(r.started_at))} ${esc(fmtClock(r.started_at))}, ${esc(OUTCOME[r.outcome])}${n == null ? "" : ", " + n + (n === 1 ? " find" : " finds")}">${mark}${body}<span class="rc-x num">${esc(fmtDay(r.started_at))}<small>${esc(fmtClock(r.started_at))}</small></span></li>`;
   }).join("");
   const legend = kinds.map((k) => outcomeTag(k)).join(" ");
-  return `<figure class="rc ${opts.compact ? "compact" : ""}"><figcaption>${esc(opts.title || "Finds in each check, oldest on the left")}</figcaption><p class="rc-note">${d.runs.page && d.runs.page.total > runs.length ? `The latest <span class="num">${runs.length}</span> of <span class="num">${d.runs.page.total}</span> checks. The figures above count all of them.` : `All <span class="num">${runs.length}</span> checks.`}</p><ol class="rc-plot ${runs.length <= 2 || max <= 1 ? "short" : ""}">${cols}</ol><div class="rc-legend">${legend}</div></figure>`;
+  const all = d.status ? d.status.totals.runs : d.runs.page.total;
+  const first = runs[0].started_at, last = runs[runs.length - 1].started_at;
+  const span = fmtDay(first) === fmtDay(last) ? fmtDay(first) : `${fmtDay(first)} to ${fmtDay(last)}`;
+  const title = `${opts.label || "Finds in each check"}, ${span}`;
+  const note = all > runs.length ? `The latest <span class="num">${runs.length}</span> of <span class="num">${all}</span> checks. The figures count all of them.` : `<span class="num">${runs.length}</span> ${runs.length === 1 ? "check" : "checks"}, all of them.`;
+  return `<figure class="rc ${opts.compact ? "compact" : ""}"><figcaption>${esc(title)}</figcaption><p class="rc-note">${note}</p><ol class="rc-plot ${runs.length <= 2 || max <= 1 ? "short" : ""} n${Math.min(runs.length, 9)}">${cols}</ol><div class="rc-legend">${legend}</div></figure>`;
 }
 
 // The three figures he asked for, each a number over its words.

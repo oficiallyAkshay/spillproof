@@ -22,7 +22,7 @@ function board(d) {
 }
 
 function history(d) {
-  return `<section class="hist">${runChart(d, { title: `Finds in each check, ${fmtRange(d.status.range)}` })}</section>`;
+  return `<section class="hist">${runChart(d, {})}</section>`;
 }
 
 function home(d) {
