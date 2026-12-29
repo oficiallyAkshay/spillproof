@@ -128,3 +128,19 @@ test('cleanParts keeps only the named numbers', async () => {
   assert.equal(cleanParts({ other: 1 }), undefined);
   assert.equal(cleanParts(null), undefined);
 });
+
+test('two writers at once, with a prune under way, lose no line', async () => {
+  const { spawn } = await import('node:child_process');
+  const home = mk('act-race-');
+  const old = new Date(Date.now() - 200 * 86400000).toISOString();
+  // Old lines, and a junk line before each write, make every write a prune (a rewrite of the file): the case a plain append used to race with.
+  fs.writeFileSync(path.join(home, 'activity.jsonl'), Array.from({ length: 300 }, (_, i) => JSON.stringify({ v: 1, at: old, repository: 'x/old', step: 'push', result: 'passed', finds: [], i })).join('\n') + '\n');
+  const mod = path.join(ROOT, 'src', 'activity.mjs');
+  const code = `import(${JSON.stringify(mod)}).then((m) => { for (let i = 0; i < 40; i++) { process.getBuiltinModule('node:fs').appendFileSync(${JSON.stringify(path.join(home, 'activity.jsonl'))}, 'junk\\n'); m.writeActivity({ home: ${JSON.stringify(home)}, dir: '', url: 'https://example.invalid/team/' + process.argv[1] + '.git', step: 'push', result: 'passed', ms: i, finds: [], places: [] }); } });`;
+  const run = (name) => new Promise((resolve) => { const c = spawn(process.execPath, ['--input-type=module', '-e', code, name], { stdio: 'ignore' }); c.on('close', resolve); });
+  await Promise.all([run('one'), run('two'), run('three')]);
+  const got = lines(home);
+  for (const r of ['team/one', 'team/two', 'team/three']) assert.equal(got.filter((e) => e.repository === r).length, 40, `${r} lost a line`);
+  assert.equal(got.filter((e) => e.repository === 'x/old').length, 0, 'the old lines are pruned');
+  assert.ok(!fs.existsSync(path.join(home, 'activity.lock')), 'the lock is released');
+});

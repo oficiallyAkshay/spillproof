@@ -82,6 +82,27 @@ export function openFinds(entries, repository = null) {
 export function writeActivity(p, now = Date.now()) {
   const home = p.home; if (!home) return;
   fs.mkdirSync(home, { recursive: true, mode: 0o700 });
+  const unlock = lock(path.join(home, 'activity.lock'));
+  try { writeLocked(p, now, home, Boolean(unlock)); } finally { if (unlock) unlock(); }
+}
+
+// One writer at a time for the read, the compare and the write: a plain append never loses a line, and the prune (a rewrite) runs only
+// under this lock, so no appender can slip a line between its read and its rename. A lock held longer than STALE_MS is a dead writer's.
+const LOCK_WAIT_MS = 5000; const STALE_MS = 10000;
+function lock(dir) {
+  const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  const until = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try { fs.mkdirSync(dir, { mode: 0o700 }); return () => { try { fs.rmdirSync(dir); } catch { /* gone */ } }; } catch (e) {
+      if (e.code !== 'EEXIST') return null;
+      try { if (Date.now() - fs.statSync(dir).mtimeMs > STALE_MS) { fs.rmdirSync(dir); continue; } } catch { continue; }
+      if (Date.now() > until) return null;
+      sleep(5);
+    }
+  }
+}
+
+function writeLocked(p, now, home, locked) {
   const key = readKey(home);
   const repository = repositoryOf(p.dir, p.url);
   const file = path.join(home, 'activity.jsonl');
@@ -98,7 +119,7 @@ export function writeActivity(p, now = Date.now()) {
   const finds = [...now_].map(([i, rule]) => ({ id: i, rule, state: open.has(i) ? 'open' : 'new', fixedBy: null }));
   for (const [i, rule] of open) if (!now_.has(i) && read.has(i)) finds.push({ id: i, rule, state: 'fixed', fixedBy });
   const line = JSON.stringify({ v: 1, at: new Date(now).toISOString(), machine: os.hostname(), repository, public: p.public ?? null, step: p.step, agent: p.agent ?? null, result: p.result, ms: Math.round(p.ms) || 0, ...(cleanParts(p.parts) ? { parts: cleanParts(p.parts) } : {}), finds });
-  if (pruned) {
+  if (pruned && locked) {
     const tmp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, `${[...entries.map((e) => JSON.stringify(e)), line].join('\n')}\n`, { mode: 0o600 });
     fs.renameSync(tmp, file);

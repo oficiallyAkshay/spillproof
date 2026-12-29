@@ -6,8 +6,9 @@
 // Only the `ci` job of .github/workflows/ci.yml counts, never another check with that name. Exit 0: passed. Exit 1: failed, or no answer in time.
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { OID } from '../src/oid.mjs';
 
-const SHA = /^[0-9a-f]{40}$/;
+const SHA = OID;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function git(args) {

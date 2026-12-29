@@ -5,6 +5,7 @@
 // For a git target the file is read from HEAD, so only a committed file counts (a tree on disk cannot vouch for itself).
 import fs from 'node:fs';
 import path from 'node:path';
+import { OID } from './oid.mjs';
 import { git } from './files.mjs';
 import { packNames } from './packs.mjs';
 
@@ -33,7 +34,7 @@ export function repoSettingsFault(j) {
   if (j.pathAllow !== undefined && !Array.isArray(j.pathAllow)) return 'pathAllow must be a list';
   if (j.commitAllow !== undefined && !Array.isArray(j.commitAllow)) return 'commitAllow must be a list';
   for (const e of j.commitAllow ?? []) {
-    if (!e || typeof e !== 'object' || !/^[0-9a-f]{40}$/.test(e.sha || '')) return 'a commitAllow entry needs the full 40-character commit id in lower case';
+    if (!e || typeof e !== 'object' || !OID.test(e.sha || '')) return 'a commitAllow entry needs the full 40-character commit id in lower case';
     if (!reasonOk(e)) return 'a commitAllow entry needs a written reason';
   }
   return null;

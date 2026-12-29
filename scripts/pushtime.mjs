@@ -6,21 +6,15 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { git as gitOut, ZERO } from '../test/git.mjs';
 import { runPush, startAskRemote } from '../src/push.mjs';
 
-const ZERO = '0'.repeat(40);
 const ID = { name: 'time-bot', email: 'time-bot@users.noreply.github.com' };
 export const SHAPES = ['small-change', 'new-branch', 'merge-of-main', 'large-push'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function git(cwd, args) {
-  const env = { PATH: process.env.PATH, HOME: os.tmpdir(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: ID.name, GIT_AUTHOR_EMAIL: ID.email, GIT_COMMITTER_NAME: ID.name, GIT_COMMITTER_EMAIL: ID.email };
-  const r = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args], { cwd, env, encoding: 'utf8' });
-  if (r.status !== 0) throw new Error(`git ${args[0]} failed`);
-  return r.stdout.trim();
-}
+const git = (cwd, args) => gitOut(cwd, args, ID);
 const put = (dir, rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
 const save = (dir, msg) => { git(dir, ['add', '-A', '-f']); git(dir, ['commit', '-q', '-m', msg]); return git(dir, ['rev-parse', 'HEAD']); };
 

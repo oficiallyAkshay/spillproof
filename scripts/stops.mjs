@@ -9,6 +9,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { git as gitOut, GIT_ENV as GIT_ENV_BASE, ZERO } from '../test/git.mjs';
 import { installHook } from '../src/hookinstall.mjs';
 
 // No git setting of the machine (a shared hooks folder, a template) reaches the repositories built here.
@@ -18,17 +19,12 @@ for (const k of Object.keys(process.env)) if (/^GIT_CONFIG_(COUNT|KEY_|VALUE_)/.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_CLI = path.join(ROOT, 'bin', 'spillproof.mjs');
 const ID = { name: 'ci-bot', email: 'ci-bot@users.noreply.github.com' };
-const ZERO = '0'.repeat(40);
 const MINUTE = 60000;
 const WORD = ['zqxstop', 'privateword'].join('');
 const LIST_CMD = 'printf "%s\\n" "$SP_STEP_LIST"';
 
-const GIT_ENV = { PATH: process.env.PATH, HOME: os.tmpdir(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: ID.name, GIT_AUTHOR_EMAIL: ID.email, GIT_COMMITTER_NAME: ID.name, GIT_COMMITTER_EMAIL: ID.email };
-const git = (cwd, args, input) => {
-  const r = spawnSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=', ...args], { cwd, env: GIT_ENV, encoding: 'utf8', input, maxBuffer: 1 << 28 });
-  if (r.status !== 0) throw new Error(`git ${args[0]} failed`);
-  return r.stdout.trim();
-};
+const GIT_ENV = { ...GIT_ENV_BASE, GIT_AUTHOR_NAME: ID.name, GIT_AUTHOR_EMAIL: ID.email, GIT_COMMITTER_NAME: ID.name, GIT_COMMITTER_EMAIL: ID.email };
+const git = (cwd, args, input) => gitOut(cwd, args, ID, {}, input);
 const put = (dir, rel, text) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
 const commitAll = (dir, msg) => { git(dir, ['add', '-A', '-f']); git(dir, ['commit', '-q', '-m', msg]); };
 const line = (ref, sha, rsha = ZERO) => `${ref} ${sha} ${ref} ${rsha}\n`;
