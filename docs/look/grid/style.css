@@ -82,3 +82,4 @@ button.gc { border: 0; font: inherit; cursor: pointer; text-decoration: underlin
 }
 .rules .where .tag { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .o-chart .rc-col { min-width: 48px; } .o-chart .rc-plot { gap: 3px; } .o-chart .rc-v { white-space: normal; flex-wrap: wrap; justify-content: center; text-align: center; font-size: 11px; } .o-chart .rc-x small { font-size: 10px; } }
+@media (max-width: 340px) { .o-chart .rc-col { min-width: 40px; } .o-chart .rc-plot { gap: 2px; } .o-chart .rc-v, .o-chart .rc-x { overflow-wrap: anywhere; font-size: 10px; } .o-chart .rc-x small { font-size: 10px; } }
