@@ -1,4 +1,4 @@
-// The four places the private list can live, one small reader each. Every reader answers { lines } (entries, held in memory) or
+// The places the private list can live, one small reader each (the owner's command is the fifth, never saved as a source object). Every reader answers { lines } (entries, held in memory) or
 // { fault } (one line that names the source and never an entry). A source is saved in the settings file of this machine as one object:
 //   { type: 'file', path }                       text file, one entry on each line
 //   { type: 'envfile', path, name }              env file, one variable, entries split by commas or lines
@@ -12,6 +12,16 @@ import { ghRunner, inspectRepo } from './configrepo.mjs';
 import { limitMs, LIST_WAIT_MS } from './env.mjs';
 
 const listWait = () => limitMs('SPILLPROOF_LIST_TIMEOUT_MS', LIST_WAIT_MS);
+
+// { lines } or { fault }. The command answers with the list on standard output; no answer, a failed command or an empty list is a fault.
+export function readPrivateList(command, env = process.env, timeout = listWait()) {
+  if (!command || typeof command !== 'string') return { fault: 'no command is set that gives the private list: set SPILLPROOF_PRIVATE_LIST_COMMAND' };
+  const r = spawnSync('/bin/sh', ['-c', command], { env, encoding: 'utf8', timeout, maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] });
+  if (r.error || r.status !== 0) return { fault: 'the command that gives the private list did not answer: fix it, then run again' };
+  const lines = splitLines(r.stdout);
+  if (!lines.length) return { fault: 'the command that gives the private list answered with no entry: fix it, then run again' };
+  return { lines };
+}
 
 const SOURCE_TYPES = ['file', 'envfile', 'repo', '1password'];
 const clean = (items) => items.map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
@@ -78,10 +88,10 @@ function readSource(s, env = process.env, timeout = listWait()) {
   return { lines };
 }
 
-// Several sources are joined: the first fault stops all of them.
+// Several sources are joined: the first fault stops all of them. The owner's command is one of them, as { type: 'command', command }.
 export function readSources(sources, env = process.env, timeout = listWait()) {
   const all = [];
-  for (const s of sources) { const r = readSource(s, env, timeout); if (r.fault) return r; all.push(...r.lines); }
+  for (const s of sources) { const r = s.type === 'command' ? readPrivateList(s.command, env, timeout) : readSource(s, env, timeout); if (r.fault) return r; all.push(...r.lines); }
   return { lines: [...new Set(all)] };
 }
 

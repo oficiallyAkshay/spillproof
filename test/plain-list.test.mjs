@@ -75,7 +75,7 @@ test('no answer from the command stops a push', () => {
 
 test('the list stays in memory: it is not on disk and not in the argument list of gitleaks', () => {
   const seen = readPrivateList(CMD([WORD]));
-  const toml = privateToml(seen.lines);
+  const toml = privateToml({ lines: seen.lines }).toml;
   const r = textFindings([['t', `a ${WORD}`]], process.env, toml);
   assert.equal(r.findings[0].rule, 'private-word');
   assert.ok(!fs.readdirSync(os.tmpdir()).some((n) => { try { return fs.statSync(path.join(os.tmpdir(), n)).isFile() && fs.readFileSync(path.join(os.tmpdir(), n), 'utf8').includes(WORD); } catch { return false; } }));
@@ -83,6 +83,16 @@ test('the list stays in memory: it is not on disk and not in the argument list o
 
 test('an entry that is not a pattern is a fault that does not print it', () => {
   const bad = ['(' + WORD];
-  const r = readPrivateList(CMD(bad));
+  const r = privateToml({ command: CMD(bad) });
   assert.ok(r.fault && !r.fault.includes(WORD));
+});
+
+// A pattern that JavaScript accepts and the Go engine of gitleaks refuses (a look-ahead) names its entry in one line and is not the install message.
+test('an entry that Go regex rejects is a one-line fault that names it and does not print it', () => {
+  const lines = [WORD, `${WORD}x(?=y)`];
+  const r = privateToml({ lines });
+  assert.ok(r.fault, 'a fault');
+  assert.ok(!r.fault.includes('\n') && !r.fault.includes(WORD) && /entry 2\b/.test(r.fault) && !/install/i.test(r.fault), r.fault);
+  const out = spawnSync('node', [SCREEN, 'screen', 'pr-text'], { input: 'x', encoding: 'utf8', env: { PATH: process.env.PATH, HOME: os.tmpdir(), SPILLPROOF_PRIVATE_LIST_COMMAND: CMD(lines) } });
+  assert.equal(out.status, 2); assert.match(out.stderr, /entry 2\b/); assert.ok(!/install/i.test(out.stderr));
 });

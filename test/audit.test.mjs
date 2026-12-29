@@ -323,3 +323,13 @@ test('an audit with more finds than a call can take as arguments ends with its c
   assert.equal(read({ resume: true }), N);
   const list = []; addAll(list, findings); assert.equal(list.length, N);
 });
+
+test('a list kept in privateSources is matched against the issue, comment and release texts of a GitHub audit', () => {
+  const WORD = ['quillmoor', 'harbour'].join('');
+  const list = path.join(mk('audit-list-'), 'list'); fs.writeFileSync(list, `${WORD}\n`);
+  const gh = fakeGh({ lists: { issues: [[1, 'an issue', `the ${WORD} folder`, false]], 'issues/comments': [[10, `see ${WORD}`]], releases: [[100, 'v1', 'one', `notes ${WORD}`, []]] } });
+  const res = audit(cleanRepo(), gh, { opts: { ...opts(), privateSources: [{ type: 'file', path: list }] } });
+  const got = whereOf(res);
+  for (const w of ['issue:1:body', 'comment:10', 'release:v1:body']) assert.ok(got.includes(`private-word ${w}`), `${w} in ${got.join(', ')}`);
+  assert.ok(!JSON.stringify(res).includes(WORD));
+});

@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { addAll, runGate } from './gate.mjs';
 import { findingsDir as defFindingsDir, cleanEnv } from './env.mjs';
 import { homeOf as recordHome } from './activity.mjs';
-import { readPrivate, privateToml } from './privaterules.mjs';
+import { buildPrivateRule } from './privaterules.mjs';
 import { textFindings } from './gitleaks.mjs';
 import { makeTextScanner, loadPatterns } from './content.mjs';
 import { textRule } from './exports.mjs';
@@ -119,7 +119,8 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
   // The same rules a tree file gets: the public and private rules in gitleaks, then the pattern file and the class rules.
   const command = opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
   let extraToml; let listFault = null;
-  if (command) { const l = readPrivate({ command }, env); if (l.fault) listFault = 'private list: the command did not answer'; else extraToml = privateToml(l.lines, opts.owner || F.split('/')[0]); }
+  const rule = buildPrivateRule({ command, sources: opts.privateSources, lines: opts.privateLines, owner: opts.owner || F.split('/')[0], env });
+  if (rule?.fault) listFault = `private list: ${rule.fault}`; else if (rule) extraToml = rule.toml;
   const pat = loadPatterns(opts.patternFile, opts.patternText);
   const scan = makeTextScanner({ patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } });
   // texts: [[where, text]] -> findings and read failures

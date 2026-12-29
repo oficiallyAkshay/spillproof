@@ -9,7 +9,7 @@ import { findingsDir as defFindingsDir } from './env.mjs';
 import { git, readBlobs, isGitRepo, walk, gitFiles, isBinary } from './files.mjs';
 import { checkPath, DEFAULT_DENY_DIRS, IMAGE_EXT } from './allowlist.mjs';
 import { checkIdentities, tagObjects, readCommits, unreadable } from './identity.mjs';
-import { readConfigured, privateToml, ownerOf } from './privaterules.mjs';
+import { buildPrivateRule } from './privaterules.mjs';
 import { makeTextScanner, loadPatterns } from './content.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { imageMetadata, exiftoolPath, exiftoolHasMeta } from './images.mjs';
@@ -54,12 +54,9 @@ export function runGate(target, opts = {}) {
   const command = opts.privateListCommand || process.env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
   let extraToml;
   if (command || opts.privateSources?.length) {
-    const l = readConfigured({ command, sources: opts.privateSources }, process.env);
-    if (l.fault) { add('private-list-unreadable', 'private-list', 0); notes.push(l.fault); } else {
-      // The account that owns this repository may appear in its own addresses, as in the push check; the same word elsewhere still fires.
-      const origin = isGit ? git(dir, ['remote', 'get-url', 'origin']) : null;
-      extraToml = privateToml(l.lines, opts.owner || (origin && origin.status === 0 ? ownerOf(origin.stdout.trim()) : null));
-    }
+    // The account that owns this repository may appear in its own addresses, as in the push check; the same word elsewhere still fires.
+    const l = buildPrivateRule({ command, sources: opts.privateSources, owner: opts.owner, dir: isGit ? dir : null });
+    if (l.fault) { add('private-list-unreadable', 'private-list', 0); notes.push(l.fault); } else extraToml = l.toml;
   } else if (opts.requirePrivateList) { add('private-list-missing', 'private-list', 0); notes.push('no private list command is set: set privateListCommand in the settings file or SPILLPROOF_PRIVATE_LIST_COMMAND'); }
   else notes.push('no private list command is set: private word check skipped (the public rules ran)');
   const basePolicy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);

@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import { parseCli, usageFail } from '../src/cli.mjs';
 import { PLACES, makeScreen } from '../src/screen.mjs';
-import { readPrivateList, privateToml } from '../src/privaterules.mjs';
+import { buildPrivateRule } from '../src/privaterules.mjs';
 import { textFindings } from '../src/gitleaks.mjs';
 
 const NAME = 'spillproof-screen';
@@ -22,7 +22,7 @@ if (!PLACES.includes(place)) usageFail(NAME, `unknown place ${place}`, USAGE);
 let buf;
 try { buf = fs.readFileSync(0); } catch { buf = Buffer.alloc(0); }
 // SPILLPROOF_PRIVATE_LIST_COMMAND: the private list as plain lines from a command; gitleaks matches it in memory. No answer refuses.
-const plain = readPrivateList(process.env.SPILLPROOF_PRIVATE_LIST_COMMAND);
+const plain = buildPrivateRule({ command: process.env.SPILLPROOF_PRIVATE_LIST_COMMAND }) || { fault: 'no command is set that gives the private list: set SPILLPROOF_PRIVATE_LIST_COMMAND' };
 if (plain.fault) { console.error(`${NAME}: refused, ${plain.fault}`); process.exit(2); }
 let res;
 try { res = makeScreen({ pictures: flags.pictures, patternFile: flags.patterns }); } catch { usageFail(NAME, 'the screen could not start', USAGE); }
@@ -32,7 +32,7 @@ if (res.problems.length) {
 }
 const found = res.run(place, buf);
 {
-  const t = textFindings([[place, buf.toString('utf8')]], process.env, privateToml(plain.lines));
+  const t = textFindings([[place, buf.toString('utf8')]], process.env, plain.toml);
   if (t.fault) { console.error(`${NAME}: refused, ${t.fault}`); process.exit(2); }
   for (const f of t.findings) found.push({ rule: f.rule, place, line: f.line });
 }

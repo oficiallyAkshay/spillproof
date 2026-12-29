@@ -9,7 +9,7 @@ import { git } from './files.mjs';
 import { loadScreen, scanText, scanDiff, addedTexts } from './diffscan.mjs';
 import { settingsFault } from './settings.mjs';
 import { textFindings } from './gitleaks.mjs';
-import { readConfigured, privateToml } from './privaterules.mjs';
+import { buildPrivateRule } from './privaterules.mjs';
 
 const SEPARATORS = new Set([';', '|', '&', '\n', '(', ')', '`']);
 // Wrapper commands, each with the options that take a value; the wrapped command follows the options.
@@ -232,7 +232,7 @@ export function screenEvent(event, env = process.env) {
     return deny(`the pattern file has a problem (${p.rule}, line ${p.line}), so the call cannot be screened.`);
   }
   // The private list comes from the owner's command and is held in memory; gitleaks matches it. No answer refuses the call.
-  const plain = readConfigured({ command: set.settings.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND, sources: set.settings.privateSources }, env) || { fault: 'no command is set that gives the private list: set SPILLPROOF_PRIVATE_LIST_COMMAND or privateSources' };
+  const plain = buildPrivateRule({ command: set.settings.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND, sources: set.settings.privateSources, env }) || { fault: 'no command is set that gives the private list: set SPILLPROOF_PRIVATE_LIST_COMMAND or privateSources' };
   if (plain.fault) return deny(`${plain.fault}. The call cannot be screened, so it is refused.`);
   const findings = []; const keyTexts = [];
   for (const job of jobs) {
@@ -256,7 +256,7 @@ export function screenEvent(event, env = process.env) {
   }
   // The built-in key rules of push mode, over the text of every call that is not to a private repository: one run, one set of rules.
   if (keyTexts.length) {
-    const k = textFindings(keyTexts, env, privateToml(plain.lines));
+    const k = textFindings(keyTexts, env, plain.toml);
     if (k.fault) return deny(`${k.fault} The key rules cannot run, so the call cannot be screened.`);
     findings.push(...k.findings);
   }

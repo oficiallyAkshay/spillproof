@@ -3,24 +3,13 @@
 // from GITLEAKS_CONFIG_TOML, so it is never written to a file and never printed.
 import { spawnSync } from 'node:child_process';
 import { OID_SRC } from './oid.mjs';
-import { readSources } from './privatesources.mjs';
+import { readSources, readPrivateList } from './privatesources.mjs';
+import { textFindings, gitleaksFault } from './gitleaks.mjs';
 import { limitMs, LIST_WAIT_MS } from './env.mjs';
 
-const PRIVATE_RULE_ID = 'private-word';
+export { readPrivateList };
 
-// { lines } or { fault }. The command answers with the list on standard output; no answer, a failed command or an empty list is a fault.
-export function readPrivateList(command, env = process.env, timeout = limitMs('SPILLPROOF_LIST_TIMEOUT_MS', LIST_WAIT_MS)) {
-  if (!command || typeof command !== 'string') return { fault: 'no command is set that gives the private list: set SPILLPROOF_PRIVATE_LIST_COMMAND' };
-  const r = spawnSync('/bin/sh', ['-c', command], { env, encoding: 'utf8', timeout, maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] });
-  if (r.error || r.status !== 0) return { fault: 'the command that gives the private list did not answer: fix it, then run again' };
-  const lines = r.stdout.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  if (!lines.length) return { fault: 'the command that gives the private list answered with no entry: fix it, then run again' };
-  for (const l of lines) {
-    if (l.includes("'''")) return { fault: 'an entry of the private list cannot be used: fix the list, then run again' };
-    try { new RegExp(l, 'i'); } catch { return { fault: 'an entry of the private list is not a valid pattern: fix the list, then run again' }; }
-  }
-  return { lines };
-}
+const PRIVATE_RULE_ID = 'private-word';
 
 // The account that owns a repository, from its GitHub address (ssh, scp-style or https); null for any other address.
 export function ownerOf(url) {
@@ -51,7 +40,7 @@ const BOT_LINES = [
 // The gitleaks rule text for the entries, to be added after the public rules.
 // With an `owner` (the account that owns the pushed repository), a word of the list that sits only inside that account's own handle
 // passes: the rule then matches the whole name the word is part of, and the handle on its own is allowed. The same word anywhere else still fires.
-export function privateToml(lines, owner = null) {
+function ruleText(lines, owner) {
   const body = lines.map((l) => `(?:${l})`).join('|');
   const pin = `[[rules.allowlists]]\nregexTarget = "line"\nregexes = [${[PIN_LINE, ...BOT_LINES].map((r) => `'''${r}'''`).join(', ')}]\n`;
   if (!owner || !/^[A-Za-z0-9-]+$/.test(owner)) return `\n[[rules]]\nid = "${PRIVATE_RULE_ID}"\ndescription = "an entry of the private list"\nregex = '''(?i)(?:${body})'''\n${pin}`;
@@ -59,18 +48,42 @@ export function privateToml(lines, owner = null) {
   return `\n[[rules]]\nid = "${PRIVATE_RULE_ID}"\ndescription = "an entry of the private list"\nregex = '''(?i)${around}(?:${body})${around}'''\n[[rules.allowlists]]\nregexes = ['''(?i)^${owner}$''']\n${pin}`;
 }
 
-// The one small interface every private source answers: read({ ...settings }, env, timeout) -> { lines } or { fault }.
-// Only the command source is built here; another source is its own change and adds one entry.
-const PRIVATE_SOURCES = { command: (cfg, env, timeout) => readPrivateList(cfg.command, env, timeout) };
-export const readPrivate = (cfg, env, timeout) => (PRIVATE_SOURCES[cfg?.type || 'command'] || (() => ({ fault: 'the private list source is not known' })))(cfg, env, timeout);
+// The engine that runs an entry is the Go regex of gitleaks, which refuses what JavaScript accepts (a look-ahead, a back-reference).
+// One run over the whole rule; only when it fails is each entry run alone, to name the first one the engine refuses. Faults never print an entry.
+const checked = new Set();
+function goFault(lines, owner, env) {
+  const text = ruleText(lines, owner);
+  if (checked.has(text) || gitleaksFault()) return null; // a missing or broken gitleaks is reported by the command that runs it
+  const runs = (ls) => !textFindings([['t', '']], env, ruleText(ls, owner)).fault;
+  if (runs(lines)) { checked.add(text); return null; }
+  if (!runs(['x'])) return null; // the program itself fails: not an entry
+  const i = lines.findIndex((l) => !runs([l]));
+  return i < 0 ? null : `entry ${i + 1} of the private list is not a pattern the gitleaks engine accepts (Go regular expression): fix the list, then run again`;
+}
 
-// The private list of the settings: the command and the saved sources, joined. -> { lines } or { fault }, or null when nothing is set.
+// The one place the private rule is built, for every command (push, gate, audit, pre-commit, diff, session hook, screen).
+// Reads the list from the owner's `command`, the saved `sources` and held `lines`, then builds the rule for the repository's owner
+// (given as `owner`, or read from the address `url` or the folder `dir`). -> { toml, lines }, or { fault } (one line, no entry), or null when no list is set.
+export function privateToml({ command, sources, lines, owner, url, dir, env = process.env, timeout } = {}) {
+  const l = readConfigured({ command, sources, lines }, env, timeout);
+  if (!l || l.fault) return l;
+  for (const e of l.lines) {
+    if (e.includes("'''")) return { fault: 'an entry of the private list cannot be used: fix the list, then run again' };
+    try { new RegExp(e, 'i'); } catch { return { fault: 'an entry of the private list is not a valid pattern: fix the list, then run again' }; }
+  }
+  const who = owner || (url ? ownerOf(url) : null) || (dir ? ownerOfDir(dir) : null);
+  const fault = goFault(l.lines, who, env);
+  return fault ? { fault } : { toml: ruleText(l.lines, who), lines: l.lines };
+}
+export { privateToml as buildPrivateRule };
+
+// The private list of the settings: the command, the held lines and the saved sources, joined. -> { lines } or { fault }, or null when nothing is set.
 export function readConfigured({ command, sources, lines } = {}, env = process.env, timeout = limitMs('SPILLPROOF_LIST_TIMEOUT_MS', LIST_WAIT_MS)) {
   const list = Array.isArray(sources) ? sources : [];
   const held = Array.isArray(lines) && lines.length ? lines : null;
   if (!command && !list.length && !held) return null;
   const parts = [];
-  if (held) parts.push(...held); else if (command) { const c = readPrivateList(command, env, timeout); if (c.fault) return c; parts.push(...c.lines); }
+  if (held) parts.push(...held); else if (command) { const c = readSources([{ type: 'command', command }], env, timeout); if (c.fault) return c; parts.push(...c.lines); }
   if (list.length) { const r = readSources(list, env, timeout); if (r.fault) return r; parts.push(...r.lines); }
   return { lines: [...new Set(parts)] };
 }
