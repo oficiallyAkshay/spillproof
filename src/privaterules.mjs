@@ -18,7 +18,7 @@ export function ownerOf(url) {
 }
 
 // The owner of the repository in a folder, from its origin address; null when there is no origin.
-export function ownerOfDir(dir) {
+function ownerOfDir(dir) {
   const r = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: dir, encoding: 'utf8' });
   return r.status === 0 ? ownerOf(r.stdout.trim()) : null;
 }
