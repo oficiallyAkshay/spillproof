@@ -103,3 +103,7 @@
 .tbl .name-c b { display: inline-block; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 /* A narrow column grows to its tag, so "Checking" is never cut at the strip's edge. */
 .col.low { flex: 0 0 auto !important; }
+
+/* Page order: the sentence and the open list first at every width; on a wide window the chart sits left. */
+.grid .hero { grid-column: 1; grid-row: 1; } .grid .rail { grid-column: 2; grid-row: 1; }
+@media (max-width: 720px) { .grid .hero, .grid .rail { grid-column: 1; grid-row: auto; } }

@@ -1,21 +1,13 @@
 // Grid: the watch as a coverage matrix. Columns are the repositories, rows are the checks Spillproof
 // runs; each cell says what that check found in that repository, or that it could not say.
-// The history of checks is a row of beads under the grid. An open leak is a to-do under the grid on a wide window and above it on a phone.
+// The history of checks is a row of beads under the grid. An open leak is a to-do above the grid at every width.
 import { KIND, REPO_STATE, SCOPE, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, isRunning } from "../shared/data.mjs";
 import { statusPill, sayHeadline, repoTag, outcomeTag, checkControl, shape, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo, menuIcon } from "../shared/parts.mjs";
 
 export const name = "Grid";
 
-// On crossing the phone width, move the one region that does not hold focus; nothing is rebuilt.
-export function onWidth(root, narrow) {
-  const todo = root.querySelector(".o-todo"), grid = root.querySelector(".o-grid");
-  if (!todo || !grid) return;
-  // To do first on a phone, grid first on a wide window.
-  if (todo.contains(document.activeElement)) { if (narrow) todo.after(grid); else todo.before(grid); }
-  else if (narrow) grid.before(todo); else grid.after(todo);
-  const f = document.activeElement;
-  if (f && f !== document.body && root.contains(f)) f.scrollIntoView({ block: "nearest" });
-}
+// What is open comes before the grid at every width, so the next step is in the first view.
+export function onWidth() {}
 
 // One cell: only a read repository may say "none"; everything else says why it cannot, once per column.
 function colNote(rep) {
@@ -72,7 +64,7 @@ function home(d, ui) {
   if (!stateOk(d)) return `<div class="pad"><p class="big">Nothing recorded yet.</p><p class="quiet">Check all now writes the first record.</p></div>`;
   if (!d.repositories || !d.repositories.totals.repositories) return `<div class="pad"><p class="big">Nothing is watched yet.</p><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const sh = sayHeadline(d);
-  return `<div class="pad homepad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}${reportLine(d)}${conflictNote(d)}${(typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches) ? `<div class="o-todo" id="todo">${todo(d)}</div><div class="o-grid">${matrix(d, ui)}</div>` : `<div class="o-grid">${matrix(d, ui)}</div><div class="o-todo" id="todo">${todo(d)}</div>`}${beads(d)}</div>`;
+  return `<div class="pad homepad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}${reportLine(d)}${conflictNote(d)}<div class="o-todo" id="todo">${todo(d)}</div><div class="o-grid">${matrix(d, ui)}</div>${beads(d)}</div>`;
 }
 
 function repos(d, ui) {

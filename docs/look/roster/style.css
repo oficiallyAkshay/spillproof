@@ -81,3 +81,6 @@
   .two { grid-template-columns: minmax(0, 1fr); } .insp { border-left: 0; padding-left: 0; } .titlebar .seg { order: 3; }
   .list .tbl th:nth-child(1) { width: 50%; } .list .tbl th:nth-child(2) { width: 32%; } .list .tbl th:nth-child(4) { width: 18%; }
 }
+
+/* A state tag wraps inside its cell on a phone and never runs into the Finds cell. */
+@media (max-width: 720px) { .list .tbl td .tag { white-space: normal; max-width: 100%; } .list .tbl td { overflow-wrap: anywhere; vertical-align: top; } }

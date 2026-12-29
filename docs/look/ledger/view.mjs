@@ -128,7 +128,6 @@ function home(d) {
   if (!d.runs.runs.length) hero = `<p class="empty-note">No checks yet. Check all now runs the first one.</p>`;
   else { const c = chart(d); hero = `<h2>Checks over time <span class="quiet zone">Times in ${esc(c.zone)}</span></h2>${c.html}`; }
   return `<div class="grid">
-    <section class="hero">${hero}</section>
     <aside class="rail">
       ${sentence(d)}
       ${openList(d)}
@@ -137,7 +136,8 @@ function home(d) {
         <dl class="facts-dl">${d.repositories ? `<dt>Repositories watched</dt><dd class="num">${d.repositories.totals.repositories}</dd>` : ""}<dt>Checks</dt>${tv(t.runs)}<dt>Repository checks</dt>${tv(t.repositories_checked)}<dt>Leaks found</dt>${tv(t.leaks_found)}</dl>
         ${tKnown && t.by_kind && t.by_kind.length ? `<p class="kinds-line">${t.by_kind.map((k) => `<span class="tag mute">${esc(KIND[k.kind])} <span class="num">${k.count}</span></span>`).join(" ")}</p>` : ""}
         ${reportLine(d)}</section>
-    </aside></div>`;
+    </aside>
+    <section class="hero">${hero}</section></div>`;
 }
 function partialNote(h) {
   return `<p class="note warn"><button class="link" data-go="repos">Open Repositories</button> to see which${h.unread ? " and to give read access" : ""}.</p>`;
