@@ -1,5 +1,5 @@
-// gitleaks pass over working tree and full history. Always --redact; the raw (redacted)
-// reports go to a mode-600 file and only rule id, file and line leave this module.
+// gitleaks pass over working tree and full history. Always --redact; the (redacted) report goes to a mode-600 file that is
+// read and then removed, and only rule id, file and line leave this module: no report file stays on disk.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,6 +33,10 @@ function pass({ dir, noGit, reportFile, ign, logOpts, extraToml, keysOnly, rules
   const why = extraToml ? '' : String(r.stderr || '').split('\n').map((l) => l.trim()).find(Boolean);
   const said = why ? `: ${why.slice(0, 200)}` : '';
   try { fs.chmodSync(reportFile, 0o600); } catch { /* absent */ }
+  try { return readReport(r, reportFile, said); } finally { fs.rmSync(reportFile, { force: true }); }
+}
+
+function readReport(r, reportFile, said) {
   if (r.error && r.error.code === 'ETIMEDOUT') return { error: 'it did not finish in time', entries: [] };
   if (r.status !== 0) return { error: r.signal ? `killed by ${r.signal}${said}` : `exit status ${r.status}${said}`, entries: [] };
   let entries = [];
@@ -67,39 +71,38 @@ export const gitleaksFault = () => toolFault();
 // One pass over the commits a revision expression names (`<tips> --not <excluded>`), for a push. Same result shape as runGitleaks.
 export function runGitleaksRange({ dir, logOpts, findingsDir, runId, extraToml, rules }) {
   const early = toolFault();
-  if (early) return { findings: [], raw: {}, fault: early };
+  if (early) return { findings: [], fault: early };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-'));
   try {
     const ign = path.join(tmp, 'ignore'); fs.mkdirSync(ign);
     const reportFile = path.join(findingsDir, `${runId}-gitleaks-push.json`);
     const res = pass({ dir, noGit: false, reportFile, ign, extraToml, logOpts, rules: rules || PUBLIC_RULES });
-    if (res.error) return { findings: [], raw: {}, fault: failedFault(res.error) };
-    return { raw: { push: reportFile }, findings: res.entries.map((e) => ({ rule: String(e.RuleID), file: `history:${String(e.Commit || '').slice(0, 8)}:${e.File}`, line: Number(e.StartLine) || 0 })) };
+    if (res.error) return { findings: [], fault: failedFault(res.error) };
+    return { findings: res.entries.map((e) => ({ rule: String(e.RuleID), file: `history:${String(e.Commit || '').slice(0, 8)}:${e.File}`, line: Number(e.StartLine) || 0 })) };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
-// Returns { findings, raw, fault? } ; raw only goes into the private findings file.
+// Returns { findings, fault? }.
 export function runGitleaks({ dir, isGit, findingsDir, runId, extraToml, limit, history }) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-'));
   const ign = path.join(tmp, 'ignore'); fs.mkdirSync(ign);
-  const findings = []; const raw = {};
+  const findings = [];
   const early = toolFault();
-  if (early) { fs.rmSync(tmp, { recursive: true, force: true }); return { findings: [], raw, fault: early }; }
+  if (early) { fs.rmSync(tmp, { recursive: true, force: true }); return { findings: [], fault: early }; }
   // With `history` (the history read once, as a folder of distinct added lines) gitleaks reads that folder instead of every patch.
   const passes = [{ name: 'tree', noGit: true }, ...(isGit && history ? (history.dir ? [{ name: 'history', noGit: true, dir: history.dir }] : []) : isGit ? [{ name: 'history', noGit: false }] : [])];
   for (const p of passes) {
     const reportFile = path.join(findingsDir, `${runId}-gitleaks-${p.name}.json`);
     // -m: a merge's own changes (text added only by a conflict resolution) are read too.
     const res = pass({ dir: p.dir || dir, noGit: p.noGit, reportFile, ign, extraToml, logOpts: p.noGit ? undefined : '--all -m', limit });
-    if (res.error) { fs.rmSync(tmp, { recursive: true, force: true }); return { findings: [], raw, fault: failedFault(res.error) }; }
-    raw[p.name] = reportFile;
+    if (res.error) { fs.rmSync(tmp, { recursive: true, force: true }); return { findings: [], fault: failedFault(res.error) }; }
     for (const e of res.entries) {
       const file = p.name === 'history' ? (history ? (history.labels.get(path.relative(history.dir, String(e.File)).split(path.sep)[0]) || 'history') : `history:${String(e.Commit || '').slice(0, 8)}:${e.File}`) : String(e.File).replace(`${dir}/`, '');
       findings.push({ rule: String(e.RuleID), file, line: Number(e.StartLine) || 0 });
     }
   }
   fs.rmSync(tmp, { recursive: true, force: true });
-  return { findings, raw };
+  return { findings };
 }
 
 // The key rules over plain text about to be published (a pull request text, a comment, a commit message): the same

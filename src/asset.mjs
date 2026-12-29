@@ -5,13 +5,14 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { readDmg } from './dmg.mjs';
+import { readArchive, isArchive } from './archive.mjs';
 import { cleanEnv } from './env.mjs';
 import { ROOT } from './selfcheck.mjs';
 import { textFindings, GITLEAKS } from './gitleaks.mjs';
 import { imageMetadata, exiftoolPath, exiftoolHasMeta } from './images.mjs';
 import { bytesRule, textRule } from './exports.mjs';
 import { IMAGE_EXT } from './allowlist.mjs';
-import { isBinary, walk } from './files.mjs';
+import { isBinary } from './files.mjs';
 
 export const MAX_ASSET = 200 * 1024 * 1024;
 
@@ -39,13 +40,13 @@ export function checkAsset(where, name, buf, env, extraToml, imageOnly = false) 
       if (!isBinary(b)) { const r = textRule(b.toString('utf8'), w); if (r) add(r, w); }
     };
     const ext = path.extname(name).toLowerCase();
-    const unpack = /\.(?:tar\.gz|tgz|tar|tar\.bz2|tar\.xz)$/i.test(name) ? ['tar', ['-xf']] : ext === '.zip' ? ['unzip', ['-qq', '-o']] : null;
-    if (unpack) {
-      const arc = path.join(dir, `archive${ext}`); fs.writeFileSync(arc, buf);
-      const out = path.join(dir, 'out'); fs.mkdirSync(out);
-      const r = unpack[0] === 'tar' ? spawnSync('tar', ['-xf', arc, '-C', out], { env: cleanEnv() }) : spawnSync('unzip', ['-qq', '-o', arc, '-d', out], { env: cleanEnv() });
-      if (r.status !== 0) unreadable.push(`${where} is an archive that could not be opened`);
-      else for (const f of walk(out)) { if (f.endsWith('/')) continue; try { one(`${where}!${f}`, f, fs.readFileSync(path.join(out, f))); } catch { unreadable.push(`${where}!${f} could not be read`); } }
+    const isArc = /\.(?:tar\.gz|tgz|tar|gz)$/i.test(name) || ext === '.zip';
+    if (isArc) {
+      // Read in this process, with the limits of archive.mjs: no program is started and nothing is unpacked to disk.
+      const a = readArchive(buf);
+      if (a.unreadable) unreadable.push(`${where} is an archive that could not be opened`);
+      else if (!a.files.length && !isArchive(buf)) one(where, name, buf);
+      else for (const f of a.files) { const n = f.name || name.replace(/\.gz$/i, ''); try { one(`${where}!${n}`, n, f.data); } catch { unreadable.push(`${where}!${n} could not be read`); } }
     } else if (ext === '.dmg') {
       const d = readDmg(buf);
       if (d.why) unreadable.push(`${where} is a disk image that this audit cannot open: ${d.why}`);
