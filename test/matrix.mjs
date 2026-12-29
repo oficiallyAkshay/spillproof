@@ -189,7 +189,7 @@ export const WAYS = {
   'archive-tar-gz': { batch: true, place: /^history:[0-9a-f]{8}:docs\/pack\.tgz/, kinds: 'both', build: (w, v, k) => { write(w.work, 'docs/pack.tgz', zlib.gzipSync(k.file ? tarOf([[`inner/${v}`, k.content]]) : tarOf([['inner/a.txt', `${v}\n`]]))); add(w.work, 'add a tgz'); return tip(w); }, commit: null, commitWhy: 'the pre-commit check reads the lines a diff adds and an archive adds none' },
   'archive-name': { place: /^history:[0-9a-f]{8}:(\(file name\)|docs\/pack\.zip)/, kinds: 'text', build: (w, v) => { if (/[^\x20-\x7e]/.test(v) || /[\\]/.test(v)) return null; write(w.work, 'docs/pack.zip', zipOf([[`inner/${v.replace(/^\//, '')}.txt`, 'x\n']], false)); add(w.work, 'add a zip'); return tip(w); }, commit: null, commitWhy: 'the pre-commit check reads the lines a diff adds and an archive adds none' },
   'submodule-address': { place: /^history:[0-9a-f]{8}:\.gitmodules$/, kinds: 'text', build: (w, v) => { if (/[\n]/.test(v)) return null; write(w.work, '.gitmodules', `[submodule "lib"]\n\tpath = lib\n\turl = ${v}\n`); sh(w.work, ['update-index', '--add', '--cacheinfo', `160000,${head(w.work)},lib`]); add(w.work, 'add a submodule'); return tip(w); }, commit: 'pre-commit' },
-  'symlink-target': { batch: true, place: /^history:[0-9a-f]{8}:docs\/link$/, kinds: 'text', build: (w, v) => { if (v.includes('\0')) return null; fs.symlinkSync(v, path.join(w.work, 'docs/link')); add(w.work, 'add a link'); return tip(w); }, commit: 'pre-commit' },
+  'symlink-target': { batch: true, place: /^history:[0-9a-f]{8}:docs\/link\d*$/, kinds: 'text', build: (w, v) => { if (v.includes('\0')) return null; linksOf(w.work, v); add(w.work, 'add a link'); return tip(w); }, commit: 'pre-commit' },
 };
 
 // A way that holds one value in one place takes many values in one push: a file, a ref, an entry or a commit for each value.
@@ -218,6 +218,15 @@ const MANY = {
   'symlink-target': { can: (v) => !v.includes('\0'), many: (w, vs) => { vs.forEach((v, i) => fs.symlinkSync(v, path.join(w.work, `docs/link${i}`))); add(w.work, 'add links'); return tip(w); } },
   'picture-metadata': { can: (v) => !/[^\x20-\x7e\n]/.test(v), many: (w, vs) => { vs.forEach((v, i) => write(w.work, `img/pic${i}.png`, pngOf(v))); add(w.work, 'add pictures'); return tip(w); } },
 };
+// A link target holds at most 1023 bytes on a Mac, so lines go over several links of at most 1000 bytes each: docs/link, docs/link1, ...
+function linksOf(dir, v) {
+  const groups = [];
+  for (const line of v.split('\n')) {
+    const last = groups.length - 1;
+    if (last >= 0 && Buffer.byteLength(`${groups[last]}\n${line}`) <= 1000) groups[last] += `\n${line}`; else groups.push(line);
+  }
+  groups.forEach((g, i) => fs.symlinkSync(g, path.join(dir, `docs/link${i || ''}`)));
+}
 function submodules(dir, vs) {
   const at = head(dir);
   write(dir, '.gitmodules', vs.map((v, i) => `[submodule "lib${i}"]\n\tpath = lib${i}\n\turl = ${v}\n`).join(''));
@@ -336,7 +345,7 @@ function stageOnly(way, w, v) {
     case 'added-then-removed': write(d, 'docs/gone.md', `${v}\n`); break;
     case 'renamed-file-edited': sh(d, ['mv', 'docs/old.md', 'docs/older.md']); fs.appendFileSync(path.join(d, 'docs/older.md'), `${v}\n`); break;
     case 'submodule-address': submodules(d, [v].flat()); break;
-    case 'symlink-target': fs.symlinkSync(v, path.join(d, 'docs/link')); break;
+    case 'symlink-target': linksOf(d, v); break;
     default: throw new Error(`no staged form for ${way}`);
   }
   stage();
