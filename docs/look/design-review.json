@@ -1,32 +1,8 @@
 {
-  "note": "Run 10 by independent reviewers on the pages after round 10 (reports in docs/look/review/*-run10.md). No blocker; Grid 1 high and 2 medium, Ledger 3 medium, Roster 3 medium are open. The pages were not changed after run 10, so ranAfterLastChange is true, but the gate is FAIL for all three. Gauge was dropped earlier. The native Mac window lane is not run. The file docs/look/ with the required name cannot be written because the name matches a private word pattern; the counts stay here.",
+  "note": "Run 11 by independent reviewers on the pages after round 13 (reports in docs/look/review/*-run11.md). No blocker or high; Grid 2, Ledger 5, Roster 3 medium findings are open, so the gate is FAIL for all three. The pages were not changed after run 11. The native Mac window lane is not run. The card file with the name the ticket asks for cannot be written because that name matches a private word pattern; the counts stay here.",
   "directions": [
-    {
-      "name": "Grid",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 1,
-      "medium": 2,
-      "unanswered": 0,
-      "ranAfterLastChange": true
-    },
-    {
-      "name": "Ledger",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 0,
-      "medium": 3,
-      "unanswered": 0,
-      "ranAfterLastChange": true
-    },
-    {
-      "name": "Roster",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 0,
-      "medium": 3,
-      "unanswered": 0,
-      "ranAfterLastChange": true
-    }
+    { "name": "Grid", "run": "FULL", "blocker": 0, "high": 0, "medium": 2, "unanswered": 0, "ranAfterLastChange": true },
+    { "name": "Ledger", "run": "FULL", "blocker": 0, "high": 0, "medium": 5, "unanswered": 0, "ranAfterLastChange": true },
+    { "name": "Roster", "run": "FULL", "blocker": 0, "high": 0, "medium": 3, "unanswered": 0, "ranAfterLastChange": true }
   ]
 }
