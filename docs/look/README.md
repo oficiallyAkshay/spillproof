@@ -4,7 +4,7 @@ Three running pages of the same app, each an idea of its own. They read the cont
 
 | Direction | Idea | Chart of the checks |
 |---|---|---|
-| `ledger/` | Time is the spine: one sentence, a chart of the checks, then what is open | Bars, one for each check, labelled on the bar |
+| `ledger/` | Time is the spine: one sentence, what is open, then one line for each check, newest first | A bar inside each line, only for a check that counted; a stopped or failed check says why in words |
 | `roster/` | The repositories are the spine: a sidebar and a page for each repository | A table of checks with an inline bar of the finds |
 | `grid/` | Coverage is the spine: a grid of checks by repository; each cell says what that check found there, or that it could not read | A chart of the checks under the grid |
 
@@ -17,3 +17,5 @@ Check all now and Stop run only inside the page: they show the sample answers of
 Known fault of the samples, not of the look: `status/leak-open` names `sample-lib` as the repository with the open leak, while `repositories/leak-open` and `report/leak-open` name `sample-api`; `status/full` lists `sample-site` as leaking while `repositories/full` says it cannot be read. The pages show what each sample says.
 
 Two more faults of the samples: `report/full` counts every repository as checked while `repositories/full` says `sample-kit` is not checked yet, and in `runs/all-clear` five repositories are checked while `repositories/all-clear` lists three. Grid says so on the page; the others draw each sample as it is.
+
+Round 15: an open leak in a repository the last check could not read is counted apart ("1 leak is open, 1 not confirmed"), never as open. Ledger was redrawn as one column with one line for each check. Roster rows are a name with its state, one sentence and its actions. Grid tells the unreadable repository once in To do and once in its column, and its chart uses the full width.

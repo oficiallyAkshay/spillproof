@@ -101,16 +101,35 @@ export function fmtRange(range) {
 export const unknownText = (r) => UNKNOWN[r] || "Unknown";
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+// An open leak in a repository the last check could not read (or has not checked) is not confirmed:
+// the page counts it apart and never as an open leak.
+export function openSplit(d) {
+  const open = d.status ? d.status.open_leaks : [];
+  const state = (n) => { const r = d.repositories && d.repositories.repositories.find((x) => x.name === n); return r ? r.state : null; };
+  const unconfirmed = open.filter((l) => ["unreadable", "not_checked"].includes(state(l.repository)));
+  return { confirmed: open.filter((l) => !unconfirmed.includes(l)), unconfirmed };
+}
 // Honest headline of the whole app. The engine counted; this only chooses words.
 export function headline(d) {
   const st = d.status, reps = d.repositories;
   if (!st || !["yes", "no"].includes(st.leaking_now.state)) return { tone: "unknown", reason: st ? st.leaking_now.unknown_reason || "no_record" : "engine_unavailable" };
   const unread = reps ? (reps.totals.by_state.find((x) => x.state === "unreadable") || { count: 0 }).count : 0;
   const unchecked = reps ? (reps.totals.by_state.find((x) => x.state === "not_checked") || { count: 0 }).count : 0;
-  if (st.leaking_now.state === "yes") return { tone: "leak", open: st.totals.open_now, unread, unchecked };
+  if (st.leaking_now.state === "yes") {
+    const sp = openSplit(d);
+    return { tone: "leak", open: reps ? sp.confirmed.length : st.totals.open_now, unconfirmed: reps ? sp.unconfirmed.length : 0, unread, unchecked };
+  }
   if (reps && reps.totals.repositories === 0) return { tone: "empty" };
   if (unread || unchecked) return { tone: "partial", unread, unchecked };
   return { tone: "clear" };
+}
+// "2 leaks open", "1 leak open, 1 not confirmed", "1 leak not confirmed".
+export function openWords(h, { verb = false } = {}) {
+  const n = (c) => `${c} ${c === 1 ? "leak" : "leaks"}`;
+  const is = verb ? (h.open === 1 ? " is" : " are") : "";
+  if (h.open == null) return "Leaks are open";
+  if (!h.open && h.unconfirmed) return `${n(h.unconfirmed)} not confirmed`;
+  return `${n(h.open)}${is} open${h.unconfirmed ? `, ${h.unconfirmed} not confirmed` : ""}`;
 }
 // A check runs when the samples say so, or after "Check all now" until "Stop".
 export function isRunning(d, ui = {}) {

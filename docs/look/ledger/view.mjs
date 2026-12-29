@@ -1,5 +1,5 @@
 // Ledger: time is the spine. One sentence, what is open, then one chart of the checks.
-import { KIND, NEXT_STEP, SCOPE, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, headline, zoneLabel, dayList, dayId } from "../shared/data.mjs";
+import { KIND, NEXT_STEP, SCOPE, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, headline, openWords, openSplit, zoneLabel } from "../shared/data.mjs";
 import { lastCheckAgo, sayHeadline, outcomeTag, repoTag, checkControl, shape, menuIcon, nextControl, hasUnread } from "../shared/parts.mjs";
 
 export const name = "Ledger";
@@ -24,7 +24,7 @@ function sentence(d) {
 function pill(d) {
   const h = headline(d);
   const map = {
-    leak: ["leak", "leak", h.open == null ? "Leaks open" : `${h.open} ${h.open === 1 ? "leak" : "leaks"} open`],
+    leak: ["leak", "leak", openWords(h)],
     clear: ["ok", "ok", "No leaks open"],
     partial: ["warn", "warn", "Not every repository read"],
     unknown: ["mute", "mute", d.error ? "Engine not running" : unknownText(h.reason)],
@@ -38,14 +38,12 @@ function offlineNote(d) {
   return d.error ? `<p class="note warn" role="alert">${esc(d.error.error.next_step)}</p>` : "";
 }
 
-// The last check, in words that agree with their numbers ("1 of 1 repository").
+// The last check, in one plain sentence. Which repositories could not be read is told once, in the list of open leaks and in Repositories.
 function reportLine(d) {
   const r = d.report;
   if (!r || r.state === "running" || r.repositories_total === 0) return "";
-  const checked = `<span class="num">${r.repositories_checked}</span> of <span class="num">${r.repositories_total}</span> ${r.repositories_total === 1 ? "repository" : "repositories"} checked`;
-  const unread = r.repositories_unreadable ? `, <span class="num">${r.repositories_unreadable}</span> of them not readable` : "";
-  const found = r.totals.total == null ? "" : r.totals.total > 0 ? `, <span class="num">${r.totals.total}</span> ${r.totals.total === 1 ? "leak" : "leaks"} found` : r.repositories_unreadable ? "" : ", nothing found";
-  return `<p class="report quiet">${r.state === "failed" ? "Last check failed" : "Last check"} ${lastCheckAgo(d)}: ${checked}${unread}${found}.</p>`;
+  const found = r.totals.total == null ? "" : r.totals.total > 0 ? ` It found <span class="num">${r.totals.total}</span> ${r.totals.total === 1 ? "leak" : "leaks"}.` : r.repositories_unreadable ? "" : " It found nothing.";
+  return `<p class="report quiet">${r.state === "failed" ? "The last check failed" : "Last check"} ${lastCheckAgo(d)}.${found}</p>`;
 }
 
 // What each check covered, under its time, so a check of one repository never reads as an all-clear day.
@@ -57,56 +55,36 @@ function scopeText(r) {
   return "Unknown";
 }
 
-// One slot for each day from the start of the range to the last check: a day with no check stays
-// visible, and checks of one day stand side by side in their slot.
-function chart(d, ui = {}) {
-  const runs = d.runs.runs.filter((r) => !(ui.stopped && r.outcome === "running")).slice().reverse();
+// One line for each check, newest first. A bar for the finds sits in the line only when the check counted;
+// a check that stopped, failed or could not count says why in words, so no line is an empty drawing.
+const REASON = { stopped: "Stopped before it counted", failed: "Failed before it counted" };
+function log(d, ui = {}) {
+  const runs = d.runs.runs.filter((r) => !(ui.stopped && r.outcome === "running"));
   if (!runs.length) return { html: `<p class="empty-note">No finished checks to draw.</p>`, zone: zoneLabel(d.status.range.from) };
   const max = Math.max(1, ...runs.map((r) => r.finds.total || 0));
-  const edges = [...runs.map((r) => r.started_at), d.status.range.from, d.status.range.to];
-  const days = dayList(edges);
-  const col = (r) => {
+  const rows = runs.map((r) => {
     const known = r.finds.total != null;
-    const cls = r.outcome === "leaks_found" ? "leak" : "clear";
-    const h = known ? (r.finds.total === 0 ? 3 : Math.max(8, Math.round((r.finds.total / max) * 100))) : 0;
-    const val = known ? `<span class="num">${r.finds.total}</span>` : r.outcome === "running" ? `<span class="quiet" aria-hidden="true">…</span>` : `<span class="quiet">Unknown</span>`;
-    const narrow = r.scope !== "full_check" ? " narrow" : "";
-    const title = `${fmtDay(r.started_at)} ${fmtClock(r.started_at)}. ${OUT_NAME(r)}. ${SCOPE[r.scope]}${r.repositories_checked && r.repositories_checked.value != null ? `, ${r.repositories_checked.value} checked` : ""}. ${known ? (r.finds.by_kind.map((k) => `${KIND[k.kind]} ${k.count}`).join(", ") || "Nothing found") : unknownText(r.finds.unknown_reason)}${r.duration_ms.value != null ? `. Took ${fmtDuration(r.duration_ms.value)}` : ""}`;
-    return `<div class="col${known && r.finds.total > 0 ? "" : " low"}" tabindex="0" title="${esc(title)}" aria-label="${esc(title)}">
-      <div class="col-val">${val}</div>
-      <div class="col-track">${known ? `<div class="bar ${cls}${narrow}" style="height:${h}%"></div>` : `<div class="stub"></div>`}</div>
-      <div class="col-out">${outcomeTag(r.outcome)}</div>
-      <div class="col-time num quiet">${esc(fmtClock(r.started_at))}</div>
-      <div class="col-scope num quiet">${esc(scopeText(r))}</div></div>`;
-  };
-  const cut = d.runs.page.total > d.runs.page.size;
-  const firstDay = dayId(runs[0].started_at);
-  // Days with no check are folded into one narrow slot, so the chart spends its width on checks.
-  const groups = [];
-  for (const day of days) {
-    const here = runs.filter((r) => dayId(r.started_at) === dayId(day));
-    const older = cut && !here.length && dayId(day) < firstDay;
-    const last = groups[groups.length - 1];
-    if (!here.length && last && !last.here.length && last.older === older) last.to = day;
-    else groups.push({ from: day, to: day, here, older });
-  }
-  // Drawn newest first in a row-reverse strip: the strip opens on today at any width,
-  // and still reads oldest to newest from left to right.
-  const slots = groups.slice().reverse().map((g) => {
-    const label = g.from === g.to ? fmtDay(g.from) : `${fmtDay(g.from)} to ${fmtDay(g.to)}`;
-    const note = g.older ? "Older checks are not loaded" : "No check";
-    return `<li class="slot ${g.here.length ? "" : g.older ? "idle older" : "idle"}" ${g.here.length ? "" : `title="${note}" aria-label="${esc(label)}. ${note}"`}><div class="slot-bars">${g.here.map(col).join("")}</div><div class="slot-day num">${esc(label)}</div></li>`;
+    const leak = r.outcome === "leaks_found";
+    const n = r.repositories_checked && r.repositories_checked.value;
+    const title = `${fmtDay(r.started_at)} ${fmtClock(r.started_at)}. ${SCOPE[r.scope]}${n != null ? `, ${n} checked` : ""}${r.duration_ms.value != null ? `. Took ${fmtDuration(r.duration_ms.value)}` : ""}`;
+    const what = known
+      ? `<span class="lbar"><i class="${leak ? "leak" : "clear"}" style="width:${r.finds.total === 0 ? 0 : Math.max(4, Math.round((r.finds.total / max) * 100))}%"></i></span><b class="num lv">${r.finds.total}</b><span class="quiet lk">${r.finds.by_kind.map((k) => esc(KIND[k.kind]) + ` <span class="num">${k.count}</span>`).join(", ")}</span>`
+      : `<span class="lsay quiet">${r.outcome === "running" ? "Checking now" : esc(unknownText(r.finds.unknown_reason))}</span>`;
+    return `<li class="lrow2" tabindex="0" title="${esc(title)}" aria-label="${esc(title)}"><span class="lt num">${esc(fmtDay(r.started_at))} <span class="quiet">${esc(fmtClock(r.started_at))}</span></span><span class="lo">${outcomeTag(r.outcome)}</span><span class="lw">${what}</span><span class="ls num quiet">${esc(scopeText(r))}</span></li>`;
   }).join("");
-  const more = d.runs.page.total > d.runs.page.size
-    ? `<p class="quiet cover"><span class="num">${d.runs.runs.length}</span> of <span class="num">${d.runs.page.total}</span> checks on record are shown.</p>` : "";
-  return { html: `<ol class="bars${runs.length < 3 ? " few" : ""}" aria-label="Leaks found by each check, one slot for each day, newest first">${slots}</ol>${more}`, zone: zoneLabel(runs[0].started_at) };
+  const cut = d.runs.page.total > d.runs.page.size
+    ? `<p class="quiet cover"><span class="num">${d.runs.runs.length}</span> of <span class="num">${d.runs.page.total}</span> checks on record are shown. The totals count all of them.</p>` : "";
+  return { html: `<ol class="log" aria-label="Checks, newest first, with the leaks each one found">${rows}</ol>${cut}`, zone: zoneLabel(runs[0].started_at) };
 }
-const OUT_NAME = (r) => ({ clear: "Clear", leaks_found: "Leaks found", failed: "Failed", stopped: "Stopped", running: "Checking" })[r.outcome] || "Unknown";
-
 function openList(d) {
   const open = d.status.open_leaks;
   if (!open.length) return "";
-  return `<section class="block"><h2>Open now</h2>${open.map((l) => `<div class="orow"><div><button class="link" data-repo="${esc(l.repository)}" title="${esc(l.repository)}">${esc(l.repository)}</button> <span class="quiet">${esc(KIND[l.kind])} · open <span class="num">${esc(fmtAge(l.age_ms))}</span></span></div><div>${nextControl(l.next_step)}</div></div>`).join("")}</section>`;
+  const { unconfirmed } = openSplit(d);
+  const rows = open.map((l) => {
+    const un = unconfirmed.includes(l);
+    return `<li class="orow${un ? " unconf" : ""}"><span class="on"><button class="link" data-repo="${esc(l.repository)}" title="${esc(l.repository)}">${esc(l.repository)}</button></span><span class="od"><span>${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span>${un ? `<span class="unc">Not confirmed: the last check could not read this repository.</span>` : ""}</span><span class="oa">${un ? nextControl("grant_read_access") : nextControl(l.next_step)}</span></li>`;
+  }).join("");
+  return `<section class="block opens"><h2>Open now</h2><ul class="olist">${rows}</ul></section>`;
 }
 
 function offline(d) {
@@ -127,17 +105,9 @@ function home(d, ui = {}) {
   const tv = (n) => tKnown ? `<dd class="num">${n}</dd>` : `<dd class="quiet">${esc(unknownText(t.unknown_reason))}</dd>`;
   let hero;
   if (!d.runs.runs.length) hero = `<p class="empty-note">No checks yet. Check all now runs the first one.</p>`;
-  else { const c = chart(d, ui); hero = `<h2>Checks over time <span class="quiet zone">Times in ${esc(c.zone)}</span></h2>${c.html}`; }
-  return `${sentence(d)}<div class="grid">
-    <section class="hero">${hero}</section>
-    <aside class="rail">
-      ${openList(d)}
-      ${h.tone === "partial" ? partialNote(h) : ""}
-      <section class="block"><h2>${esc(fmtRange(st.range))}</h2>
-        <dl class="facts-dl">${d.repositories ? `<dt>Repositories watched</dt><dd class="num">${d.repositories.totals.repositories}</dd>` : ""}<dt>Checks</dt>${tv(t.runs)}<dt>Repository checks</dt>${tv(t.repositories_checked)}<dt>Leaks found</dt>${tv(t.leaks_found)}</dl>
-        ${tKnown && t.by_kind && t.by_kind.length ? `<p class="kinds-line">${t.by_kind.map((k) => `<span class="tag mute">${esc(KIND[k.kind])} <span class="num">${k.count}</span></span>`).join(" ")}</p>` : ""}
-        ${reportLine(d)}</section>
-    </aside></div>`;
+  else { const c = log(d, ui); hero = `<h2>Checks, newest first <span class="quiet zone">Times in ${esc(c.zone)}</span></h2>${c.html}`; }
+  const facts = `<p class="facts">${d.repositories ? `<span><b class="num">${d.repositories.totals.repositories}</b> ${d.repositories.totals.repositories === 1 ? "repository" : "repositories"} watched</span>` : ""}<span><b class="num">${tKnown ? t.runs : "?"}</b> ${t.runs === 1 ? "check" : "checks"}</span>${tKnown ? `<span><b class="num">${t.leaks_found}</b> ${t.leaks_found === 1 ? "leak" : "leaks"} found</span>` : `<span class="quiet">${esc(unknownText(t.unknown_reason))}</span>`}<span class="quiet">${esc(fmtRange(st.range))}</span></p>`;
+  return `${sentence(d)}${facts}${openList(d)}${h.tone === "partial" ? partialNote(h) : ""}<section class="hero">${hero}</section>${reportLine(d)}`;
 }
 function partialNote(h) {
   return `<p class="note warn"><button class="link" data-go="repos">Open Repositories</button> to see which${h.unread ? " and to give read access" : ""}.</p>`;

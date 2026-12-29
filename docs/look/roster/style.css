@@ -106,3 +106,9 @@
 .say { font-size: 22px; font-weight: 650; margin: 0 0 14px; } .say.leak { color: var(--leak, inherit); }
 .rr-blind { grid-column: 1 / -1; font-size: 13px; }
 .rr-n .link { white-space: nowrap; }
+
+/* Round 15: a row is a name with its state, one plain sentence under it, and its actions on the right. */
+.rr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n a" "d a"; align-items: start; gap: 4px 16px; }
+.rr-n { grid-area: n; flex-wrap: nowrap; } .rr-d { grid-area: d; font-size: 13px; color: var(--ink2); } .rr-a { grid-area: a; align-self: center; }
+.rr-unc { color: var(--warn); font-weight: 500; } .rr-n .link { white-space: nowrap; flex: none; }
+@media (max-width: 860px) { .rr { grid-template-columns: minmax(0, 1fr); grid-template-areas: "n" "d" "a"; } .rr-n { flex-wrap: wrap; } }

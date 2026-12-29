@@ -64,3 +64,13 @@ button.gc { border: 0; font: inherit; cursor: pointer; text-decoration: underlin
 .window { max-height: none; }
 .o-chart .rc-plot { min-height: 150px; }
 .o-chart .rc-plot, .o-chart .rc-col { overflow: visible; clip-path: none; }
+
+/* Round 15: the open leaks sit side by side, the grid is compact, the checks use the whole width, and a stopped or failed check says why. */
+.todo ol { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); } .todo li.unconf { background: var(--warn-bg); border-left-color: var(--warn); }
+.todo .unc { display: block; margin-top: 2px; font-size: 13px; color: var(--warn); }
+.gridt th, .gridt td { padding: 6px 12px; } .gridt thead th { padding-bottom: 6px; } .gridt td.merged { width: 120px; max-width: 140px; }
+.gridwrap { max-height: none; } .o-chart { margin-top: 18px; }
+.o-chart .rc-col { max-width: none; } .o-chart .rc-plot { gap: 8px; min-height: 110px; margin-bottom: 40px; }
+.o-chart .rc-note { display: none; } .o-chart .rc-bar { width: 60%; max-width: 72px; }
+.rc-r { font-size: 11px; color: var(--ink2); white-space: nowrap; }
+@media (max-width: 760px) { .todo ol { grid-template-columns: minmax(0, 1fr); } .o-chart .rc-col { min-width: 64px; } }

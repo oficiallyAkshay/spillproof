@@ -1,4 +1,4 @@
-import { fmtAgo, REPO_STATE, OUTCOME, NEXT_STEP, HOWTO, esc, isRunning, liveReport, headline, unknownText, fmtClock, fmtDay } from "./data.mjs";
+import { fmtAgo, REPO_STATE, OUTCOME, NEXT_STEP, HOWTO, esc, isRunning, liveReport, headline, openWords, unknownText, fmtClock, fmtDay } from "./data.mjs";
 
 let busy = false;
 export const setBusy = (b) => { busy = b; };
@@ -39,7 +39,7 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 export function sayHeadline(d) {
   const h = headline(d);
   switch (h.tone) {
-    case "leak": return { tone: "leak", text: `${h.open} ${h.open === 1 ? "leak is" : "leaks are"} open` };
+    case "leak": return { tone: "leak", text: openWords(h, { verb: true }) };
     case "unknown": return { tone: "unknown", text: unknownText(h.reason) };
     case "empty": return { tone: "empty", text: "Nothing is watched yet" };
     case "partial": return { tone: "partial", text: "Nothing open, but not every repository was read" };
@@ -65,7 +65,7 @@ export function menuIcon(d, ui2) {
 
 export function iconLabel(d, ui2) {
   const h = headline(d);
-  const base = h.tone === "leak" ? `Spillproof, ${h.open} ${h.open === 1 ? "leak" : "leaks"} open`
+  const base = h.tone === "leak" ? `Spillproof, ${openWords(h).toLowerCase()}`
     : h.tone === "unknown" ? `Spillproof, ${unknownText(h.reason).toLowerCase()}`
     : h.tone === "partial" ? "Spillproof, not every repository was read"
     : h.tone === "empty" ? "Spillproof, no repositories watched" : "Spillproof, nothing open";
@@ -74,7 +74,8 @@ export function iconLabel(d, ui2) {
 
 // The number of open leaks beside the icon (a fact of the menu bar in the contract).
 export function openBadge(d) {
-  const n = d.status && d.status.totals.open_now;
+  const h = headline(d);
+  const n = h.tone === "leak" ? h.open : 0;
   return n ? `<span class="mb-n num">${n}</span>` : "";
 }
 
@@ -94,10 +95,8 @@ export function lastCheckAgo(d) {
 export function reportLine(d) {
   const r = d.report;
   if (!r || r.state === "running" || r.repositories_total === 0) return "";
-  const checked = `<span class="num">${r.repositories_checked}</span> of <span class="num">${r.repositories_total}</span> repositories checked`;
-  const unread = r.repositories_unreadable ? `, <span class="num">${r.repositories_unreadable}</span> of them not readable` : "";
-  const found = r.totals.total == null ? "" : r.totals.total > 0 ? `, <span class="num">${r.totals.total}</span> ${r.totals.total === 1 ? "leak" : "leaks"} found` : r.repositories_unreadable ? "" : ", nothing found";
-  return `<p class="report quiet">${r.state === "failed" ? "Last check failed" : "Last check"} ${lastCheckAgo(d)}: ${checked}${unread}${found}.</p>`;
+  const found = r.totals.total == null ? "" : r.totals.total > 0 ? ` It found <span class="num">${r.totals.total}</span> ${r.totals.total === 1 ? "leak" : "leaks"}.` : r.repositories_unreadable ? "" : " It found nothing.";
+  return `<p class="report quiet">${r.state === "failed" ? "The last check failed" : "Last check"} ${lastCheckAgo(d)}.${found}</p>`;
 }
 
 // What to do about one open leak: the step opens a short how-to, and a way to check again.
@@ -120,7 +119,7 @@ export function noneWord(d) {
 export function statusPill(d) {
   const h = headline(d);
   const map = {
-    leak: ["leak", "leak", `${h.open} open`],
+    leak: ["leak", "leak", h.open ? `${h.open} open` : "Not confirmed"],
     clear: ["ok", "ok", "No leaks open"],
     partial: ["warn", "warn", "Not every repository read"],
     unknown: ["mute", "mute", d.error ? "Engine not running" : unknownText(h.reason)],
@@ -144,8 +143,8 @@ export function runChart(d, opts = {}) {
     if (r.outcome === "leaks_found") { mark = `<span class="rc-v leak">${SHAPE.leak}<span class="num">${n}</span></span>`; body = `<span class="rc-bar leak" style="height:${h}px"></span>`; }
     else if (r.outcome === "clear" && unreadNote && i === runs.length - 1) { mark = `<span class="rc-v warn">${SHAPE.warn}<span>Clear, ${d.report.repositories_unreadable} not read</span></span>`; body = `<span class="rc-bar gap warn" style="height:30px"></span>`; }
     else if (r.outcome === "clear") { mark = n == null ? `<span class="rc-v mute">${SHAPE.mute}<span>${esc(unknownText(r.finds.unknown_reason))}</span></span>` : `<span class="rc-v ok">${SHAPE.ok}<span class="num">${n}</span></span>`; body = `<span class="rc-bar ok" style="height:4px"></span>`; }
-    else if (r.outcome === "failed") { mark = `<span class="rc-v warn">${SHAPE.fail}<span>Failed</span></span>`; body = `<span class="rc-bar gap warn" style="height:44px"></span>`; }
-    else if (r.outcome === "stopped") { mark = `<span class="rc-v mute">${SHAPE.stop}<span>Stopped</span></span>`; body = `<span class="rc-bar gap mute" style="height:44px"></span>`; }
+    else if (r.outcome === "failed") { mark = `<span class="rc-v warn">${SHAPE.fail}<span>Failed</span></span><span class="rc-r">${esc(unknownText(r.finds.unknown_reason))}</span>`; body = `<span class="rc-bar gap warn" style="height:44px"></span>`; }
+    else if (r.outcome === "stopped") { mark = `<span class="rc-v mute">${SHAPE.stop}<span>Stopped</span></span><span class="rc-r">${esc(unknownText(r.finds.unknown_reason))}</span>`; body = `<span class="rc-bar gap mute" style="height:44px"></span>`; }
     else { mark = `<span class="rc-v mute">${SHAPE.mute}<span>${esc(OUTCOME[r.outcome])}</span></span>`; body = `<span class="rc-bar gap mute" style="height:44px"></span>`; }
     return `<li class="rc-col" title="${esc(fmtDay(r.started_at))} ${esc(fmtClock(r.started_at))}, ${esc(OUTCOME[r.outcome])}${n == null ? "" : ", " + n + (n === 1 ? " find" : " finds")}">${mark}${body}<span class="rc-x num">${esc(fmtDay(r.started_at))}<small>${esc(fmtClock(r.started_at))}</small></span></li>`;
   }).join("");

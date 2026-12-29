@@ -1,7 +1,7 @@
 // Grid: the watch as a coverage matrix. Columns are the repositories, rows are the checks Spillproof
 // runs; each cell says what that check found in that repository, or that it could not say.
 // The history of checks is a row of beads under the grid. An open leak is a to-do above the grid at every width.
-import { KIND, REPO_STATE, SCOPE, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, isRunning } from "../shared/data.mjs";
+import { KIND, REPO_STATE, SCOPE, openSplit, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, isRunning } from "../shared/data.mjs";
 import { statusPill, sayHeadline, repoTag, outcomeTag, checkControl, runChart, shape, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo, menuIcon } from "../shared/parts.mjs";
 
 export const name = "Grid";
@@ -26,18 +26,15 @@ function matrix(d, ui) {
   const head = reps.map((r) => `<th scope="col" ${r.name === ui.repo ? "data-sel" : ""}><button class="link rn" title="${esc(r.name)}" data-repo="${esc(r.name)}">${esc(r.name)}</button>${colNote(r) ? "" : `<div>${repoTag(r.state)}</div>`}</th>`).join("");
   const rows = checks.map((c, i) => `<tr><th scope="row">${esc(KIND[c.id])}</th>${reps.map((r) => { const n = colNote(r); if (!n) return `<td>${cell(r, c.id)}</td>`; return i === 0 ? `<td class="merged" rowspan="${checks.length}"><span class="gc ${n[0]}">${shape(n[0])}<span>${esc(n[1])}</span></span></td>` : ""; }).join("")}</tr>`).join("");
   const running = isRunning(d, ui);
-  const hasList = d.status && d.status.open_leaks.length;
-  const cap = running ? "The grid shows the last finished check." : `Each cell counts the finds of the last check in that repository. A hatched column means that repository has no result: not checked yet, or cannot be read.${hasList ? " The open leaks are listed under To do." : ""}`;
+  const cap = running ? "The grid shows the last finished check." : "Each cell counts what the last check found in that repository.";
   return `<div class="gridwrap" tabindex="0" role="region" aria-label="Checks by repository, scrolls sideways"><table class="gridt" aria-describedby="gcap"><thead><tr><th scope="col"><span class="quiet">Check</span></th>${head}</tr></thead><tbody>${rows}</tbody></table></div><p class="gcap" id="gcap">${esc(cap)}</p>`;
 }
 
 function todo(d) {
   const open = d.status ? d.status.open_leaks : [];
-  const blind = d.repositories ? d.repositories.repositories.filter((r) => r.state === "unreadable") : [];
-  const access = blind.length ? `<section class="todo blindsec"><h2>Cannot read</h2><ol>${blind.map((r) => `<li class="blind"><div><button class="link" data-repo="${esc(r.name)}">${esc(r.name)}</button> <span class="quiet">Spillproof cannot read it, so nothing is known about it.</span></div>${nextControl("grant_read_access")}</li>`).join("")}</ol></section>` : "";
-  if (!open.length) return access;
-  const stateOf = (n) => { const r = d.repositories && d.repositories.repositories.find((x) => x.name === n); return r ? r.state : null; };
-  return `<section class="todo"><h2>To do</h2><ol>${open.map((l) => `<li><div><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button> <span class="quiet">${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span></div>${stateOf(l.repository) === "unreadable" ? `<div class="quiet">The last check could not read it, so the grid cannot show it.</div>` : ""}${nextControl(l.next_step)}</li>`).join("")}</ol></section>${access}`;
+  if (!open.length) return "";
+  const un = openSplit(d).unconfirmed;
+  return `<section class="todo"><h2>To do</h2><ol>${open.map((l) => { const u = un.includes(l); return `<li class="${u ? "unconf" : ""}"><div><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button> <span class="quiet">${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span>${u ? `<span class="unc">Not confirmed: the last check could not read it.</span>` : ""}</div>${nextControl(u ? "grant_read_access" : l.next_step)}</li>`; }).join("")}</ol></section>`;
 }
 
 function beads(d) {
@@ -65,8 +62,8 @@ function home(d, ui) {
   if (!d.repositories || !d.repositories.totals.repositories) return `<div class="pad"><p class="big">Nothing is watched yet.</p><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const sh = sayHeadline(d);
   const t = d.status.totals, tk = t.unknown_reason == null;
-  const counts = `<dl class="counts"><div><dt>Repositories watched</dt><dd class="num">${d.repositories.totals.repositories}</dd></div>${tk ? `<div><dt>Checks</dt><dd class="num">${t.runs}</dd></div><div><dt>Leaks found</dt><dd class="num">${t.leaks_found}</dd></div>` : `<div><dt>Counts</dt><dd class="quiet">${esc(unknownText(t.unknown_reason))}</dd></div>`}</dl>`;
-  return `<div class="pad homepad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${counts}${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}${reportLine(d)}<div class="o-todo" id="todo">${todo(d)}</div><div class="o-grid">${matrix(d, ui)}</div><div class="o-chart">${runChart(d, { label: "Checks over time" })}</div></div>`;
+  const counts = `<dl class="counts"><div><dt>${d.repositories.totals.repositories === 1 ? "Repository" : "Repositories"} watched</dt><dd class="num">${d.repositories.totals.repositories}</dd></div>${tk ? `<div><dt>${t.runs === 1 ? "Check" : "Checks"}</dt><dd class="num">${t.runs}</dd></div><div><dt>${t.leaks_found === 1 ? "Leak" : "Leaks"} found</dt><dd class="num">${t.leaks_found}</dd></div>` : `<div><dt>Counts</dt><dd class="quiet">${esc(unknownText(t.unknown_reason))}</dd></div>`}</dl>`;
+  return `<div class="pad homepad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${counts}${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}${reportLine(d)}<div class="o-todo" id="todo">${todo(d)}</div><div class="o-grid">${matrix(d, ui)}</div><div class="o-chart">${d.runs && d.runs.runs.length > 2 ? runChart(d, { label: "Checks over time" }) : beads(d)}</div></div>`;
 }
 
 function repos(d, ui) {

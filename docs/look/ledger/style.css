@@ -119,3 +119,23 @@
 @media (max-width: 720px) { .grid .rail { order: -1; } .tbl .name-c { overflow: hidden; } .tbl .name-c b { max-width: 100%; } }
 .bars.few .slot { flex: 0 1 220px; } .bars.few .slot-bars { justify-content: flex-start; } .bars.few .col { flex: 0 1 120px; }
 .bars.few .col.low .col-track { height: 24px; } .bars.few .slot-bars { align-items: flex-end; }
+
+/* Round 15: one line for each check. The page is one column: the sentence, the facts, what is open, then the log. */
+.facts { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 10px 0 0; color: var(--ink2); font-size: 14px; } .facts b { color: var(--ink); font-size: 16px; font-weight: 650; margin-right: 3px; }
+.opens { margin-top: 20px; } .olist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line2); border-radius: 10px; background: var(--raised); }
+.orow { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--line); } .orow:last-child { border-bottom: 0; }
+.orow .od { display: flex; flex-direction: column; gap: 2px; } .orow .unc { color: var(--warn); font-size: 13px; }
+.orow.unconf { background: var(--warn-bg); } .orow .oa { display: flex; justify-content: flex-end; }
+.opens .howto-box { position: static; width: auto; max-width: 100%; margin-top: 8px; box-shadow: none; }
+.hero { margin-top: 26px; } .hero h2 { font-size: 13px; font-weight: 600; color: var(--ink2); margin-bottom: 8px; }
+.log { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.lrow2 { display: grid; grid-template-columns: 132px 108px minmax(0, 1fr) 64px; gap: 14px; align-items: center; min-height: 44px; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+.lw { display: grid; grid-template-columns: minmax(40px, 1fr) 28px minmax(0, auto); gap: 10px; align-items: center; min-width: 0; }
+.lw .lsay { grid-column: 1 / -1; }
+.lbar { height: 12px; background: var(--side); border-radius: 3px; overflow: hidden; } .lbar i { display: block; height: 100%; border-radius: 3px; } .lbar i.leak { background: var(--leak); } .lbar i.clear { background: var(--ok); }
+.lv { font-size: 15px; text-align: right; } .lk { white-space: nowrap; } .ls { text-align: right; white-space: nowrap; }
+.lrow2 .tag { white-space: nowrap; }
+@media (max-width: 720px) {
+  .orow { grid-template-columns: 1fr; } .orow .oa { justify-content: flex-start; }
+  .lrow2 { grid-template-columns: 1fr auto; grid-template-areas: "t o" "w w"; gap: 4px 10px; padding: 9px 2px; } .lt { grid-area: t; } .lo { grid-area: o; justify-self: end; } .lw { grid-area: w; } .ls { display: none; } .lk { display: none; }
+}

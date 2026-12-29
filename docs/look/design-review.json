@@ -1,8 +1,32 @@
 {
-  "note": "Run 12 by independent reviewers on the pages after round 14 (reports in docs/look/review/*-run12.md). No blocker or high; Grid 1, Ledger 1, Roster 4 medium findings are open, so the gate is FAIL for all three. The pages were not changed after run 12. The compare reviewer says Ledger's layout (chart left, open list and totals right) comes from an earlier round; Roster and Grid do not (compare-run12.md). The native Mac window lane is not run. The card file with the name the ticket asks for cannot be written because that name matches a private word pattern; the counts stay here.",
+  "note": "Run 12 by independent reviewers (docs/look/review/*-run12.md) came before round 15. Round 15 changed all three pages: Ledger was redrawn as a log of checks, the unconfirmed leak is counted apart in every direction, Roster rows and the last-check sentence were rewritten, Grid repeats were cut and its chart fills the width. No run was made after round 15, so the counts below are those of run 12 and ranAfterLastChange is false. The native Mac window lane is not run. The card file with the name the ticket asks for cannot be written because that name matches a private word pattern; the counts stay here.",
   "directions": [
-    { "name": "Grid", "run": "FULL", "blocker": 0, "high": 0, "medium": 1, "unanswered": 0, "ranAfterLastChange": true },
-    { "name": "Ledger", "run": "FULL", "blocker": 0, "high": 0, "medium": 1, "unanswered": 0, "ranAfterLastChange": true },
-    { "name": "Roster", "run": "FULL", "blocker": 0, "high": 0, "medium": 4, "unanswered": 0, "ranAfterLastChange": true }
+    {
+      "name": "Grid",
+      "run": "FULL",
+      "blocker": 0,
+      "high": 0,
+      "medium": 1,
+      "unanswered": 0,
+      "ranAfterLastChange": false
+    },
+    {
+      "name": "Ledger",
+      "run": "FULL",
+      "blocker": 0,
+      "high": 0,
+      "medium": 1,
+      "unanswered": 0,
+      "ranAfterLastChange": false
+    },
+    {
+      "name": "Roster",
+      "run": "FULL",
+      "blocker": 0,
+      "high": 0,
+      "medium": 4,
+      "unanswered": 0,
+      "ranAfterLastChange": false
+    }
   ]
 }
