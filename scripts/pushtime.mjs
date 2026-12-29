@@ -1,7 +1,7 @@
 // The CI step "push-time": times the push screen on pushes of the usual shapes and fails when the middle time of any shape is over the limit.
 // Shapes: a small change, a new branch, a merge of main, and a large push of many files. All content is made up.
 // The private list and the remote answer from local stand-ins that wait a realistic time, so the time is the screen's own, not the network's.
-//   node scripts/pushtime.mjs [--runs 5] [--limit-ms 5000] [--files 300]
+//   node scripts/pushtime.mjs [--runs 5] [--limit-ms 5000] [--files 300] [--shapes small-change,large-push]
 // It prints one line for each shape: the middle time and every time. Exit 1 when a shape is over the limit; exit 2 when it could not measure.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -93,7 +93,10 @@ export async function measure({ runs = 5, limitMs = 5000, files = 300, listDelay
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? Number(process.argv[i + 1]) : d; };
-  const r = await measure({ runs: arg('runs', 5), limitMs: arg('limit-ms', 5000), files: arg('files', 300), log: (l) => console.log(l) });
+  const at = process.argv.indexOf('--shapes');
+  const shapes = at > 0 ? String(process.argv[at + 1]).split(',') : SHAPES;
+  if (!shapes.every((s) => SHAPES.includes(s))) { console.error(`push-time: the shapes are ${SHAPES.join(', ')}`); process.exit(2); }
+  const r = await measure({ shapes, runs: arg('runs', 5), limitMs: arg('limit-ms', 5000), files: arg('files', 300), log: (l) => console.log(l) });
   for (const p of r.problems) console.error(`push-time: ${p}`);
-  process.exit(r.ok ? 0 : r.rows.length === SHAPES.length && r.rows.every((x) => x.times.length) ? 1 : 2);
+  process.exit(r.ok ? 0 : r.rows.length === shapes.length && r.rows.every((x) => x.times.length) ? 1 : 2);
 }

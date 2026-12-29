@@ -65,7 +65,7 @@ It needs Node 20 or newer and [gitleaks](https://github.com/gitleaks/gitleaks) o
 
 ## Changes to this repository
 
-The `replay` status on a pull request is posted from the maintainer's own machine, because the replay reads a private list that never leaves it. The `main` ruleset requires `replay` beside `ci` and `repo-checks`, so a pull request merges only after the watcher has read its head commit and the replay passed. A pull request from a fork waits for the maintainer's machine to read it. See [Replaying past pushes](docs/guide.md#replaying-past-pushes).
+The `main` ruleset requires `ci` and `repo-checks`. Both run on GitHub, so a merge waits for no other machine.
 
 ## Security and limits
 

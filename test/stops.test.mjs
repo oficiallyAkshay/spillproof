@@ -15,7 +15,7 @@ test('the steps are the seventeen named ones', () => assert.deepEqual(Object.key
 test('the ci workflow has one step of each name, and the gate waits for the job', () => {
   const yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
   for (const n of NAMES) assert.equal(yml.split('\n').filter((l) => l.trim() === `- name: ${n}`).length, 1, n);
-  assert.match(yml, /needs: \[test, versions, example, refuses, stops, push-time\]/);
+  assert.match(yml, /needs: \[test, versions, example, refuses, stops, push-time, push-time-large\]/);
 });
 
 for (const n of NAMES) {

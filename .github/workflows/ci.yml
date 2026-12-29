@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The whole suite, once, on one Node version. It is split into 3 parts that run at the same time (scripts/shard.mjs): each
+  # The whole suite, once, on one Node version. It is split into 7 parts that run at the same time (scripts/shard.mjs): each
   # part runs in its own job, and a part that fails, is cancelled or is missing turns the ci job red.
   test:
     name: test (part ${{ matrix.part }})
@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,21 +35,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
-      # The suite starts gitleaks many times. The released Linux program compiles a WebAssembly regex engine at every
-      # start (0.35 s); the same version built with Go's own regex engine, as Homebrew builds it, starts in a few hundredths of a
-      # second. The other jobs run the released program. Go checks the source against its public checksum database.
-      - id: gitleaks
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/gitleaks-bin
-          key: gitleaks-8.30.1-stdlib-${{ runner.os }}-${{ runner.arch }}
-      - name: build gitleaks
-        if: steps.gitleaks.outputs.cache-hit != 'true'
-        run: GOBIN="${HOME}/gitleaks-bin" CGO_ENABLED=0 go install -ldflags "-s -w -X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1" github.com/zricethezav/gitleaks/v8@v8.30.1
-      - run: sudo install -m 0755 ~/gitleaks-bin/gitleaks /usr/local/bin/gitleaks && gitleaks version
+      - uses: ./.github/actions/fast-gitleaks # zizmor: ignore[self-repository] an action of this repository, by its own path
       - name: every test file is in exactly one part
-        run: node scripts/shard.mjs check 3
-      - name: run part ${{ matrix.part }} of 3
+        run: node scripts/shard.mjs check 7
+      - name: run part ${{ matrix.part }} of 7
         env:
           SPILLPROOF_NO_ACTIVITY: "1"
           PART: ${{ matrix.part }}
@@ -63,7 +52,7 @@ jobs:
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./scripts/file-times.mjs --test-reporter-destination=stdout \
             --test-reporter=./scripts/skip-log.mjs --test-reporter-destination="${RUNNER_TEMP}/skips.log" \
-            $(node scripts/shard.mjs list "${PART}" 3)
+            $(node scripts/shard.mjs list "${PART}" 7)
           node scripts/no-skips.mjs "${RUNNER_TEMP}/skips.log"
 
   # The oldest Node version the package allows and the newest one: the scanner finds its planted leaks there, and the command
@@ -84,13 +73,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
-      - name: install gitleaks
-        run: |
-          curl -fsSL -o "${RUNNER_TEMP}/gitleaks.tar.gz" \
-            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
-          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}" gitleaks
-          sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
+      - uses: ./.github/actions/fast-gitleaks # zizmor: ignore[self-repository] an action of this repository, by its own path
       - run: node bin/spillproof.mjs --selfcheck
       - env:
           SPILLPROOF_NO_ACTIVITY: "1"
@@ -192,13 +175,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
-      - name: install gitleaks
-        run: |
-          curl -fsSL -o "${RUNNER_TEMP}/gitleaks.tar.gz" \
-            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
-          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}" gitleaks
-          sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
+      - uses: ./.github/actions/fast-gitleaks # zizmor: ignore[self-repository] an action of this repository, by its own path
       - name: stops-list-missing
         run: node scripts/stops.mjs stops-list-missing
       - name: stops-list-empty
@@ -236,6 +213,7 @@ jobs:
 
   # Times the push screen on pushes of the usual shapes (a small change, a new branch, a merge of main, a large push), with the private
   # list and the remote answered by local stand-ins that wait a realistic time. Red when the middle time of a shape, over 5 runs, is over 5 seconds.
+  # Two jobs with two shapes each run at the same time and do not slow each other. Both run the released gitleaks, as a user on Linux does.
   push-time:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -256,7 +234,29 @@ jobs:
           tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}" gitleaks
           sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
       - name: push-time
-        run: node scripts/pushtime.mjs --runs 5 --limit-ms 5000
+        run: node scripts/pushtime.mjs --shapes small-change,new-branch --runs 5 --limit-ms 5000
+
+  push-time-large:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: install gitleaks
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/gitleaks.tar.gz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}" gitleaks
+          sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
+      - name: push-time-large
+        run: node scripts/pushtime.mjs --shapes merge-of-main,large-push --runs 5 --limit-ms 5000
 
   # Tells a pull request if it is a release: succeeds when a file users run changed since the newest release (this pull request
   # included), and is skipped when none did (words, tests or CI only). It uses the same code as the release workflow, needs no write
@@ -292,8 +292,8 @@ jobs:
       - run: echo "a release is due when this pull request merges"
 
   # A clean Mac takes the package from npm (not from this checkout), builds a private list from the words of its own clones and sees one
-  # made-up leak refused before a push (scripts/npm-mac.mjs). It runs on main only, after the release has put the version on npm, and waits
-  # up to 15 minutes for the registry to hold it. It is not part of the required `ci` check below: a pull request holds a version that
+  # made-up leak refused before a push (scripts/npm-mac.mjs). It runs on main only and tests the newest version npm holds (the release
+  # runs beside it, so the version of this commit may not be there yet). It is not part of the required `ci` check below: a pull request holds a version that
   # npm does not have yet.
   npm-mac:
     if: github.event_name == 'push'
@@ -321,8 +321,8 @@ jobs:
         run: node scripts/npm-mac.mjs
 
   # A clean Linux machine takes the package from npm (not from this checkout), builds a private list from the words of two sample clones
-  # and sees one made-up leak refused before a push (scripts/npm-linux.mjs, the same check as npm-mac). It runs on main only, after the
-  # release has put the version on npm, and its log holds that version. It is not part of the required `ci` check below.
+  # and sees one made-up leak refused before a push (scripts/npm-linux.mjs, the same check as npm-mac). It runs on main only, tests the newest
+  # version npm holds, and its log holds that version. It is not part of the required `ci` check below.
   npm-linux:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -351,7 +351,7 @@ jobs:
   # The one context the branch ruleset requires. It exists on every run and is
   # the only job name the ruleset needs to know.
   ci:
-    needs: [test, versions, example, refuses, stops, push-time]
+    needs: [test, versions, example, refuses, stops, push-time, push-time-large]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15

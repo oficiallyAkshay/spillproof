@@ -188,7 +188,7 @@ jobs:
       - uses: oficiallyAkshay/spillproof@<full commit id of a release>
 ```
 
-It refuses to start when it is given a private list, hashes or a settings file. The log holds the repository's rule ids and counts only. The full checks stay in the release step.
+It refuses to start when it is given a private list, hashes or a settings file. The log holds the repository's rule ids and counts only. The full checks stay in ci, and a release waits for them.
 
 ## In ci: the moment a repository goes public
 
@@ -242,22 +242,12 @@ A list read over the network is held in memory and never written to disk. A sour
 With no list set, Spillproof reads `<owner>/<owner>-spillproof-config` on GitHub, where `<owner>` is the user or organization that owns the repository you check. Run `spillproof --setup [owner]` once: it shows what it will make, asks once, makes the repository private with Actions, issues and wiki off, and checks that GitHub reports it as private before it writes. It fills in `words.txt`, `exceptions.txt` (a term, a tab, then the reason) and a short README. It offers first entries found on the machine (private repository names, machine names, the tailnet name, the home folder name), shows each one on your terminal and writes only what you accept. On every check and push, the names of your private repositories are added to the list from the same one call to GitHub that reads the two files (a name of fewer than 3 letters, and the config repository itself, are left out); a name that is an ordinary word goes in `exceptions.txt` with its reason and is then not a word. Run setup again on a second machine, it changes nothing and never overwrites a file. A public config repository stops setup and every check. If you may not make repositories in an organization, setup prints the command an administrator runs. It reaches GitHub only through your own `gh` program.
 
 
-## Replaying past pushes
-
-`node scripts/replay.mjs [--repos <file, one owner/name each; default ~/.spillproof/repos.txt or your public repositories>] [--work <folder>] [--limit <pull requests for each repository>]` rebuilds each merged pull request as the pushes that made it (a new branch, the pushes after it, each merge of main) with the remote's main as it was then, and screens each push. It pushes nothing and needs `gh`, gitleaks and your private list. It prints the pushes read, the pushes with a merge, the wrong blocks and the real finds, and reads the newest pushes first, stops at 100 read in a row with no wrong block (one or more with a merge), saves `~/.spillproof/replay.json` (`commit`, `at`, `inARow`, `merges`, `wrong`; a failed or cut run saves 0), and fails when fewer were read, when a push errored or was skipped, or when a refusal has no verdict from two readers (`--judged` and `--reviewed`, JSON lines `{"key","verdict":"real"|"wrong"}`). A refusal of a line, file or commit that main already held is a wrong block. Keep the list, the verdicts and the output on your machine.
-
-With `--post <owner/name>` the run also writes its pass record: a GitHub commit status named `replay` on the exact commit it read, `success` only when the run passed with no wrong block on a tree with no change after that commit. The status holds the commit and the counts and nothing private. Require the `replay` status on the default branch, so a pull request with no passing record for its head commit cannot merge. `countRow` in `scripts/replay-status.mjs` counts the newest merged changes in a row that have it and a green `ci`.
-
-`node scripts/replay-watch.mjs --repo <owner/name> --clone <a clone of it> [--catch-up 10]` runs on your machine for each open pull request. For each head commit with no finished `replay` status (and for the newest merged commits), it posts `pending`, checks that exact commit out, runs that checkout's `scripts/replay.mjs --post`, and reads the status back; a crash, a cut run or a status left `pending` becomes `failure`, and only the replay writer posts `success`. A new push is a new commit, so it gets a new run. A commit whose checkout has no replay writer cannot be replayed on its own: the script lists it and posts nothing. Run it on a timer on that machine. To block merges, add `replay` to the required checks of the default branch.
-
-On the maintainer's machine a launchd job runs it every 3 minutes with `--catch-up 0`, which reads open pull requests only and never writes a status to a merged commit. The `replay` status is posted from that machine and is a required check of the `main` ruleset.
-
 ## Releases
 
 No release waits for a schedule or for a person to raise a version. Each pull request decides if it is a release, and its merge cuts it.
 
 - A pull request shows a job named `release due` when it changes a file users run since the newest release tag: `bin/`, `src/`, `hooks/`, `rules/`, `policy.json`, `action.yml` or `action/`. The job is skipped when only words, tests or CI changed. It needs no write access and is not a required check.
-- A push to main runs the release workflow, which uses the same code (`scripts/release-due.mjs`). When a release is due it runs the self-check and the whole suite, then publishes one GitHub release at that commit, within minutes.
+- A push to main runs the release workflow, which uses the same code (`scripts/release-due.mjs`). When a release is due it publishes the version on npm and one GitHub release at that commit. It publishes only code that the required `ci` job passed (`scripts/ci-passed.mjs`): at once when the pull request tested exactly the merged code, else after the ci run of the commit passes. It runs no test a second time.
 - The next version is the newest release tag with its patch number raised by one. Releases run one at a time; a later run compares with the newest release tag, so it covers what an earlier one missed and never repeats a version.
 - You can start the release workflow by hand. Nothing starts or holds a release on a schedule.
-- Pin the action in other repositories to the full commit id the release names. Publishing to npm is not part of this.
+- Pin the action in other repositories to the full commit id the release names.
