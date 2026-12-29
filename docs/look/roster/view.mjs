@@ -80,7 +80,7 @@ function home(d) {
     <section class="colL"><h2>Checks</h2>${history(d)}</section>
     <aside class="colR">${openCards(d)}${needsLook(d)}
       <section class="sec"><h2>${esc(fmtRange(st.range))}</h2><dl class="facts-dl">${d.repositories ? `<dt>Repositories watched</dt><dd class="num">${d.repositories.totals.repositories}</dd>` : ""}<dt>Checks</dt><dd class="num">${t.runs}</dd><dt>Repository checks</dt><dd class="num">${t.repositories_checked}</dd><dt>Leaks found</dt><dd class="num">${t.leaks_found}</dd></dl>
-      ${t.by_kind.length ? `<p class="kt">${kindsText(t.by_kind)}</p>` : ""}${reportLine(d)}</section></aside></div>`;
+      ${t.by_kind.length ? `<p class="kt">${t.by_kind.map((k) => `<span class="tag">${esc(KIND[k.kind])} <span class="num">${k.count}</span></span>`).join(" ")}</p>` : ""}${reportLine(d)}</section></aside></div>`;
 }
 
 function inspector(d, ui) {

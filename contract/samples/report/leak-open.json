@@ -16,11 +16,11 @@
   "repositories_checked": 2,
   "repositories_unreadable": 0,
   "totals": {
-    "total": 2,
+    "total": 1,
     "by_kind": [
       {
         "kind": "address",
-        "count": 2
+        "count": 1
       }
     ],
     "unknown_reason": null
@@ -30,11 +30,11 @@
       "repository": "sample-api",
       "state": "leak_open",
       "finds": {
-        "total": 2,
+        "total": 1,
         "by_kind": [
           {
             "kind": "address",
-            "count": 2
+            "count": 1
           }
         ],
         "unknown_reason": null

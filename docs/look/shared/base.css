@@ -2,7 +2,7 @@
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   --desk1: #d9dde8; --desk2: #c3cbdc;
-  --win: #fcfcfd; --side: #f1f1f4; --raised: #ffffff; --ink: #1d1d1f; --ink2: #5a5a62; --line: #e1e1e6; --line2: #cfcfd6;
+  --win: #fcfcfd; --side: #f1f1f4; --raised: #ffffff; --ink: #1d1d1f; --ink2: #4a4a52; --line: #e1e1e6; --line2: #cfcfd6;
   --leak: #b13d17; --leak-bg: #fbece5; --ok: #1d6b47; --ok-bg: #e6f3ec; --warn: #7a5200; --warn-bg: #f9f0d8;
   --focus: #0a62d6; --btn: #0a62d6; --menubar: rgba(246,246,248,.82); --shadow: 0 18px 50px rgba(20,24,40,.28), 0 0 0 .5px rgba(0,0,0,.25);
   color-scheme: light dark;
@@ -12,13 +12,13 @@
 :root[data-theme="dark"], :root[data-theme="auto"].dark-auto { color-scheme: dark; }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
-    --desk1: #1a1d29; --desk2: #272b3d; --win: #1f1f23; --side: #27272c; --raised: #2a2a2f; --ink: #f3f3f5; --ink2: #aaaab3;
+    --desk1: #1a1d29; --desk2: #272b3d; --win: #1f1f23; --side: #27272c; --raised: #2a2a2f; --ink: #f3f3f5; --ink2: #c2c2cb;
     --line: #38383e; --line2: #4a4a52; --leak: #ff9166; --leak-bg: #3b2118; --ok: #62cf98; --ok-bg: #163425; --warn: #f0c35a; --warn-bg: #382d10;
     --focus: #5aa2ff; --btn: #2467cf; --menubar: rgba(30,30,34,.8);
   }
 }
 :root[data-theme="dark"] {
-  --desk1: #1a1d29; --desk2: #272b3d; --win: #1f1f23; --side: #27272c; --raised: #2a2a2f; --ink: #f3f3f5; --ink2: #aaaab3;
+  --desk1: #1a1d29; --desk2: #272b3d; --win: #1f1f23; --side: #27272c; --raised: #2a2a2f; --ink: #f3f3f5; --ink2: #c2c2cb;
   --line: #38383e; --line2: #4a4a52; --leak: #ff9166; --leak-bg: #3b2118; --ok: #62cf98; --ok-bg: #163425; --warn: #f0c35a; --warn-bg: #382d10;
   --focus: #5aa2ff; --btn: #2467cf; --menubar: rgba(30,30,34,.8);
 }
@@ -104,3 +104,6 @@ td:last-child .howto-box, .insp .howto-box, .act .howto-box, .mp .howto-box { le
 
 .screen.has-menu .window { margin-right: 344px; flex: 1 1 0; max-width: 1080px; }
 @media (max-width: 1100px) { .screen.has-menu .window { margin-right: 0; margin-top: 230px; } }
+
+.window { min-height: 0; }
+.quiet, .meta { font-size: max(1em, 12px); }

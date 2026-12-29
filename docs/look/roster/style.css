@@ -61,7 +61,7 @@
 .sub { display: block; font-size: 12px; font-weight: 500; opacity: .85; line-height: 1.2; } .side-item.repo { align-items: flex-start; padding: 7px 10px; } .side-item.repo .g { width: 16px; height: 16px; margin-top: 1px; }
 .lc-main { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; } .leak-card { align-items: center; padding: 10px 16px; }
 .window { min-height: 560px; }
-.ds.idle { flex: 0 1 84px; min-width: 56px; } .ds.idle .dl { font-size: 11px; line-height: 1.2; }
+.ds.idle { flex: 0 1 84px; min-width: 56px; } .ds.idle .dl { font-size: 12px; line-height: 1.2; }
 .two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); gap: 28px; align-items: start; } .insp { border-left: 1px solid var(--line); padding-left: 28px; min-height: 300px; }
 .rowlink { font-size: 14px; } .tbl tr.sel td { background: var(--side); } .nw { white-space: nowrap; }
 .t { font-size: 22px; } .main { padding-top: 22px; }
@@ -69,7 +69,7 @@
 .ds.idle .dl { white-space: nowrap; } .ds.idle { flex: 0 1 96px; min-width: 80px; } .dbars { gap: 14px; }
 .tbl td:first-child .link, .t.plain { display: inline-block; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .list .tbl { table-layout: fixed; width: 100%; } .list .tbl th:nth-child(1) { width: 38%; } .list .tbl th:nth-child(2) { width: 27%; } .list .tbl th:nth-child(3) { width: 21%; } .list .tbl th:nth-child(4) { width: 14%; } .list { overflow: hidden; }
-.list .tbl td { overflow: hidden; text-overflow: ellipsis; } .ds.idle .dl { opacity: 1; } .dl2 { display: block; font-size: 11px; color: var(--ink2); white-space: nowrap; }
+.list .tbl td { overflow: hidden; text-overflow: ellipsis; } .ds.idle .dl { opacity: 1; } .dl2 { display: block; font-size: 12px; color: var(--ink2); white-space: nowrap; }
 .cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(250px, 1fr); gap: 32px; align-items: start; } .colL h2, .colR h2 { font-size: 13px; font-weight: 600; color: var(--ink2); margin-bottom: 10px; } .colR .sec:first-child { margin-top: 0; }
 .lrow.col { flex-direction: column; align-items: flex-start; } .facts-dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 8px 0; } .facts-dl dd { margin: 0; font-weight: 600; text-align: right; } .kt { margin: 4px 0; }
 .lede-big { font-size: 20px; color: var(--ink2); max-width: 40ch; margin-top: 30px; } .titlebar .pill { margin-right: 8px; }

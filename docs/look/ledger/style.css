@@ -27,7 +27,7 @@
 .bar.leak { background: var(--leak); } .bar.clear { background: var(--ok); opacity: .75; }
 .bar.unk { background: repeating-linear-gradient(135deg, var(--line2) 0 4px, transparent 4px 8px); border: 1px dashed var(--ink2); border-bottom: 0; }
 .col-out { margin-top: 4px; } .col-day { font-weight: 500; } .col-time { font-size: 12px; }
-.col .tag { font-size: 11px; padding: 1px 6px; }
+.col .tag { font-size: 12px; padding: 1px 6px; }
 .cover { margin-top: 10px; }
 .tbl { width: 100%; border-collapse: collapse; }
 .tbl th { text-align: left; font-weight: 500; color: var(--ink2); font-size: 12px; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
@@ -55,7 +55,7 @@
 .slot-day { text-align: center; font-weight: 500; padding-top: 6px; border-top: 1px solid var(--line2); margin-top: 4px; } .slot.idle .slot-day { color: var(--ink2); font-weight: 400; }
 .col { flex: 1 0 64px; max-width: 110px; } .gap { display: none; } .col-day { display: none; }
 .slot.older { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--side) 6px 12px); }
-.slot.idle { min-width: 44px; max-width: 90px; flex: 0 1 70px; } .slot.idle .slot-day { font-size: 11px; line-height: 1.2; }
+.slot.idle { min-width: 44px; max-width: 90px; flex: 0 1 70px; } .slot.idle .slot-day { font-size: 12px; line-height: 1.2; }
 .kinds-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 0; } .kinds-line .tag { font-size: 13px; }
 .lead { font-size: 22px; } .lead-icon { width: 20px; height: 20px; } .bars { min-height: 0; } .col-track { height: 150px; }
 .grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(250px, 1fr); gap: 32px; align-items: start; } .rail .block:first-child { margin-top: 0; } .hero h2 { font-size: 13px; font-weight: 600; color: var(--ink2); margin-bottom: 10px; }
@@ -64,3 +64,6 @@
 @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
 
 .slot-bars { align-items: flex-end; } .col.low { flex: 0 1 64px; } .col.low .col-track { height: 36px; }
+
+.slot.older { min-width: 22px; max-width: 28px; flex: 0 0 26px; } .slot.older .slot-day { font-size: 0; } .slot.older .slot-day::after { content: '…'; font-size: 14px; }
+.col.low .col-val .quiet { font-size: 13px; }
