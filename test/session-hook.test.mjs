@@ -92,6 +92,8 @@ test('session hook: pull request text, a body file and a GitHub MCP write with t
   assert.match(reasonOf(screenEvent(bash('gh pr create --title t -F body.md', dir), env)), /private-word in body\.md:2/);
   assert.match(reasonOf(screenEvent(bash('gh pr comment 4 --body-file -', dir), env)), /standard input/);
   assert.match(reasonOf(screenEvent(bash(`gh api -X POST repos/o/r/issues -f title='${WORD}'`, dir), env)), /private-word/);
+  // A folder whose origin is private still refuses a planted word sent to another repository.
+  assert.match(reasonOf(screenEvent(bash(`gh api -X POST /repos/other/public/issues -f body='${WORD}'`, dir), env)), /private-word/);
   const mcp = (tool) => ({ tool_name: tool, tool_input: { owner: 'fake-owner', repo: 'pubrepo', title: 'x', body: `y ${WORD}` } });
   assert.match(reasonOf(screenEvent(mcp('mcp__github__create_issue'), env)), /private-word in tool-input:1/);
   assert.equal(screenEvent(mcp('mcp__github__get_issue'), env), null);
@@ -225,4 +227,9 @@ test('session hook: publishing is classified by what it publishes, in every spel
   assert.equal(g.repo, '-'); assert.deepEqual(g.files, ['a.txt', 'b.txt']);
   assert.equal(publishingCalls('gh api repos/other-owner/other-repo/issues -f title=x', '/tmp')[0].repo, 'other-owner/other-repo');
   assert.equal(publishingCalls('gh api gists -f x=1', '/tmp')[0].repo, '-');
+  assert.equal(publishingCalls('gh api -X POST /repos/o/r/issues -f t=x', '/tmp')[0].repo, 'o/r');
+  assert.equal(publishingCalls('gh api --method PATCH repos/o/r/pulls/1 -f body=x', '/tmp')[0].repo, 'o/r');
+  assert.equal(publishingCalls("gh api -H 'Accept: a' repos/o/r/issues -f t=x", '/tmp')[0].repo, 'o/r');
+  assert.equal(publishingCalls('gh api -X POST gists -f x=1', '/tmp')[0].repo, '-');
+  assert.equal(publishingCalls('gh api -X POST user/repos -f x=1', '/tmp')[0].repo, '-');
 });

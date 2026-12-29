@@ -72,6 +72,18 @@ const value = (words, i, names) => {
   return null;
 };
 
+// `gh api` flags that take a value in the next word (a `--flag=value` or a glued short value carries its own).
+const API_VALUE_FLAGS = new Set(['-X', '--method', '-H', '--header', '-f', '-F', '--field', '--raw-field', '--input', '-q', '--jq', '-t', '--template', '--hostname', '--cache', '-p', '--preview']);
+function apiEndpoint(args) {
+  for (let i = 0; i < args.length; i++) {
+    const w = args[i];
+    if (API_VALUE_FLAGS.has(w)) { i++; continue; }
+    if (w.startsWith('-')) continue;
+    return w;
+  }
+  return null;
+}
+
 // The publishing calls of one Bash command line: [{ kind: 'push', dir, remote, refs } | { kind: 'gh', dir, repo, files }].
 export function publishingCalls(command, cwd) {
   const calls = [];
@@ -164,7 +176,12 @@ export function publishingCalls(command, cwd) {
       if (!GH_WRITES.has(rest[0])) continue;
       // The target is the one the call names: a gist goes to an account, `gh api repos/<owner>/<name>/...` to that repository; neither is the folder's origin.
       if (rest[0] === 'gist') { repo = repo ?? '-'; if (rest[1] === 'create' || rest[1] === 'edit') files.push(...rest.slice(rest[1] === 'edit' ? 3 : 2)); }
-      if (rest[0] === 'api' && !repo) { const e = /^\/?repos\/([^/]+)\/([^/]+)/.exec(rest[1] ?? ''); repo = e ? `${e[1]}/${e[2]}` : /^\/?(gists|user|users|orgs|enterprises|app|applications|notifications)(\/|$)/.test(rest[1] ?? '') ? '-' : repo; }
+      if (rest[0] === 'api' && !repo) {
+        // The endpoint is the first word after `api` that is no flag and no flag's value; one that cannot be read is judged against no private exemption, never the folder's origin.
+        const ep = apiEndpoint(words.slice(words.indexOf('api') + 1));
+        const e = /^\/?repos\/([^/]+)\/([^/]+)/.exec(ep ?? '');
+        repo = e ? `${e[1]}/${e[2]}` : '-';
+      }
       if (rest[0] !== 'api' && GH_READS.has(rest[1])) continue;
       if (rest[0] === 'api' && !words.some((w) => /^(-X|--method)$/.test(w) || /^--method=/.test(w) || /^-[fF]$|^--(raw-)?field/.test(w) || w === '--input')) continue;
       calls.push({ kind: 'gh', dir: cwd, repo, files });
