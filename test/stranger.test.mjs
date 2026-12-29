@@ -30,7 +30,7 @@ export function quickStart() {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const m = /^## In action\n\n[^\n]*\n\n1\. ([^\n]*)\n2\. ([^\n]*)\n3\. ([^\n]*)\n/m.exec(readme);
   assert.ok(m, 'the README has an In action section with three numbered steps');
-  assert.equal(m[1], 'Install the spillproof package from npm, globally.');
+  assert.equal(m[1], 'Install the spillproof package from its GitHub release, globally.');
   const command = (step) => { const c = /`([^`]+)`$/.exec(step); assert.ok(c, `step ends with its command: ${step}`); return c[1]; };
   return ['npm install --global spillproof', command(m[2]), command(m[3])];
 }
