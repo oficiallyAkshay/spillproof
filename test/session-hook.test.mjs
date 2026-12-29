@@ -117,6 +117,15 @@ test('session hook: a repository the settings file names in privateRepos is not 
   assert.match(reasonOf(screenEvent(bash('git push', dir), { ...env, SPILLPROOF_CONFIG: path.join(mk(), 'missing.json') })), /settings file cannot be read/);
 });
 
+test('session hook: a folder whose origin is private still screens a gh api write to another repository, flags first', () => {
+  const dir = repo({ name: 'privrepo', text: 'plain\n' });
+  const cfg = path.join(mk('cfg-'), 'config.json');
+  fs.writeFileSync(cfg, JSON.stringify({ privateRepos: ['fake-owner/privrepo'] }));
+  const env = { SPILLPROOF_GITLEAKS: GL, SPILLPROOF_PRIVATE_LIST_COMMAND: list(), SPILLPROOF_CONFIG: cfg };
+  assert.match(reasonOf(screenEvent(bash(`gh api -X POST /repos/other/public/issues -f body=${WORD}`, dir), env)), /private-word/);
+  assert.match(reasonOf(screenEvent(bash(`gh api -X POST -f body=${WORD}`, dir), env)), /private-word/);
+});
+
 test('command reading: quotes, separators, prefixes and git -C are read as the shell reads them', () => {
   assert.deepEqual(splitCommands(`a "b c" 'd;e' f\\ g; h | i`), [['a', 'b c', 'd;e', 'f g'], ['h'], ['i']]);
   const calls = publishingCalls('cd x && GIT_TRACE=1 git -C sub push --force up a:b; gh issue list; env GH_REPO=o/r gh issue create -t x', '/w');
