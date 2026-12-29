@@ -2,9 +2,9 @@
 # spillproof hook, written by `spillproof --setup` under the names pre-commit, commit-msg and pre-push. It runs the check for its
 # name, then any hook of the same name that was there before (the repository's own, and the folder core.hooksPath named before).
 name=$(basename "$0")
-node_bin="NODE_BIN"
-cli="CLI"
-chain="CHAIN"
+node_bin="@NODE_BIN@"
+cli="@CLI@"
+chain="@CHAIN@"
 input=$(mktemp) || exit 1
 trap 'rm -f "$input"' EXIT
 cat > "$input"
@@ -15,7 +15,11 @@ case "$name" in
   pre-push) "$node_bin" "$cli" --push "$top" --remote "${1:-}" --url "${2:-}" < "$input" ;;
   *) exit 0 ;;
 esac || exit 1
-for dir in "$(git rev-parse --git-path hooks 2>/dev/null)" "$chain"; do
-  [ -n "$dir" ] && [ -x "$dir/$name" ] && [ "$dir/$name" != "$0" ] && { "$dir/$name" "$@" < "$input" || exit $?; }
+# The repository's own hooks live in its common git folder (a worktree shares them); core.hooksPath, set here or in the
+# repository, names the other folders. The hook itself is never run twice.
+common=$(git rev-parse --git-common-dir 2>/dev/null) && common="$common/hooks" || common=""
+path_hooks=$(git rev-parse --git-path hooks 2>/dev/null) || path_hooks=""
+for dir in "$common" "$path_hooks" "$chain"; do
+  [ -n "$dir" ] && [ -x "$dir/$name" ] && [ ! "$dir/$name" -ef "$0" ] && { "$dir/$name" "$@" < "$input" || exit $?; }
 done
 exit 0

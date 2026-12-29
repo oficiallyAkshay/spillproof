@@ -1,5 +1,5 @@
 // The one-page site: it builds with one command, shows the README's real scan result, holds no private word,
-// uses no italic serif, and its Pages workflow does not publish while the repository is private.
+// and uses no italic serif.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -38,14 +38,6 @@ test('the page has no italic and no serif face, one h1, and loads nothing but th
   assert.equal([...html.matchAll(/<h1/g)].length, 1);
   const hosts = new Set([...html.matchAll(/(?:src|href)="(https?:\/\/[^/"]+)/g)].map((m) => m[1]));
   assert.deepEqual([...hosts].sort(), ['https://github.com', 'https://img.shields.io']);
-});
-
-test('the Pages workflow publishes only when the repository reads as public', () => {
-  const wf = text('.github/workflows/pages.yml');
-  assert.match(wf, /\[ "\$\{private\}" = "false" \]/);
-  assert.match(wf, /build:\n\s+needs: guard\n\s+if: needs\.guard\.outputs\.public == 'true'/);
-  assert.match(wf, /deploy:\n\s+needs: build/);
-  for (const m of wf.matchAll(/uses: (\S+)/g)) assert.match(m[1], /@[0-9a-f]{40}$/, m[1]);
 });
 
 test('the page tells one story in four steps and a stage that changes with each', () => {

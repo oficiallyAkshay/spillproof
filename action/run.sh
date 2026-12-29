@@ -13,8 +13,13 @@ case "$BASE" in 0*) if [ -z "$(printf '%s' "$BASE" | tr -d 0)" ]; then BASE=""; 
 # gitleaks: version pinned, archive checked against its published sha256; skipped when one is already installed.
 if ! command -v gitleaks >/dev/null 2>&1; then
   tmp="${RUNNER_TEMP:-/tmp}"
-  curl -fsSL -o "$tmp/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
-  echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $tmp/gitleaks.tar.gz" | sha256sum -c - >/dev/null
+  case "$(uname -m)" in
+    x86_64|amd64) arch=x64; sum=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;;
+    aarch64|arm64) arch=arm64; sum=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 ;;
+    *) echo "spillproof: no gitleaks archive for this machine type: $(uname -m)" >&2; exit 2 ;;
+  esac
+  curl -fsSL -o "$tmp/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_${arch}.tar.gz"
+  echo "$sum  $tmp/gitleaks.tar.gz" | sha256sum -c - >/dev/null
   tar -xzf "$tmp/gitleaks.tar.gz" -C "$tmp" gitleaks
   sudo install -m 0755 "$tmp/gitleaks" /usr/local/bin/gitleaks
 fi

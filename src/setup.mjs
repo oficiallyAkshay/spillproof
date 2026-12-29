@@ -18,9 +18,10 @@ export function setup({ home, privateListCommand, privateSources = [], cli = pat
   let before = get.status === 0 ? get.stdout.trim().replace(/^~(?=\/)/, env.HOME || '~') : '';
   // A hooks folder that is gone (a test's temporary home, a removed install) is not chained: it would only hide that the hooks were lost.
   if (before && (path.resolve(before) === path.resolve(dir) || !fs.existsSync(before))) before = '';
+  if (/["$`\\\n]/.test(before)) return { ok: false, message: 'the hooks folder core.hooksPath names holds a quote, $, ` or \\: fix that path and try again' };
   const kept = [];
   fs.mkdirSync(dir, { recursive: true });
-  const text = fs.readFileSync(TEMPLATE, 'utf8').replace('NODE_BIN', node).replace('CLI', cli).replace('CHAIN', before);
+  const text = fs.readFileSync(TEMPLATE, 'utf8').replace(/@NODE_BIN@|@CLI@|@CHAIN@/g, (m) => ({ '@NODE_BIN@': node, '@CLI@': cli, '@CHAIN@': before })[m]);
   for (const h of HOOKS) {
     const f = path.join(dir, h);
     if (fs.existsSync(f) && !fs.readFileSync(f, 'utf8').includes(MARK)) { kept.push(h); continue; }
