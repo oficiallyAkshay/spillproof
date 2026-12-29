@@ -1,6 +1,0 @@
-# Link check of repo-checks. Fixtures hold made-up content for the scanner tests, so they are not checked.
-include_fragments = "anchor-only"
-no_progress = true
-exclude_path = ["fixtures", "node_modules"]
-# site/build.mjs copies these from assets/ into site/dist, so they are not in site/ itself.
-exclude = ['/site/(logo|logo-dark)\.svg$', '/site/mark-(32|180)\.png$']
