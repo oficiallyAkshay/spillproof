@@ -20,3 +20,6 @@
 .mp-new { margin: 6px 0 4px; line-height: 1.4; } .mp-actions { flex-wrap: wrap; }
 .logh { margin-top: 20px; } .rc-legend { margin-bottom: 20px; }
 @media (max-width: 760px) { .ringcol { order: -1; } .ringwrap { width: 150px; height: 150px; } .rc-plot { overflow-x: auto; } .rc-col { min-width: 64px; } }
+.two > * { min-width: 0; }
+.tape { display: block; overflow-x: auto; }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } .alert { flex-direction: column; align-items: flex-start; } .pad { padding: 18px 16px; } .ringwrap { margin: 6px 0 12px; } .rc-plot { max-width: 100%; } }
