@@ -89,5 +89,6 @@ export function mount(view) {
     draw();
   });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSteps(null); if (e.key === "Escape" && ui.menu) { ui.menu = false; draw(); } });
+  if (typeof matchMedia === "function") matchMedia("(max-width: 760px)").addEventListener("change", () => draw());
   load();
 }
