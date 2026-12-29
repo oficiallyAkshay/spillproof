@@ -9,7 +9,7 @@ const FULL = `${OWNER}/${OWNER}-spillproof-config`;
 const SECRET = 'zzquux-private-thing';
 const SECRET2 = 'zzplugh-other-thing';
 
-function fakeGh({ repo = null, files = {}, createFails = false, reportPublicAfterCreate = false } = {}) {
+function fakeGh({ repo = null, files = {}, createFails = false, reportPublicAfterCreate = false, listFails = false } = {}) {
   const st = { repo, files: { ...files }, calls: [], created: false };
   const gh = (args, input) => {
     st.calls.push(args.join(' '));
@@ -22,7 +22,7 @@ function fakeGh({ repo = null, files = {}, createFails = false, reportPublicAfte
       if (createFails) return { status: 1, stdout: '', stderr: 'HTTP 403: must be an organization admin' };
       st.repo = 'private'; st.created = true; return { status: 0, stdout: '', stderr: '' };
     }
-    if (args[0] === 'repo' && args[1] === 'list') return { status: 0, stdout: `${SECRET}\n${SECRET2}\n`, stderr: '' };
+    if (args[0] === 'repo' && args[1] === 'list') return listFails ? { status: 1, stdout: '', stderr: 'HTTP 502' } : { status: 0, stdout: `${SECRET}\n${SECRET2}\n`, stderr: '' };
     const m = /repos\/[^/]+\/[^/]+\/contents\/(\S+)/.exec(j);
     if (m && args.includes('-X')) {
       if (st.files[m[1]] !== undefined) return { status: 1, stdout: '', stderr: '422' };
@@ -216,4 +216,12 @@ test('a silent listing fails the push and never passes it unread', async () => {
   const r = readConfigRepo({ gh, owner: 'someone' });
   assert.ok(r.rule, JSON.stringify(r));
   assert.equal(r.lines, undefined);
+});
+
+test('a failed listing of private repository names is a stop, never an empty name list', () => {
+  const g = fakeGh({ repo: 'private', files: { 'words.txt': `${SECRET}\n` }, listFails: true });
+  const r = readConfigRepo({ gh: g.gh, owner: OWNER, first: { status: 127, stdout: '', stderr: '' } });
+  assert.equal(r.lines, undefined);
+  assert.equal(r.rule, 'config-repo-names-unreadable');
+  assert.ok(!r.why.includes('\n'));
 });
