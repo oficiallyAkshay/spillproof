@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `spillproof --engine <part>` prints one answer of the contract between the app and the engine as JSON on standard output: `status`, `repositories`, `runs`, `rules`, `report` and `actions`. It reads the local activity record only, counts a line it cannot read in `skipped_lines`, and prints the `error` shape with a non-zero code on a failure. CI runs one named step for each kind of answer (`engine-status` to `engine-error`, in `scripts/engine-check.mjs`); the tests are in `test/engine.test.mjs`.
 - The replay of past pushes and its required `replay` status are removed. The status could only be posted from one machine, so a merge and its release waited for that machine. A merge now needs `ci` and `repo-checks`, which run on GitHub. `test/planted-replay.test.mjs` stays: it runs in ci and plants leaks on top of real past commits.
 - The npm package has search keywords, so a search on npm for secret scanning, git hooks or gitleaks can find it.
 - A release no longer runs the tests again. It publishes only code that the required `ci` job passed: at once when the pull request tested exactly the merged code, else after the ci run of the commit (`scripts/ci-passed.mjs`; the tests are in `test/ci-passed.test.mjs`). CI runs the suite in 7 parts, the Node version checks and the stop checks use the gitleaks that starts fast, and the push times are measured in two jobs. No check is dropped.

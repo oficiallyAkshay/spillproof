@@ -163,6 +163,21 @@ Each check adds one JSON line to `<SPILLPROOF_HOME>/activity.jsonl` (without `SP
 
 `state` is `new` the first time a repository shows the find, `open` while a later check shows it again, and `fixed` once. A find is `fixed` when a later check of the same repository reads the same place in the change and the find is gone. `fixedBy` is `agent` when that later check ran inside an agent, `person` when it ran in none, and `null` for every state but `fixed` and when it cannot be known (an audit does not say who fixed what). When a later check did not read the place (the file is not in the change it scanned, or was deleted) the find stays open: it is never guessed. An audit adds its open finds in the same way and reads every tracked file.
 
+## Engine command
+
+`spillproof --engine <part>` prints one answer of the contract (`contract/`, `docs/contract.md`) as one line of JSON on standard output and nothing else there. Words for people go to standard error. It reads the local activity record only: no network call, nothing written, no repository read.
+
+| Part | Answer | Flags |
+|---|---|---|
+| `status` | Totals for a time range, whether anything leaks now, each open leak | `--from <time>` and `--to <time>` (UTC, `2026-12-20T09:30:00Z`; default: the last 7 days) |
+| `repositories` | Each repository seen in the record, with its state and find counts | none |
+| `runs` | The checks, newest first | `--page-size <1 to 100>` (default 20), `--cursor <c and 8 hex>` from the page before |
+| `rules` | What is checked, and whether the private list is in use (`SPILLPROOF_PRIVATE_LIST_COMMAND` is set) | none |
+| `report` | "No report yet": totals unknown with the reason `no_record`, until a full check of all public repositories runs from this command | none |
+| `actions` | `--action stop` answers `already_stopped` and `--action join` answers `nothing_to_join`; `start` answers `engine_unavailable`, as no full check starts from this command yet | `--action start|stop|join --key <16 hex>` |
+
+A failure prints the `error` shape of the contract on standard output, its sentence on standard error and ends with code 1. It never prints a stack trace or half an answer. The totals and the open leaks are read from the `new`, `open` and `fixed` states the writer records (`src/activity.mjs`, `openFinds`): the engine never decides a state again. A line of the record it cannot read is skipped and counted in `skipped_lines`. A repository is named by the part of its address after the slash. A run is one line of the record; its scope is `push_screen` for a commit or push and `one_repository` for an audit. A record with no readable line answers `status` with the reason `no_record`.
+
 ## Raising the gitleaks pin
 
 The ci workflow installs gitleaks from a version and a sha256 written in the `install gitleaks` step. The update bot does not raise them: they are a version string and a checksum inside a workflow step, which the bot does not read. A person raises them by hand, for example when the bot raises an action pin.

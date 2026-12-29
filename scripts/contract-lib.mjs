@@ -209,6 +209,9 @@ const SUMS = {
   error() { return []; },
 };
 
+// The totals of one answer add up (the same rules the samples are held to).
+export const sumProblems = (part, data) => SUMS[part](data) ?? [];
+
 export function checkPart(contract, part) {
   const p = [];
   const s = contract.schemas[part];
