@@ -100,7 +100,8 @@ function log(d) {
   const runs = d.runs.runs;
   if (!runs.length) return `<p class="empty-note">No checks yet. Check all now runs the first one.</p>`;
   const rows = runs.map((r) => `<tr><td class="num">${esc(fmtDay(r.started_at))} <span class="quiet">${esc(clockShort(r.started_at))}</span></td><td>${outcomeTag(r.outcome)}</td><td class="num r">${r.finds.total == null ? `<span class="quiet">Unknown</span>` : r.finds.total}</td></tr>`).join("");
-  const cut = d.runs.page.total > d.runs.page.size ? `<p class="quiet cover"><span class="num">${runs.length}</span> of <span class="num">${d.runs.page.total}</span> checks shown. The totals count all of them.</p>` : "";
+  const all = Math.max(d.runs.page.total, d.status && d.status.totals.unknown_reason == null ? d.status.totals.runs : 0);
+  const cut = all > runs.length ? `<p class="quiet cover"><span class="num">${runs.length}</span> of <span class="num">${all}</span> checks shown. The totals count all of them.</p>` : "";
   return `<table class="tbl"><thead><tr><th>Checked <span class="zone">(${esc(zoneLabel(runs[0].started_at))})</span></th><th>Result</th><th class="r">Found</th></tr></thead><tbody>${rows}</tbody></table>${cut}`;
 }
 

@@ -112,3 +112,5 @@
 .rr-n { grid-area: n; flex-wrap: nowrap; } .rr-d { grid-area: d; font-size: 13px; color: var(--ink2); } .rr-a { grid-area: a; align-self: center; }
 .rr-unc { color: var(--warn); font-weight: 500; } .rr-n .link { white-space: nowrap; flex: none; }
 @media (max-width: 860px) { .rr { grid-template-columns: minmax(0, 1fr); grid-template-areas: "n" "d" "a"; } .rr-n { flex-wrap: wrap; } }
+
+.rr-n { min-width: 0; } .rr-n .link { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .rr-n .tag { flex: none; }

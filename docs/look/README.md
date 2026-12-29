@@ -5,7 +5,7 @@ Three running pages of the same app, each an idea of its own. They read the cont
 | Direction | Idea | Chart of the checks |
 |---|---|---|
 | `ledger/` | Time is the spine: one sentence, what is open, then one line for each check, newest first | A bar inside each line, only for a check that counted; a stopped or failed check says why in words |
-| `roster/` | The repositories are the spine: a sidebar and a page for each repository | A table of checks with an inline bar of the finds |
+| `roster/` | The repositories are the spine: Home is a list of the repositories beside the log of checks; Repositories is a table with a detail pane for the one picked | A strip of day slots with a bar for each check, above a table of the checks |
 | `grid/` | Coverage is the spine: a grid of checks by repository; each cell says what that check found there, or that it could not read | A chart of the checks under the grid |
 
 Serve the repository root with any static server and open `docs/look/<direction>/index.html`. The bar above the menu bar switches the sample state and the theme; it is not part of the app. Query keys: `state` (full, thin, empty, clear, leak, norecord, unread, running), `theme` (auto, light, dark), `view` (home, repos, rules), `menu=1` opens the menu bar panel.
@@ -19,3 +19,5 @@ Known fault of the samples, not of the look: `status/leak-open` names `sample-li
 Two more faults of the samples: `report/full` counts every repository as checked while `repositories/full` says `sample-kit` is not checked yet, and in `runs/all-clear` five repositories are checked while `repositories/all-clear` lists three. Grid says so on the page; the others draw each sample as it is.
 
 Round 15: an open leak in a repository the last check could not read is counted apart ("1 leak is open, 1 not confirmed"), never as open. Ledger was redrawn as one column with one line for each check. Roster rows are a name with its state, one sentence and its actions. Grid tells the unreadable repository once in To do and once in its column, and its chart uses the full width.
+
+Sample fault, not of the look: `status/leak-open` counts 3 checks and `runs/leak-open` holds 1; `status/all-clear` counts 9 and `runs/all-clear` holds 2. Roster says "1 of 3 checks shown" and "2 of 9" from those numbers. No sample has a second page of checks, so no direction can draw older checks.
