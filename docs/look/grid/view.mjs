@@ -1,10 +1,19 @@
 // Grid: the watch as a coverage matrix. Columns are the repositories, rows are the checks Spillproof
 // runs; each cell says what that check found in that repository, or that it could not say.
-// The history of checks is a row of beads under the grid; an open leak is a to-do under it.
+// The history of checks is a row of beads under the grid. An open leak is a to-do under the grid on a wide window and above it on a phone.
 import { KIND, REPO_STATE, SCOPE, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, isRunning } from "../shared/data.mjs";
 import { statusPill, sayHeadline, repoTag, outcomeTag, checkControl, shape, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo, menuIcon } from "../shared/parts.mjs";
 
 export const name = "Grid";
+
+// On crossing the phone width, move the one region that does not hold focus; nothing is rebuilt.
+export function onWidth(root, narrow) {
+  const todo = root.querySelector(".o-todo"), grid = root.querySelector(".o-grid");
+  if (!todo || !grid) return;
+  // To do first on a phone, grid first on a wide window.
+  if (todo.contains(document.activeElement)) { if (narrow) todo.after(grid); else todo.before(grid); return; }
+  if (narrow) grid.before(todo); else grid.after(todo);
+}
 
 // One cell: only a read repository may say "none"; everything else says why it cannot, once per column.
 function colNote(rep) {

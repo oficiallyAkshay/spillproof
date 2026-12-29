@@ -89,6 +89,7 @@ export function mount(view) {
     draw();
   });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSteps(null); if (e.key === "Escape" && ui.menu) { ui.menu = false; draw(); } });
-  if (typeof matchMedia === "function") matchMedia("(max-width: 760px)").addEventListener("change", () => draw());
+  // A view that orders its parts by width moves them in place; the page is never rebuilt, so focus, open how-tos and scroll stay.
+  if (typeof matchMedia === "function" && typeof view.onWidth === "function") matchMedia("(max-width: 760px)").addEventListener("change", (e) => view.onWidth(root, e.matches));
   load();
 }
