@@ -144,3 +144,43 @@ test('a file in the documented shape fills each number on the page', async () =>
   const { words, state } = await filled(file);
   assert.deepEqual({ words, state }, { words: { found: '1.3k', fixed: '1.2k', open: '90', repos: '470', checks: '58.6k', installs: '310' }, state: 'data' });
 });
+
+const css = () => /<style>([^]*?)<\/style>/.exec(page())[1];
+const rule = (sel) => new RegExp(`(?:^|\\n|\\})${sel.replace(/[.[\]()]/g, '\\$&')}\\{([^}]*)\\}`).exec(css())?.[1] ?? '';
+const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+
+test('idle steps use the soft ink at 4.5:1 or better in light and dark, and the current step stays full ink', () => {
+  assert.doesNotMatch(rule('.step'), /opacity/);
+  assert.match(rule('.step'), /color:var\(--soft\)/);
+  assert.match(rule('.step.on'), /color:var\(--ink\)/);
+  const [light, dark] = [/:root\{([^}]*)\}/.exec(css())[1], /prefers-color-scheme:dark\)\{:root\{([^}]*)\}/.exec(css())[1]];
+  const v = (t, n) => new RegExp(`--${n}:(#[0-9a-f]{3,6})`).exec(t)[1].replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
+  for (const t of [light, dark]) {
+    assert.ok(ratio(v(t, 'soft'), v(t, 'paper')) >= 4.5);
+    assert.ok(ratio(v(t, 'soft'), v(t, 'wash')) >= 4.5);
+    assert.ok(ratio(v(t, 'ink'), v(t, 'paper')) > ratio(v(t, 'soft'), v(t, 'paper')));
+  }
+});
+
+test('the scan result wraps its lines and has no side scroll at any width', () => {
+  assert.match(rule('pre'), /white-space:pre-wrap/);
+  assert.match(rule('pre'), /overflow-wrap:anywhere/);
+  assert.doesNotMatch(rule('pre'), /overflow-x:\s*(auto|scroll)/);
+  assert.ok(page().includes('<pre aria-label="Scan result">'));
+});
+
+test('at 52rem and narrower the picture column is not sticky, so it never covers the step text', () => {
+  const narrow = css().slice(css().lastIndexOf('@media (max-width:52rem){'));
+  const col = /\.stagecol\{([^}]*)\}/.exec(narrow)[1];
+  assert.match(col, /position:static/);
+  assert.doesNotMatch(col, /sticky/);
+  assert.doesNotMatch(narrow, /position:sticky/);
+});
+
+test('the footer says no first-count words while the clones badge shows a count', () => {
+  const html = page();
+  assert.match(html, /<img alt="clones of this repository[^>]*img\.shields\.io/);
+  const foot = /<p id="footfall"[^>]*>([^<]*)</.exec(html)[1];
+  assert.doesNotMatch(foot, /first count|no count|after the repository is public|not yet/i);
+});
