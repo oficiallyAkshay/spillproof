@@ -25,3 +25,14 @@
 .todo li > div { display: block; } .todo li > div .quiet { display: block; margin-top: 2px; } .todo .link { padding: 0; margin: 0; text-align: left; }
 .conflict { display: block; margin-top: 4px; font-size: 13px; }
 .gc { position: relative; }
+
+.h1 { font-size: 22px; margin: 0 0 12px; font-weight: 600; color: var(--ink); } .pad h2.h1 { color: var(--ink); }
+.gridwrap { max-height: 70vh; overflow: auto; } .gridt thead th { position: sticky; top: 0; background: var(--raised); z-index: 2; } .gridt thead th:first-child { z-index: 3; }
+.gridt thead th { min-width: 120px; max-width: 170px; } .rn { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.gcap { caption-side: bottom; text-align: left; padding: 8px 12px; font-size: 13px; color: var(--ink2); border-top: 1px solid var(--line); }
+.gridt td.merged { vertical-align: middle; text-align: center; background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px); }
+button.gc { border: 0; font: inherit; cursor: pointer; text-decoration: underline; }
+.todo + .todo { margin-top: 12px; } .todo { margin: 0 0 18px; } .gridwrap { margin-top: 4px; }
+.rrow summary::before { content: "\25B8"; color: var(--ink2); } .rrow[open] summary::before { content: "\25BE"; }
+.rrow summary { grid-template-columns: 14px minmax(120px, 1fr) auto minmax(100px, 1fr) auto; } .rrow summary { list-style: none; } .rrow summary::-webkit-details-marker { display: none; }
+@media (max-width: 760px) { .gridt tbody th, .gridt thead th:first-child { min-width: 92px; max-width: 92px; padding: 8px; font-size: 13px; } .gridt thead th { min-width: 110px; padding: 8px; } .rrow summary { grid-template-columns: 14px 1fr auto; } .gridwrap { max-height: none; } }

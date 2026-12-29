@@ -41,7 +41,7 @@ h1, h2, h3, p { margin: 0; }
 .menubar { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; background: var(--menubar); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); font-size: 13px; position: relative; z-index: 5; }
 .mb-left, .mb-right { display: flex; align-items: center; gap: 16px; }
 .mb-menu { color: var(--ink); }
-.mb-item { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 22px; border: 0; border-radius: 5px; background: transparent; color: var(--ink); padding: 0; }
+.mb-item { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 24px; border: 0; border-radius: 5px; background: transparent; color: var(--ink); padding: 0; }
 .mb-item[aria-expanded="true"] { background: rgba(128,128,140,.32); }
 .mb-n { margin-left: 3px; font-weight: 600; font-size: 12px; }
 .mb-item:has(.mb-n) { width: auto; padding: 0 7px; }
