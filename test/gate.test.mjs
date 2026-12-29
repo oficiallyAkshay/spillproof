@@ -56,7 +56,8 @@ test('findings file is mode 600 and carries no gitleaks match text', () => {
   const o = gateOpts();
   runGate(buildLeak('01-aws-key'), o);
   const files = fs.readdirSync(o.findingsDir);
-  assert.ok(files.length >= 2);
+  assert.ok(files.length >= 1);
+  assert.deepEqual(files.filter((f) => f.includes('gitleaks')), [], 'a gitleaks report stays on disk');
   for (const f of files) {
     const p = path.join(o.findingsDir, f);
     assert.equal(fs.statSync(p).mode & 0o777, 0o600, f);
