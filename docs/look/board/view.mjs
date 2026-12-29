@@ -39,7 +39,7 @@ function repos(d, ui) {
   const r = d.repositories;
   if (!r && d.error) return `<div class="pad">${errorBanner(d)}</div>`;
   if (!r || !r.repositories.length) return `<div class="pad"><p class="big">Nothing is watched yet.</p></div>`;
-  const rows = r.repositories.map((x) => `<tr ${x.name === ui.repo ? "data-sel" : ""}><td><b>${esc(x.name)}</b></td><td>${repoTag(x.state)}</td><td class="num quiet">${x.last_check.value ? esc(fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value)) : esc(unknownText(x.last_check.unknown_reason))}</td><td>${x.finds.total == null ? `<span class="quiet">${esc(unknownText(x.finds.unknown_reason))}</span>` : `<span class="num">${x.finds.total}</span>`}</td></tr>`).join("");
+  const rows = r.repositories.map((x) => `<tr ${x.name === ui.repo ? "data-sel" : ""}><td><b>${esc(x.name)}</b></td><td>${repoTag(x.state)}</td><td class="num quiet">${x.state === "not_checked" ? "\u2013" : x.last_check.value ? esc(fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value)) : esc(unknownText(x.last_check.unknown_reason))}</td><td>${x.state === "not_checked" ? "\u2013" : x.finds.total == null ? `<span class="quiet">${esc(unknownText(x.finds.unknown_reason))}</span>` : `<span class="num">${x.finds.total}</span>`}</td></tr>`).join("");
   return `<div class="pad"><h2>${r.totals.repositories} repositories</h2><table class="tbl"><thead><tr><th>Name</th><th>State</th><th>Last check</th><th>Finds</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 

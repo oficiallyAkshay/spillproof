@@ -125,3 +125,19 @@ td:last-child .howto-box, .insp .howto-box, .act .howto-box, .mp .howto-box { le
 .mp-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 15px; } .mp-head.leak b { color: var(--leak); } .mp-last { margin: 8px 0; } .mp-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 .check-live { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } .check-live svg { width: 14px; height: 14px; flex: none; }
 .mp-list { list-style: none; margin: 8px 0; padding: 0; }
+
+/* run 3 fixes: reconcile notes, table gaps, window height, phone figures */
+.rc-note { margin: 0 0 12px; font-size: 12px; color: var(--ink2); }
+.rc-plot.short { min-height: 90px; } .rc-legend { margin-bottom: 18px; }
+.tbl th, .tbl td { padding: 9px 16px 9px 0; text-align: left; vertical-align: top; } .tbl td:last-child, .tbl th:last-child { padding-right: 0; }
+.tbl td:first-child { white-space: nowrap; }
+.window { min-height: 560px; }
+.pad { padding-bottom: 32px; }
+.lede + .figs, .verdict + .figs { margin-top: 18px; }
+.check-live { margin-right: 10px; }
+.titlebar .check { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 720px) {
+  .figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .fig b { font-size: 26px; } .fig span { font-size: 12px; }
+  .titlebar .spacer { display: none; } .tbl td:first-child { white-space: normal; overflow-wrap: anywhere; }
+  .ol-w, .alert span { white-space: nowrap; }
+}

@@ -53,8 +53,8 @@ function repos(d, ui) {
   if (!r && d.error) return `<div class="pad">${errorBanner(d)}</div>`;
   if (!r || !r.repositories.length) return `<div class="pad"><p class="big">Nothing is watched yet.</p></div>`;
   const cards = r.repositories.map((x) => `<li class="card ${TONE[x.state] || "mute"}" ${x.name === ui.repo ? "data-sel" : ""}><b>${esc(x.name)}</b>${repoTag(x.state)}
-    <span class="quiet">${x.last_check.value ? "Checked " + esc(fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value)) : esc(unknownText(x.last_check.unknown_reason))}</span>
-    <span>${x.finds.total == null ? `<span class="quiet">${esc(unknownText(x.finds.unknown_reason))}</span>` : `<span class="num">${x.finds.total}</span> finds`}</span></li>`).join("");
+    <span class="quiet">${x.state === "not_checked" ? "No check yet" : x.last_check.value ? "Checked " + esc(fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value)) : esc(unknownText(x.last_check.unknown_reason))}</span>
+    <span>${x.state === "not_checked" ? "" : x.finds.total == null ? `<span class="quiet">${esc(unknownText(x.finds.unknown_reason))}</span>` : `<span class="num">${x.finds.total}</span> finds`}</span></li>`).join("");
   return `<div class="pad"><h2>${r.totals.repositories} repositories</h2><ul class="cards">${cards}</ul></div>`;
 }
 
@@ -74,8 +74,9 @@ export function window(d, ui) {
 }
 
 export function menuPanel(d, ui) {
-  const s = sayHeadline(d), ago = lastCheckAgo(d);
   const open = d.status ? d.status.open_leaks : [];
-  const list = open.map((l) => `<li><button class="mp-row" data-repo="${esc(l.repository)}"><b>${esc(l.repository)}</b><span class="quiet">${esc(KIND[l.kind])}, open ${esc(fmtAge(l.age_ms))}</span></button></li>`).join("");
-  return `<div class="mp"><div class="mp-head ${s.tone}"><span class="lead-icon">${menuIcon(d, ui)}</span><b>${esc(s.text)}</b></div>${errorBanner(d)}${list ? `<ul class="mp-list">${list}</ul>` : ""}${ago ? `<p class="quiet mp-last">Last check ${ago}</p>` : ""}<div class="mp-actions">${checkControl(d, ui)}</div></div>`;
+  const s = sayHeadline(d), ago = lastCheckAgo(d);
+  const first = open[0];
+  const newest = first ? `<p class="mp-new"><b>${esc(first.repository)}</b><br><span class="quiet">${esc(KIND[first.kind])}, open ${esc(fmtAge(first.age_ms))}</span></p>${open.length > 1 ? `<p class="quiet mp-last">and <span class="num">${open.length - 1}</span> more in the window</p>` : ""}` : "";
+  return `<div class="mp"><div class="mp-head ${s.tone}"><span class="lead-icon">${menuIcon(d, ui)}</span><b>${open.length ? `<span class="num">${open.length}</span> open` : esc(s.text)}</b></div>${errorBanner(d)}${newest}${ago ? `<p class="quiet mp-last">Last check ${ago}</p>` : ""}<div class="mp-actions">${checkControl(d, ui)}<button class="btn" data-go="home">Open Spillproof</button></div></div>`;
 }

@@ -29,14 +29,14 @@ function home(d) {
   const t = st.totals, reps = d.repositories.totals;
   const open = st.open_leaks.map((l) => `<li><span class="ol-t"><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button><span class="ol-w">${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span></span>${nextControl(l.next_step)}</li>`).join("");
   return `<div class="pad"><div class="lede">    <p class="big">${t.open_now ? `<b class="leakword num">${t.open_now}</b> ${t.open_now === 1 ? "leak is" : "leaks are"} open now.` : "No leak is open."}</p>
-    ${open ? `<ul class="openlist">${open}</ul>` : ""}</div>${figures(d)}${runChart(d, { title: `Finds in each check, ${fmtRange(st.range)}` })}<div class="book">${days(d)}</div>${reportLine(d)}</div>`;
+    ${open ? `<ul class="openlist">${open}</ul>` : ""}</div>${figures(d)}<div class="book">${days(d)}</div>${runChart(d, { compact: true, title: `Trend: finds in each check, ${fmtRange(st.range)}` })}${reportLine(d)}</div>`;
 }
 
 function repos(d, ui) {
   const r = d.repositories;
   if (!r && d.error) return `<div class="pad">${errorBanner(d)}</div>`;
   if (!r || !r.repositories.length) return `<div class="pad"><p class="big">Nothing is watched yet.</p></div>`;
-  const items = r.repositories.map((x) => `<li ${x.name === ui.repo ? "data-sel" : ""}><b>${esc(x.name)}</b> ${repoTag(x.state)} <span class="quiet">${x.last_check.value ? "Last checked " + esc(fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value)) + "." : esc(unknownText(x.last_check.unknown_reason)) + "."} ${x.finds.total == null ? esc(unknownText(x.finds.unknown_reason)) + "." : `<span class="num">${x.finds.total}</span> finds.`}</span></li>`).join("");
+  const items = r.repositories.map((x) => `<li ${x.name === ui.repo ? "data-sel" : ""}><b>${esc(x.name)}</b> ${repoTag(x.state)} <span class="quiet">${x.state === "not_checked" ? "" : x.last_check.value ? "Last checked " + esc(fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value)) + "." : esc(unknownText(x.last_check.unknown_reason)) + "."} ${x.state === "not_checked" ? "" : x.finds.total == null ? esc(unknownText(x.finds.unknown_reason)) + "." : `<span class="num">${x.finds.total}</span> finds.`}</span></li>`).join("");
   return `<div class="pad"><h2>${r.totals.repositories} repositories</h2><ul class="plain">${items}</ul></div>`;
 }
 

@@ -148,7 +148,7 @@ export function runChart(d, opts = {}) {
     return `<li class="rc-col" title="${esc(fmtDay(r.started_at))} ${esc(fmtClock(r.started_at))}, ${esc(OUTCOME[r.outcome])}${n == null ? "" : ", " + n + (n === 1 ? " find" : " finds")}">${mark}${body}<span class="rc-x num">${esc(fmtDay(r.started_at))}<small>${esc(fmtClock(r.started_at))}</small></span></li>`;
   }).join("");
   const legend = kinds.map((k) => outcomeTag(k)).join(" ");
-  return `<figure class="rc ${opts.compact ? "compact" : ""}"><figcaption>${esc(opts.title || "Finds in each check, oldest on the left")}</figcaption><ol class="rc-plot">${cols}</ol><div class="rc-legend">${legend}</div></figure>`;
+  return `<figure class="rc ${opts.compact ? "compact" : ""}"><figcaption>${esc(opts.title || "Finds in each check, oldest on the left")}</figcaption><p class="rc-note">${d.runs.page && d.runs.page.total > runs.length ? `The latest <span class="num">${runs.length}</span> of <span class="num">${d.runs.page.total}</span> checks. The figures above count all of them.` : `All <span class="num">${runs.length}</span> checks.`}</p><ol class="rc-plot ${runs.length <= 2 || max <= 1 ? "short" : ""}">${cols}</ol><div class="rc-legend">${legend}</div></figure>`;
 }
 
 // The three figures he asked for, each a number over its words.
@@ -156,5 +156,5 @@ export function figures(d) {
   const t = d.status && d.status.totals, reps = d.repositories && d.repositories.totals;
   if (!t || !reps) return "";
   const f = (n, label) => `<div class="fig"><b class="num">${n}</b><span>${esc(label)}</span></div>`;
-  return `<div class="figs">${f(t.runs, t.runs === 1 ? "check run" : "checks run")}${f(t.leaks_found, t.leaks_found === 1 ? "leak found" : "leaks found")}${f(reps.repositories, reps.repositories === 1 ? "repository watched" : "repositories watched")}</div>`;
+  return `<div class="figs">${f(t.runs, t.runs === 1 ? "check run" : "checks run")}${f(t.leaks_found, t.leaks_found === 1 ? "leak found in all checks" : "leaks found in all checks")}${f(reps.repositories, reps.repositories === 1 ? "repository watched" : "repositories watched")}</div>`;
 }

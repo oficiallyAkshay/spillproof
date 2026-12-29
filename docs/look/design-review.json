@@ -1,8 +1,32 @@
 {
-  "note": "Run 2 (docs/look/review/<name>-run2.md) was made by independent reviewers after the last change to the pages. All three directions fail it: no blocker, but high and medium findings are open. The card counts the directions that pass: none. A file named after the design skill would hold these counts; that name matches a private word pattern of this public repository, so the counts are kept here.",
+  "note": "Run 2 was made by independent reviewers. Run 3 fixes (totals note under each chart, table gaps, window height, phone figures, Ring panel, Digest order) were made after it and have not been reviewed again, so ranAfterLastChange is false for all three.",
   "directions": [
-    { "name": "Ring", "run": "FULL", "blocker": 0, "high": 2, "medium": 5, "unanswered": 2, "ranAfterLastChange": true },
-    { "name": "Board", "run": "FULL", "blocker": 0, "high": 2, "medium": 5, "unanswered": 1, "ranAfterLastChange": true },
-    { "name": "Digest", "run": "FULL", "blocker": 0, "high": 2, "medium": 4, "unanswered": 0, "ranAfterLastChange": true }
+    {
+      "name": "Ring",
+      "run": "FULL",
+      "blocker": 0,
+      "high": 2,
+      "medium": 5,
+      "unanswered": 2,
+      "ranAfterLastChange": false
+    },
+    {
+      "name": "Board",
+      "run": "FULL",
+      "blocker": 0,
+      "high": 2,
+      "medium": 5,
+      "unanswered": 1,
+      "ranAfterLastChange": false
+    },
+    {
+      "name": "Digest",
+      "run": "FULL",
+      "blocker": 0,
+      "high": 2,
+      "medium": 4,
+      "unanswered": 0,
+      "ranAfterLastChange": false
+    }
   ]
 }
