@@ -252,7 +252,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   if (pat.problems.length) return fail('the pattern file in your settings cannot be used: fix it, then push again');
   const tool = gitleaksFault();
   if (tool) return fail(tool);
-  const policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
+  let policy; try { policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile); } catch (e) { if (e.configFault) return fail(e.message); throw e; }
   const scan = makeTextScanner({ patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } });
   const add = (rule, file, line = 0) => findings.push({ rule, file, line });
   const scanLine = (file, line, text) => { for (const r of scan(text, file)) add(r, file, line); };
