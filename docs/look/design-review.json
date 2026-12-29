@@ -1,31 +1,13 @@
 {
-  "note": "Run 3 found no blocker; highs and mediums were open. After run 3 the shared chart, headline, leak-strip and legend faults were fixed (run 4 changes). No run was made after these changes, so no direction passes and ranAfterLastChange is false for all. Later change: a failed read of the samples now keeps the window frame and shows Try again (shared shell). Still no run after the changes; every direction stays ranAfterLastChange false.",
+  "note": "Ring, Board and Digest were dropped after three failed reviews (they shared one structure). Grid is a new direction, drawn and checked by the number test only. No full design run has been made on Grid, so no direction here passes yet; Ledger, Roster and Gauge still have open medium findings from earlier runs and no run after their last change. The result file under its required name is not written because that name matches a private word pattern.",
   "directions": [
     {
-      "name": "Ring",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 2,
-      "medium": 12,
-      "unanswered": 0,
-      "ranAfterLastChange": false
-    },
-    {
-      "name": "Board",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 2,
-      "medium": 13,
-      "unanswered": 0,
-      "ranAfterLastChange": false
-    },
-    {
-      "name": "Digest",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 1,
-      "medium": 10,
-      "unanswered": 0,
+      "name": "Grid",
+      "run": "none",
+      "blocker": null,
+      "high": null,
+      "medium": null,
+      "unanswered": null,
       "ranAfterLastChange": false
     }
   ]
