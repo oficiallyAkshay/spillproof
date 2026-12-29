@@ -17,6 +17,8 @@ The app knows nothing about how the engine works, and the engine nothing about t
 ## Rules
 
 - Every answer carries the contract version, major and minor.
+- Within one major version, fields are only added. A removed, renamed or retyped field, or a removed state, needs a new major version. `contract/last-release/` holds the schemas of the last released contract; it is replaced by the schemas of a release when that release is cut.
+- The app ignores a field it does not know. For a state it does not know it shows unknown, never clean. For a newer major version, or an engine that is missing or older than the app reads, it says in one sentence what to update.
 - One name for one thing, the unit in the name (`age_ms`, `duration_ms`), times in UTC ISO 8601, and closed lists for states.
 - Unknown is `null` with a reason from a closed list. It is never 0 and never clean.
 - The engine does all counting. The app never derives a total, and the parts add up to their whole.
@@ -31,6 +33,8 @@ The app knows nothing about how the engine works, and the engine nothing about t
 `spillproof --engine <part>` is the engine's side: it prints one answer of the contract as JSON on standard output (see [the reference](reference.md#engine-command)), and `node scripts/engine-check.mjs engine-<part>` holds its answers, in every sample state, to the schema. CI runs one named step for each kind of answer: `engine-status`, `engine-repositories`, `engine-runs`, `engine-rules`, `engine-report`, `engine-actions` and `engine-error`. `test/contract.test.mjs` also plants a found text and a path in every text field of every sample and sees each refused.
 
 Every answer of status, repositories and runs also carries `skipped_lines`: how many lines of the record the engine could not read and skipped.
+
+`node scripts/compat.mjs contract-compat` compares the schemas with `contract/last-release/` and fails on a removed, renamed or retyped field with no new major version. `node scripts/compat.mjs old-app-newer-engine` has the client of the last release read every answer of the engine, in every sample state. The app's four cases (`old-app-new-field`, `old-app-new-state`, `old-app-new-major`, `old-app-no-engine`) are tests of `app/Tests`, each one named step of the `app-alone` job. `test/compat.test.mjs` holds the tests.
 
 ## The app on the contract
 

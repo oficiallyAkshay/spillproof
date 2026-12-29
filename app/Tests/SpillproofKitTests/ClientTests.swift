@@ -182,7 +182,7 @@ final class ClientTests: XCTestCase {
         let text = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"major\": 1", with: "\"major\": 2")
         XCTAssertNotEqual(text, String(decoding: data, as: UTF8.self))
         let got7 = await SpillproofClient(source: StubSource(data: Data(text.utf8))).rules()
-        XCTAssertEqual(got7, .failed(.unreadableAnswer))
+        XCTAssertEqual(got7, .failed(.appNeedsUpdate))
     }
 
     // The real command: a stand-in program prints a sample, as the engine does.
@@ -199,7 +199,57 @@ final class ClientTests: XCTestCase {
         guard case .ready(.privateListInUse) = screen else { return XCTFail("\(screen)") }
         XCTAssertEqual(try String(contentsOfFile: log).trimmingCharacters(in: .whitespacesAndNewlines), "contract rules")
         let none = await SpillproofClient(source: CommandSource(executable: dir.appendingPathComponent("missing"))).rules()
-        XCTAssertEqual(none, .failed(.sourceFailed))
+        XCTAssertEqual(none, .failed(.engineNeedsUpdate))
+    }
+
+    // old-app-new-field: a field added in a later minor version of the contract is ignored, at the top and inside a list.
+    func testOldAppNewField() async throws {
+        let data = try Data(contentsOf: Self.samples.appendingPathComponent("status/full.json"))
+        var json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        json["added_later"] = ["anything": 1]
+        var totals = json["totals"] as! [String: Any]
+        totals["added_later"] = "x"
+        json["totals"] = totals
+        var open = json["open_leaks"] as! [[String: Any]]
+        open[0]["added_later"] = true
+        json["open_leaks"] = open
+        let screen = await SpillproofClient(source: StubSource(data: try JSONSerialization.data(withJSONObject: json))).status()
+        guard case .ready(.leaking) = screen else { return XCTFail("\(screen)") }
+    }
+
+    // old-app-new-state: a state the app does not know is shown as unknown, never as clean.
+    func testOldAppNewState() async throws {
+        let data = try Data(contentsOf: Self.samples.appendingPathComponent("repositories/all-clear.json"))
+        var json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        var list = json["repositories"] as! [[String: Any]]
+        list[0]["state"] = "quarantined"
+        json["repositories"] = list
+        let screen = await SpillproofClient(source: StubSource(data: try JSONSerialization.data(withJSONObject: json))).repositories()
+        XCTAssertEqual(screen, .failed(.unreadableAnswer))
+        XCTAssertTrue(Failure.unreadableAnswer.sentence.contains("unknown"))
+        XCTAssertFalse(Failure.unreadableAnswer.sentence.lowercased().contains("clean"))
+    }
+
+    // old-app-new-major: a newer major version says in one sentence what to update; an older one asks for the engine.
+    func testOldAppNewMajor() async throws {
+        let data = try Data(contentsOf: Self.samples.appendingPathComponent("status/full.json"))
+        let same = String(decoding: data, as: UTF8.self)
+        let newer = same.replacingOccurrences(of: "\"major\": 1", with: "\"major\": 2")
+        XCTAssertNotEqual(newer, same)
+        let got = await SpillproofClient(source: StubSource(data: Data(newer.utf8))).status()
+        XCTAssertEqual(got, .failed(.appNeedsUpdate))
+        XCTAssertEqual(Failure.appNeedsUpdate.sentence, "The engine is newer than this app: update the Spillproof app.")
+        let older = same.replacingOccurrences(of: "\"major\": 1", with: "\"major\": 0")
+        let got2 = await SpillproofClient(source: StubSource(data: Data(older.utf8))).status()
+        XCTAssertEqual(got2, .failed(.engineNeedsUpdate))
+    }
+
+    // old-app-no-engine: no engine program, or one that prints nothing, says what to update.
+    func testOldAppNoEngine() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("spillproof-app-\(UUID().uuidString)")
+        let none = await SpillproofClient(source: CommandSource(executable: dir.appendingPathComponent("missing"))).status()
+        XCTAssertEqual(none, .failed(.engineNeedsUpdate))
+        XCTAssertEqual(Failure.engineNeedsUpdate.sentence, "The Spillproof engine is missing or too old: update or install the Spillproof command line tool.")
     }
 
     func testNewKeyHasTheContractShape() {

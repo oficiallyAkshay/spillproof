@@ -23,6 +23,8 @@ public protocol EngineSource: Sendable {
 public enum SourceError: Error, Equatable, Sendable {
     case noSample(String)
     case noOutput
+    /// The engine program could not be started: it is not there.
+    case noEngine
 }
 
 /// The contract samples: the answers of the engine, made up, one scenario for each part.
@@ -96,7 +98,7 @@ public struct CommandSource: EngineSource {
             let output = Pipe()
             process.standardOutput = output
             process.standardError = Pipe()
-            try process.run()
+            do { try process.run() } catch { throw SourceError.noEngine }
             let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             // The engine prints an error answer and exits with a code: the answer is what counts.
