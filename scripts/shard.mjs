@@ -10,8 +10,11 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEST_DIR = path.join(ROOT, 'test');
 
+// These three suites run as their own jobs of the ci workflow (stops, refuses, push-time), so the parts skip them.
+export const OWN_JOBS = ['test/pushtime.test.mjs', 'test/refuses.test.mjs', 'test/stops.test.mjs'];
+
 export function testFiles(dir = TEST_DIR) {
-  return fs.readdirSync(dir).filter((f) => f.endsWith('.test.mjs')).sort().map((f) => `test/${f}`);
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.test.mjs') && !OWN_JOBS.includes(`test/${f}`)).sort().map((f) => `test/${f}`);
 }
 
 export function weights(files, dir = TEST_DIR) {
