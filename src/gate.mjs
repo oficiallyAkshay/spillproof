@@ -16,6 +16,7 @@ import { imageMetadata, exiftoolPath, exiftoolHasMeta } from './images.mjs';
 import { packList } from './tarball.mjs';
 import { runGitleaks, textFindings } from './gitleaks.mjs';
 import { readHistory, blobSizes, blobHead } from './history.mjs';
+import { configFault } from './cli.mjs';
 import { loadRepoSettings, REPO_SETTINGS_FILE } from './reposettings.mjs';
 import { nameRule, bytesRule, textRule } from './exports.mjs';
 import { splitFindings } from './packs.mjs';
@@ -65,6 +66,7 @@ export function runGate(target, opts = {}) {
   const packPolicy = opts.packageMode ? withPackageAllow(basePolicy, opts.packageAllowDirs || []) : basePolicy;
   // The repository's own settings file (path and commit allowances only; every content check still runs).
   const repo = loadRepoSettings(dir, isGit);
+  if (repo.shape) throw configFault(`the repository settings file ${repo.fault}`);
   if (repo.fault) { add('repo-settings-invalid', REPO_SETTINGS_FILE); notes.push(`repository settings file ${repo.fault}: no repository allowance applied`); }
   else if (repo.present) notes.push(`repository settings: ${repo.pathAllow.length} path allowances, ${repo.commitAllow.size} commit allowances (path and identity rules only)`);
   const policy = packPolicy && repo.pathAllow.length ? { ...packPolicy, pathAllow: [...packPolicy.pathAllow, ...repo.pathAllow] } : packPolicy;
