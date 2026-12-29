@@ -17,8 +17,21 @@ let data;
 export function mount(view) {
   const root = document.getElementById("stage");
   async function load() {
-    data = await loadState(ui.state, readJsonFromWeb);
+    try {
+      data = await loadState(ui.state, readJsonFromWeb);
+    } catch (err) {
+      return drawFailed();
+    }
     draw();
+  }
+  // A part of the samples could not be read. Say so in the frame, keep the switcher, offer Try again.
+  // Nothing is guessed: no part is drawn as clear or empty.
+  function drawFailed() {
+    document.documentElement.dataset.theme = ui.theme;
+    const chips = Object.entries(STATES).map(([k, s]) =>
+      `<button class="chip" data-state="${k}" aria-pressed="${k === ui.state}">${esc(s.label)}</button>`).join("");
+    root.innerHTML = `<div class="specimen" role="group" aria-label="Sample state of the app">${chips}</div>
+      <div class="window" role="region" aria-label="Spillproof"><div class="note warn" role="alert"><b>Spillproof could not read its data.</b> It draws nothing it cannot read. <button class="chip" data-action="retry">Try again</button></div></div>`;
   }
   function draw() {
     setBusy(isRunning(data, ui));
@@ -76,5 +89,5 @@ export function mount(view) {
     draw();
   });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSteps(null); if (e.key === "Escape" && ui.menu) { ui.menu = false; draw(); } });
-  load().catch((err) => { root.textContent = `Could not read the contract samples: ${err.message}`; });
+  load();
 }
