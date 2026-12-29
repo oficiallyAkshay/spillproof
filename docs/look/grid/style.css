@@ -36,3 +36,9 @@ button.gc { border: 0; font: inherit; cursor: pointer; text-decoration: underlin
 .rrow summary::before { content: "\25B8"; color: var(--ink2); } .rrow[open] summary::before { content: "\25BE"; }
 .rrow summary { grid-template-columns: 14px minmax(120px, 1fr) auto minmax(100px, 1fr) auto; } .rrow summary { list-style: none; } .rrow summary::-webkit-details-marker { display: none; }
 @media (max-width: 760px) { .gridt tbody th, .gridt thead th:first-child { min-width: 92px; max-width: 92px; padding: 8px; font-size: 13px; } .gridt thead th { min-width: 110px; padding: 8px; } .rrow summary { grid-template-columns: 14px 1fr auto; } .gridwrap { max-height: none; } }
+
+.homepad { display: flex; flex-direction: column; } .homepad > * { order: 5; } .homepad > .verdict, .homepad > .report, .homepad > .conflict { order: 1; }
+.o-grid { order: 2 !important; } .o-todo { order: 3 !important; margin-top: 18px; } .o-todo:empty { display: none; } .beads { order: 4 !important; }
+@media (max-width: 760px) { .o-todo { order: 2 !important; margin: 0 0 14px; } .o-grid { order: 3 !important; } }
+.conflict { margin: 0 0 12px; max-width: 70ch; } .todo h2 { margin-bottom: 8px; }
+.todo.blindsec li { background: var(--raised); border-left-color: var(--warn); }

@@ -23,14 +23,14 @@ function matrix(d, ui) {
   const head = reps.map((r) => `<th scope="col" ${r.name === ui.repo ? "data-sel" : ""}><button class="link rn" title="${esc(r.name)}" data-repo="${esc(r.name)}">${esc(r.name)}</button><div>${repoTag(r.state)}</div></th>`).join("");
   const rows = checks.map((c, i) => `<tr><th scope="row">${esc(KIND[c.id])}</th>${reps.map((r) => { const n = colNote(r); if (!n) return `<td>${cell(r, c.id)}</td>`; return i === 0 ? `<td class="merged" rowspan="${checks.length}"><span class="gc ${n[0]}">${shape(n[0])}<span>${esc(n[1])}</span></span></td>` : ""; }).join("")}</tr>`).join("");
   const running = isRunning(d, ui);
-  const cap = running ? "A check is running. The grid shows the last finished check." : "Each cell counts the finds of the last check in that repository. The list of open leaks is above the grid.";
+  const cap = running ? "A check is running. The grid shows the last finished check." : "Each cell counts the finds of the last check in that repository. The list of open leaks is below the grid.";
   return `<div class="gridwrap" tabindex="0" role="region" aria-label="Checks by repository, scrolls sideways"><table class="gridt"><caption class="gcap">${esc(cap)}</caption><thead><tr><th scope="col"><span class="quiet">Check</span></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function todo(d) {
   const open = d.status ? d.status.open_leaks : [];
   const blind = d.repositories ? d.repositories.repositories.filter((r) => r.state === "unreadable") : [];
-  const access = blind.length ? `<section class="todo"><h2>Cannot read</h2><ol>${blind.map((r) => `<li class="blind"><div><button class="link" data-repo="${esc(r.name)}">${esc(r.name)}</button> <span class="quiet">Spillproof cannot read it, so nothing is known about it.</span></div>${nextControl("grant_read_access")}</li>`).join("")}</ol></section>` : "";
+  const access = blind.length ? `<section class="todo blindsec"><h2>Cannot read</h2><ol>${blind.map((r) => `<li class="blind"><div><button class="link" data-repo="${esc(r.name)}">${esc(r.name)}</button> <span class="quiet">Spillproof cannot read it, so nothing is known about it.</span></div>${nextControl("grant_read_access")}</li>`).join("")}</ol></section>` : "";
   if (!open.length) return access;
   const stateOf = (n) => { const r = d.repositories && d.repositories.repositories.find((x) => x.name === n); return r ? r.state : null; };
   return `<section class="todo"><h2>To do</h2><ol>${open.map((l) => `<li><div><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button> <span class="quiet">${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span>${stateOf(l.repository) && stateOf(l.repository) !== "leak_open" ? `<span class="conflict">The status reports this leak, but the repository now reads "${esc(REPO_STATE[stateOf(l.repository)].toLowerCase())}". Check again to settle it.</span>` : ""}</div>${nextControl(l.next_step)}</li>`).join("")}</ol></section>${access}`;
@@ -60,7 +60,7 @@ function home(d, ui) {
   if (!stateOk(d)) return `<div class="pad"><p class="big">Nothing recorded yet.</p><p class="quiet">Check all now writes the first record.</p></div>`;
   if (!d.repositories || !d.repositories.totals.repositories) return `<div class="pad"><p class="big">Nothing is watched yet.</p><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const sh = sayHeadline(d);
-  return `<div class="pad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}${reportLine(d)}${conflictNote(d)}${todo(d)}${matrix(d, ui)}${beads(d)}</div>`;
+  return `<div class="pad homepad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}${reportLine(d)}${conflictNote(d)}<div class="o-todo">${todo(d)}</div><div class="o-grid">${matrix(d, ui)}</div>${beads(d)}</div>`;
 }
 
 function repos(d, ui) {
