@@ -93,3 +93,12 @@
 .popover { max-height: min(80vh, 560px); overflow-y: auto; } .mp-actions { position: sticky; bottom: 0; background: var(--panel, Canvas); padding-top: 8px; }
 /* Phone: the how-to opens inside the window, under its button (M1). */
 @media (max-width: 760px) { .insp .howto-box, .insp details.step .howto-box { position: static !important; width: auto !important; margin-top: 8px; box-shadow: none; } }
+
+/* Round 13: Home is a repository list with number tiles and a check log, not a chart. */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0 0 22px; }
+.tile { border: 1px solid var(--line2); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; background: var(--raised); } .tile b { font-size: 28px; font-weight: 650; } .tile span { font-size: 13px; color: var(--ink2); }
+.cols2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 28px; } .cols2 h2 { font-size: 13px; margin: 0 0 10px; color: var(--ink2); font-weight: 600; }
+.rrs { list-style: none; margin: 0; padding: 0; } .rr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.rr-n { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .rr-a { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; } .rr-f { display: none; }
+.rr-leak { font-weight: 600; color: var(--leak); }
+@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } .cols2 { grid-template-columns: 1fr; } .rr { grid-template-columns: 1fr; } .rr-a { justify-content: flex-start; } }

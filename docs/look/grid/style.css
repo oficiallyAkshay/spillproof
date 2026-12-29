@@ -58,3 +58,9 @@ button.gc { border: 0; font: inherit; cursor: pointer; text-decoration: underlin
 .counts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 8px 0 14px; } .counts dt { font-size: 12px; color: var(--ink2); } .counts dd { margin: 0; font-size: 20px; font-weight: 650; }
 /* Unknown beads are small and hatched; known beads carry their number (F5). */
 .beads li .tag { font-size: 12px; }
+
+/* Round 13: counts straight under the verdict, the chart of checks after the grid, the window grows with its content. */
+.homepad > .verdict { order: 0; } .homepad > .counts { order: 1 !important; } .o-chart { order: 4; margin-top: 22px; }
+.window { max-height: none; }
+.o-chart .rc-plot { min-height: 150px; }
+.o-chart .rc-plot, .o-chart .rc-col { overflow: visible; clip-path: none; }

@@ -92,11 +92,27 @@ function home(d) {
   const none = d.repositories && d.repositories.totals.repositories === 0;
   if (!known) return `<div class="pane"><p class="lede-big">Check all now writes the first record.</p></div>`;
   if (none) return `<div class="pane"><p class="lede-big">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
-  return `<h1 class="sr">Home</h1><div class="cols">
-    <section class="colL"><h2>Checks</h2><p class="quiet legend">Each bar is one check; its height and number are the leaks it found. Marks under a bar: a tick is clear, a cross failed, a square stopped.</p>${history(d)}</section>
-    <aside class="colR">${openCards(d)}${needsLook(d)}
-      <section class="sec"><h2>${esc(fmtRange(st.range))}</h2><dl class="facts-dl">${d.repositories ? `<dt>Repositories watched</dt><dd class="num">${d.repositories.totals.repositories}</dd>` : ""}<dt>Checks</dt><dd class="num">${t.runs}</dd><dt>Repository checks</dt><dd class="num">${t.repositories_checked}</dd><dt>Leaks found</dt><dd class="num">${t.leaks_found}</dd></dl>
-      ${t.by_kind.length ? `<p class="kt">${t.by_kind.map((k) => `<span class="tag">${esc(KIND[k.kind])} <span class="num">${k.count}</span></span>`).join(" ")}</p>` : ""}${reportLine(d)}</section></aside></div>`;
+  const reps = d.repositories.repositories;
+  const tile = (n, label) => `<div class="tile"><b class="num">${n}</b><span>${esc(label)}</span></div>`;
+  const tiles = `<div class="tiles">${tile(d.repositories.totals.repositories, "repositories watched")}${tile(t.runs, t.runs === 1 ? "check run" : "checks run")}${tile(t.leaks_found, t.leaks_found === 1 ? "leak found" : "leaks found")}${tile(st.totals.open_now, "open now")}</div>`;
+  const row = (r) => {
+    const leaks = openLeaksOf(d, r.name);
+    const blank = r.state === "not_checked" || r.state === "unreadable";
+    const act = leaks.length ? leaks.map((l) => `<span class="rr-leak">${esc(KIND[l.kind])} <span class="quiet num">open ${esc(fmtAge(l.age_ms))}</span></span>${nextControl(l.next_step)}`).join("") : r.state === "unreadable" ? nextControl("grant_read_access") : r.state === "not_checked" ? `<span class="quiet">Check all now includes it.</span>` : `<span class="quiet">Nothing open.</span>`;
+    return `<li class="rr"><span class="rr-n"><button class="link" data-repo="${esc(r.name)}">${esc(r.name)}</button>${repoTag(r.state)}</span><span class="rr-a">${act}</span><span class="rr-f num">${blank ? "" : r.finds.total == null ? "" : r.finds.total}</span></li>`;
+  };
+  const ordered = reps.slice().sort((x, y) => (y.state === "leak_open") - (x.state === "leak_open") || (y.state === "unreadable") - (x.state === "unreadable"));
+  return `<h1 class="sr">Home</h1>${tiles}<div class="cols2">
+    <section class="colA"><h2>Repositories <span class="quiet">· leaks found in the last check</span></h2><ul class="rrs">${ordered.map(row).join("")}</ul>${reportLine(d)}</section>
+    <section class="colB"><h2>Checks, newest first <span class="quiet">· ${esc(fmtRange(st.range))}</span></h2>${log(d)}</section></div>`;
+}
+
+function log(d) {
+  const runs = d.runs.runs;
+  if (!runs.length) return `<p class="empty-note">No checks yet. Check all now runs the first one.</p>`;
+  const rows = runs.map((r) => `<tr><td class="num">${esc(fmtDay(r.started_at))} <span class="quiet">${esc(clockShort(r.started_at))}</span></td><td>${outcomeTag(r.outcome)}</td><td class="num r">${r.finds.total == null ? `<span class="quiet">Unknown</span>` : r.finds.total}</td></tr>`).join("");
+  const cut = d.runs.page.total > d.runs.page.size ? `<p class="quiet cover"><span class="num">${runs.length}</span> of <span class="num">${d.runs.page.total}</span> checks shown. The totals count all of them.</p>` : "";
+  return `<table class="tbl"><thead><tr><th>Checked <span class="zone">(${esc(zoneLabel(runs[0].started_at))})</span></th><th>Result</th><th class="r">Found</th></tr></thead><tbody>${rows}</tbody></table>${cut}`;
 }
 
 function inspector(d, ui) {
