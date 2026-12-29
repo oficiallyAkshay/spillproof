@@ -28,7 +28,7 @@
   },
   "open_leaks": [
     {
-      "repository": "sample-lib",
+      "repository": "sample-api",
       "kind": "address",
       "age_ms": 600000,
       "next_step": "rewrite_history"

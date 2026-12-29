@@ -21,7 +21,7 @@
       "scope": "full_check",
       "outcome": "leaks_found",
       "repositories_checked": {
-        "value": 5,
+        "value": 2,
         "unknown_reason": null
       },
       "finds": {

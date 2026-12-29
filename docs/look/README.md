@@ -1,0 +1,17 @@
+# The look of the Spillproof app: three directions
+
+Three running pages of the same app, each an idea of its own. They read the contract samples in `../../contract/samples` through the contract fields and nothing else; no figure is typed in a page.
+
+| Direction | Idea | Chart of the checks |
+|---|---|---|
+| `ledger/` | Time is the spine: one sentence, a chart of the checks, then what is open | Bars, one for each check, labelled on the bar |
+| `roster/` | The repositories are the spine: a sidebar and a page for each repository | A table of checks with an inline bar of the finds |
+| `gauge/` | The menu bar item is the product: one sentence, one cell for each repository | A line of finds that breaks at an unknown check |
+
+Serve the repository root with any static server and open `docs/look/<direction>/index.html`. The bar above the menu bar switches the sample state and the theme; it is not part of the app. Query keys: `state` (full, thin, empty, clear, leak, norecord, unread, running), `theme` (auto, light, dark), `view` (home, repos, rules), `menu=1` opens the menu bar panel.
+
+Check all now and Stop run only inside the page: they show the sample answers of `contract/samples/actions` and change no data.
+
+`node --test test/look.test.mjs` renders every screen of every direction in every state and fails when a number on it is not in the samples or a format of them, and when an unknown value is drawn as zero or clear.
+
+Known fault of the samples, not of the look: `status/leak-open` names `sample-lib` as the repository with the open leak, while `repositories/leak-open` and `report/leak-open` name `sample-api`; `status/full` lists `sample-site` as leaking while `repositories/full` says it cannot be read. The pages show what each sample says.
