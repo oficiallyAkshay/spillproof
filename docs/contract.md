@@ -31,3 +31,7 @@ The app knows nothing about how the engine works, and the engine nothing about t
 `spillproof --engine <part>` is the engine's side: it prints one answer of the contract as JSON on standard output (see [the reference](reference.md#engine-command)), and `node scripts/engine-check.mjs engine-<part>` holds its answers, in every sample state, to the schema. CI runs one named step for each kind of answer: `engine-status`, `engine-repositories`, `engine-runs`, `engine-rules`, `engine-report`, `engine-actions` and `engine-error`. `test/contract.test.mjs` also plants a found text and a path in every text field of every sample and sees each refused.
 
 Every answer of status, repositories and runs also carries `skipped_lines`: how many lines of the record the engine could not read and skipped.
+
+## The app on the contract
+
+The app in `app/` types its data from these schemas (`node scripts/app-types.mjs`) and reads the samples in its tests, with the engine folders removed. `node scripts/app-boundary.mjs` fails when the app uses `src/` or `bin/` or the engine uses `app/`. See `app/README.md`.

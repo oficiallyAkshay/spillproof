@@ -269,6 +269,31 @@ jobs:
       - name: engine-error
         run: node scripts/engine-check.mjs engine-error
 
+  # The app part stands alone. With the engine folders removed, it builds and its tests pass on the contract samples. One named step for each
+  # part; the card counts the ones that pass. The boundary check runs first, while the engine is still there to be read.
+  app-alone:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: app-alone-no-crossing
+        run: node scripts/app-boundary.mjs
+      - name: app-alone-types
+        run: node scripts/app-types.mjs --check
+      - name: remove the engine
+        run: rm -rf src bin hooks rules action site scripts test package.json package-lock.json policy.json
+      - name: app-alone-builds
+        run: swift build --package-path app
+      - name: app-alone-tests
+        run: swift test --package-path app
+
   # Times the push screen on pushes of the usual shapes (a small change, a new branch, a merge of main, a large push), with the private
   # list and the remote answered by local stand-ins that wait a realistic time. Red when the middle time of a shape, over 5 runs, is over 5 seconds.
   # Two jobs with two shapes each run at the same time and do not slow each other. Both run the released gitleaks, as a user on Linux does.
@@ -409,7 +434,7 @@ jobs:
   # The one context the branch ruleset requires. It exists on every run and is
   # the only job name the ruleset needs to know.
   ci:
-    needs: [test, versions, example, refuses, stops, contract, engine, push-time, push-time-large]
+    needs: [test, versions, example, refuses, stops, contract, engine, app-alone, push-time, push-time-large]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
