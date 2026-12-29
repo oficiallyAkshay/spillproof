@@ -76,8 +76,9 @@ function log(d, ui = {}) {
       : `<span class="lsay quiet">${r.outcome === "running" ? "Checking now" : REASON[r.outcome] ? esc(REASON[r.outcome]) : esc(unknownText(r.finds.unknown_reason))}</span>`;
     return `<li class="lrow2" tabindex="0" title="${esc(title)}" aria-label="${esc(title)}"><span class="lt num">${esc(fmtDay(r.started_at))} <span class="quiet">${esc(fmtClock(r.started_at))}</span></span><span class="lo">${outcomeTag(r.outcome)}</span><span class="lw">${what}</span><span class="ls num quiet">${esc(scopeText(r, d))}</span></li>`;
   }).join("");
-  const cut = d.runs.page.total > d.runs.page.size
-    ? `<p class="quiet cover">Newest <span class="num">${runs.length}</span> of <span class="num">${d.runs.page.total}</span> checks. The totals above count all <span class="num">${d.runs.page.total}</span>.</p>` : "";
+  const all = Math.max(d.runs.page.total, d.status && d.status.totals.unknown_reason == null ? d.status.totals.runs : 0);
+  const cut = all > runs.length
+    ? `<p class="quiet cover">Newest <span class="num">${runs.length}</span> of <span class="num">${all}</span> checks. The totals above count all <span class="num">${all}</span>.</p>` : "";
   return { html: `<ol class="log" aria-label="Checks, newest first, with the leaks each one found">${rows}</ol>${cut}`, zone: zoneLabel(runs[0].started_at) };
 }
 function openList(d) {
