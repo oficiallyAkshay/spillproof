@@ -9,7 +9,7 @@ const EMPTY = { pathAllow: [], lockfileAllow: [] };
 
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 // The fault of a parsed policy object as one line, or null when it is sound.
-export function policyFault(j) {
+function policyFault(j) {
   if (!isObj(j)) return 'must hold one JSON object';
   for (const k of ['pathAllow', 'packageAllow', 'lockfileAllow']) {
     if (j[k] === undefined) continue;

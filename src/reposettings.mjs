@@ -17,7 +17,7 @@ const reasonOk = (e) => typeof e.reason === 'string' && e.reason.trim().length >
 
 // The fault of a parsed settings object as one line (no file text, no path), or null when it is sound.
 // The shape faults (not an object, a list that is no list): the file cannot be read as settings at all, so the scan stops with exit 2.
-export function repoSettingsShape(j) {
+function repoSettingsShape(j) {
   if (!j || typeof j !== 'object' || Array.isArray(j)) return 'must hold one JSON object';
   for (const k of ['pathAllow', 'commitAllow', 'packsOff']) if (j[k] !== undefined && !Array.isArray(j[k])) return `${k} must be a list`;
   return null;
