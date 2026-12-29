@@ -41,13 +41,14 @@ export function repoSettingsFault(j) {
 }
 
 // -> { pathAllow, commitAllow, fault, present }. A file that cannot be read or is unsound gives a fault and no allowance.
-export function loadRepoSettings(dir, isGit) {
+// ref: the commit the file is read from (HEAD by default); the CI run passes the base, so a pull request cannot set its own scan.
+export function loadRepoSettings(dir, isGit, ref = 'HEAD') {
   const none = { pathAllow: [], commitAllow: new Set(), packsOff: new Set(), fault: null, present: false };
   let text;
   if (isGit) {
-    const exists = git(dir, ['cat-file', '-e', `HEAD:${REPO_SETTINGS_FILE}`]);
+    const exists = git(dir, ['cat-file', '-e', `${ref}:${REPO_SETTINGS_FILE}`]);
     if (exists.status !== 0) return none;
-    const r = git(dir, ['show', `HEAD:${REPO_SETTINGS_FILE}`]);
+    const r = git(dir, ['show', `${ref}:${REPO_SETTINGS_FILE}`]);
     if (r.error || r.status !== 0) return { ...none, present: true, fault: 'cannot be read' };
     text = r.stdout;
   } else {

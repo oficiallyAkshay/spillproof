@@ -497,3 +497,26 @@ test('an answer from the remote read beforehand is used: the push asks the remot
   const own = runPush({ dir: w.work, lines, url: '/nonexistent/remote', opts: { privateLines: ['zzquux-never-here'] }, env: w.env });
   assert.ok(own.faults.some((f) => /did not answer/.test(f)));
 });
+
+test('--ci reads the pack settings from the base, so a pull request cannot turn a pack off for its own scan', () => {
+  const d = mk('ci-base-'); sh(d, ['init', '-q', '-b', 'main']);
+  const save = (rel, text) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), text); };
+  const commitAll = (msg) => { sh(d, ['add', '-A', '-f'], OK_ID); sh(d, ['commit', '-q', '-m', msg], OK_ID); };
+  save('README.md', '# project\n'); commitAll('first');
+  const base = sh(d, ['rev-parse', 'HEAD']).trim();
+  save('a.md', `wallet_private_key = "0x${'ab12'.repeat(16)}"\n`);
+  save('.github/spillproof.json', JSON.stringify({ packsOff: [{ pack: 'crypto', reason: 'set by the pull request itself' }] }));
+  commitAll('leak and a setting that hides it');
+  const ci = () => spawnSync('node', [path.join(ROOT, 'bin', 'spillproof.mjs'), '--ci', '--base', base], { cwd: d, env: { ...GIT_ENV, HOME: mk('home-') }, encoding: 'utf8' });
+  const r = ci();
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /crypto-private-key/);
+  // The same setting on the base is honoured.
+  const d2 = d; sh(d2, ['checkout', '-q', '-b', 'trusted', base]);
+  save('.github/spillproof.json', JSON.stringify({ packsOff: [{ pack: 'crypto', reason: 'a test vector for a wallet library' }] }));
+  commitAll('setting on the base');
+  const base2 = sh(d, ['rev-parse', 'HEAD']).trim();
+  save('a.md', `wallet_private_key = "0x${'ab12'.repeat(16)}"\n`); commitAll('leak');
+  const ok = spawnSync('node', [path.join(ROOT, 'bin', 'spillproof.mjs'), '--ci', '--base', base2], { cwd: d, env: { ...GIT_ENV, HOME: mk('home-') }, encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stderr);
+});

@@ -436,7 +436,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
     dedup.splice(0, dedup.length, ...redactNames(dedup).filter((f, i, a) => a.findIndex((g) => g.rule === f.rule && g.file === f.file && g.line === f.line) === i));
     dedup.sort((a, b) => a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line);
     // A doubtful rule warns and lets the push pass; a pack the repository turned off is not read.
-    let off = new Set(); try { off = loadRepoSettings(dir, true).packsOff; } catch { /* no settings */ }
+    let off = new Set(); try { if (!ci || ci.base) off = loadRepoSettings(dir, true, ci ? ci.base : 'HEAD').packsOff; } catch { /* no settings */ }
     const { stop, warn } = splitFindings(dedup, off);
     findings.length = 0; findings.push(...stop);
     const res = { ...result(), ...extra, warnings: warn, places: [...placesRead] };
