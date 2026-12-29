@@ -55,6 +55,31 @@ jobs:
         with:
           token: ${{ secrets.TRAFFIC_TOKEN }}
 
+  # A failed count (an expired or missing TRAFFIC_TOKEN) otherwise only turns a scheduled run red. Open one issue, or comment on the open one.
+  # Rotating the token is the owner's step.
+  alert:
+    needs: count
+    if: always() && needs.count.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the traffic count issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The traffic count failed: check the TRAFFIC_TOKEN secret"
+          body="The clonometer count failed, so the clones badge is stale. The token may have expired or be missing. Run: ${RUN_URL}"
+          number="$(gh issue list -R "${REPOSITORY}" --state open --search "${title} in:title" --json number --jq '.[0].number // empty')"
+          if [ -n "${number}" ]; then
+            gh issue comment "${number}" -R "${REPOSITORY}" --body "${body}"
+          else
+            gh issue create -R "${REPOSITORY}" --title "${title}" --body "${body}"
+          fi
+
   footfall:
     needs: count
     if: needs.count.result == 'success'
