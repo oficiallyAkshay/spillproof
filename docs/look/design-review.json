@@ -1,39 +1,30 @@
 {
-  "note": "Counts are from the seventh FULL run of each direction (docs/look/review/<direction>-run7.md), made by a reviewer who did not draw it. Four Gauge medium findings were fixed after that run (menu how-to clipping, unknown full-check mark, empty-state Rules marks, totals weight), so Gauge's count is the run's, not a clean one. Medium findings are open in all three directions and a fresh FULL run is owed. The counts a file named after the design skill would hold are kept here, because that name matches a private word pattern of this public repository. Ring is a new idea drawn after Ledger, Roster and Gauge failed three reviews; it has had no review yet, so its zero counts mean not run, and ranAfterLastChange is false.",
+  "note": "Ledger, Roster and Gauge failed three reviews and are dropped (their last counts: docs/look/review/*-run7.md). Ring, Board and Digest had a first FULL run each (docs/look/review/<name>-run1.md). The shared running-state blocker of all three was fixed after the run; no re-run has happened, so ranAfterLastChange is false and the counts are those of the first run. A file named after the design skill would hold these counts; that name matches a private word pattern of this public repository.",
   "directions": [
-    {
-      "name": "Ledger",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 0,
-      "medium": 6,
-      "unanswered": 0,
-      "ranAfterLastChange": false
-    },
-    {
-      "name": "Roster",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 0,
-      "medium": 5,
-      "unanswered": 0,
-      "ranAfterLastChange": false
-    },
-    {
-      "name": "Gauge",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 0,
-      "medium": 5,
-      "unanswered": 0,
-      "ranAfterLastChange": false
-    },
     {
       "name": "Ring",
       "run": "FULL",
-      "blocker": 0,
-      "high": 0,
-      "medium": 0,
+      "blocker": 1,
+      "high": 9,
+      "medium": 10,
+      "unanswered": 0,
+      "ranAfterLastChange": false
+    },
+    {
+      "name": "Board",
+      "run": "FULL",
+      "blocker": 1,
+      "high": 4,
+      "medium": 11,
+      "unanswered": 0,
+      "ranAfterLastChange": false
+    },
+    {
+      "name": "Digest",
+      "run": "FULL",
+      "blocker": 1,
+      "high": 6,
+      "medium": 11,
       "unanswered": 0,
       "ranAfterLastChange": false
     }

@@ -107,3 +107,5 @@ td:last-child .howto-box, .insp .howto-box, .act .howto-box, .mp .howto-box { le
 
 .window { min-height: 0; }
 .quiet, .meta { font-size: max(1em, 12px); }
+.check-live svg { width: 14px; height: 14px; } .lead-icon { display: inline-block; width: 22px; height: 22px; flex: none; } .lead-icon svg { width: 100%; height: 100%; }
+.btn svg, .mb-item svg { width: 14px; height: 14px; flex: none; }
