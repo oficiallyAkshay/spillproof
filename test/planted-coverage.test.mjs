@@ -13,7 +13,7 @@ const CODE_RULES = ['disallowed-file', 'disallowed-dir', 'identity'];
 const FAULT = 'a fault of the tool or of a setup step, not a leak';
 const EXCEPTIONS = {
   'config-repo-create-denied': FAULT, 'config-repo-declined': FAULT, 'config-repo-missing': FAULT, 'config-repo-not-private': FAULT,
-  'config-repo-owner': FAULT, 'config-repo-public': FAULT, 'config-repo-timeout': FAULT, 'config-repo-unreadable': FAULT,
+  'config-repo-names-unreadable': FAULT, 'config-repo-owner': FAULT, 'config-repo-public': FAULT, 'config-repo-timeout': FAULT, 'config-repo-unreadable': FAULT,
   'history-unreadable': FAULT, 'private-list-unreadable': FAULT, 'pattern-file-unreadable': FAULT, 'pattern-invalid': FAULT,
   'tarball-no-files-field': FAULT, 'tarball-pack-error': FAULT,
 };

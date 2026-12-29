@@ -43,6 +43,7 @@ export function inspectRepo(gh, full) {
 }
 
 const TIMEOUT_FAULT = { rule: 'config-repo-timeout', why: 'GitHub did not answer in time, so the private list could not be read and nothing was screened: check the network and your sign-in, then push again' };
+const NAMES_FAULT = { rule: 'config-repo-names-unreadable', why: 'the list of private repository names could not be read, so the repository-name guard would be off: check your sign-in, then push again' };
 const PUBLIC = { rule: 'config-repo-public', why: 'the config repository is public: nothing is read from it; make it private, then run again' };
 const stateFault = (s) => (s === 'public' ? PUBLIC
   : s === 'timeout' ? TIMEOUT_FAULT
@@ -108,7 +109,7 @@ function readInOneCall(gh, owner, name, first) {
 // The private repository names of an owner, from one listing (the fallback of the one call).
 function listPrivateNames(gh, owner) {
   const r = gh(['repo', 'list', owner, '--visibility', 'private', '--limit', '1000', '--json', 'name', '--jq', '.[].name']);
-  return r.status === 0 ? r.stdout.split('\n') : r.status === TIMED_OUT ? null : [];
+  return r.status === 0 ? r.stdout.split('\n') : r.status === TIMED_OUT ? null : false;
 }
 
 // Private repository names as words: no short name, not the config repository itself, and a term listed in exceptions.txt
@@ -150,6 +151,7 @@ function readConfigRepoInner({ gh, owner, first }) {
     const { words, patterns } = parseConfig(one.words, one.exceptions);
     const listed = one.names || listPrivateNames(gh, owner);
     if (listed === null) return TIMEOUT_FAULT;
+    if (listed === false) return NAMES_FAULT;
     const names = repoNameWords(listed, one.exceptions, owner);
     return { lines: [...new Set([...words, ...names].map(escapeRe)), ...patterns] };
   }
@@ -165,6 +167,7 @@ function readConfigRepoInner({ gh, owner, first }) {
   const { words, patterns } = parseConfig(w.stdout, xt);
   const listed = listPrivateNames(gh, owner);
   if (listed === null) return TIMEOUT_FAULT;
+  if (listed === false) return NAMES_FAULT;
   const names = repoNameWords(listed, xt, owner);
   return { lines: [...new Set([...words, ...names].map(escapeRe)), ...patterns] };
 }

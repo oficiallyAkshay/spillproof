@@ -16,7 +16,7 @@ import { readCommits, checkIdentities, readTagChain } from './identity.mjs';
 import { makeTextScanner, loadPatterns } from './content.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { historyDiff } from './gate.mjs';
-import { runGitleaksRange, gitleaksFault, textFindings } from './gitleaks.mjs';
+import { runGitleaksRange, gitleaksFault, textFindings, GITLEAKS } from './gitleaks.mjs';
 import { buildPrivateRule } from './privaterules.mjs';
 import { sourceInRepo } from './privatesources.mjs';
 import { loadPolicy } from './policy.mjs';
@@ -300,7 +300,11 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   // 3. The commits the remote lacks: reachable from a pushed tip, not from anything the remote is known to hold.
   const held = localCommits(dir, [...(remoteInfo.main ? [remoteInfo.main] : []), ...(remoteInfo.holds || []), ...refs.map((e) => e.rsha)]);
   const remoteExcl = ['--not', ...held];
-  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digestText(extraToml), digest(opts.patternFile || ''), digestText(opts.patternText), digest(opts.policyFile || path.join(ROOT, 'policy.json')), digest(path.join(ROOT, 'rules', 'public.toml')), opts.allowedNames || [], opts.allowedEmails || []])).digest('hex');
+  // Every input that changes what a scan finds is in the key, so a stricter setting screens again what an older one passed.
+  let packsOff = []; try { packsOff = [...loadRepoSettings(dir, true).packsOff].sort(); } catch { /* no settings */ }
+  const toolStat = (() => { try { const st = fs.statSync(GITLEAKS); return [st.size, st.mtimeMs]; } catch { return null; } })();
+  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digestText(extraToml), digest(opts.patternFile || ''), digestText(opts.patternText), digest(opts.policyFile || path.join(ROOT, 'policy.json')), digest(path.join(ROOT, 'rules', 'public.toml')), opts.allowedNames || [], opts.allowedEmails || [],
+    opts.publicContacts || [], opts.fakeAllow || [], opts.ticketTeams || null, opts.privateRepoNames || null, packsOff, url || remote, toolStat])).digest('hex');
   const cachedAll = ci ? [] : readCache(env, cacheKey);
   const cached = localCommits(dir, cachedAll);
   const tips = [];
@@ -484,10 +488,6 @@ export function pushReport(res) {
   const wcount = new Map(); const wsaid = new Map();
   for (const f of res.warnings || []) { wcount.set(f.rule, (wcount.get(f.rule) || 0) + 1); wsaid.set(f.rule, messageOf(f.rule)); }
   for (const [rule, n] of [...wcount].sort()) lines.push(`warning: ${rule} x${n} - ${wsaid.get(rule)}`);
-  for (const kind of [...new Set((res.holds || []).map((h) => h.kind))].sort()) {
-    const ids = res.holds.filter((h) => h.kind === kind).map((h) => h.id);
-    lines.push(`held for your read: ${kind} x${ids.length} (id ${ids.join(', ')}); on your machine: spillproof --show-read <id>, then spillproof --approve-read <id> to let exactly that text pass`);
-  }
   if (res.record) lines.push('the full record of each finding is in the private findings record on this machine');
   if (!lines.some((l) => !l.startsWith('warning:'))) lines.push(res.scanned ? `${res.scanned} new commit${res.scanned === 1 ? '' : 's'} scanned, clean` : 'nothing new to scan');
   return lines;

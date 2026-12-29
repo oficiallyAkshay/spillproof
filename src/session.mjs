@@ -14,7 +14,10 @@ import { buildPrivateRule } from './privaterules.mjs';
 const SEPARATORS = new Set([';', '|', '&', '\n', '(', ')', '`']);
 // Wrapper commands, each with the options that take a value; the wrapped command follows the options.
 const PREFIXES = { env: ['-u', '-C'], command: [], exec: ['-a'], nohup: [], time: ['-f', '-o'], sudo: ['-u', '-g', '-h', '-p', '-C', '-D', '-R', '-T', '-U', '-r', '-t'], doas: ['-u', '-C'], xargs: ['-I', '-n', '-P', '-d', '-L', '-s', '-E', '-a'], nice: ['-n'], timeout: ['-k', '-s', '--kill-after', '--signal'], setsid: [], stdbuf: ['-i', '-o', '-e'], ionice: ['-c', '-n', '-p', '-P', '-u'] };
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'ash', 'hush', 'mksh', 'yash', 'fish', 'csh', 'tcsh']);
+// Commands that only print or read their words: a `git push` among their words is text, not a call.
+const INERT = new Set(['echo', 'printf', 'cat', 'grep', 'egrep', 'fgrep', 'rg', 'ls', 'man', 'which', 'type', 'head', 'tail', 'less', 'wc', 'sed', 'awk', 'diff', 'test', '[', 'true', 'false', 'cd', 'export', 'alias', 'read', 'tee']);
+const quote = (w) => `'${String(w).replace(/'/g, `'\\''`)}'`;
 // Shell keywords that come before the command they run: `if true; then git push; fi`.
 const KEYWORDS = new Set(['then', 'do', 'else', 'elif', 'if', 'while', 'until', '!', '{']);
 const GH_WRITES = new Set(['pr', 'issue', 'release', 'gist', 'repo', 'api', 'discussion', 'label', 'secret', 'variable', 'workflow', 'ruleset']);
@@ -69,6 +72,18 @@ const value = (words, i, names) => {
   return null;
 };
 
+// `gh api` flags that take a value in the next word (a `--flag=value` or a glued short value carries its own).
+const API_VALUE_FLAGS = new Set(['-X', '--method', '-H', '--header', '-f', '-F', '--field', '--raw-field', '--input', '-q', '--jq', '-t', '--template', '--hostname', '--cache', '-p', '--preview']);
+function apiEndpoint(args) {
+  for (let i = 0; i < args.length; i++) {
+    const w = args[i];
+    if (API_VALUE_FLAGS.has(w)) { i++; continue; }
+    if (w.startsWith('-')) continue;
+    return w;
+  }
+  return null;
+}
+
 // The publishing calls of one Bash command line: [{ kind: 'push', dir, remote, refs } | { kind: 'gh', dir, repo, files }].
 export function publishingCalls(command, cwd) {
   const calls = [];
@@ -107,11 +122,22 @@ export function publishingCalls(command, cwd) {
         // A commit message is published by the push that follows: its text is screened here, where a push screen reads only the added lines.
         const msgs = []; const files = [];
         for (let j = i + 1; j < words.length; j++) {
-          const v = value(words, j, ['-m', '--message']);
-          if (v) { msgs.push(v[0] ?? ''); j += v[1] - 1; continue; }
-          const m = /^-[A-Za-z]*m(.+)$/.exec(words[j]); if (m && !words[j].startsWith('--')) { msgs.push(m[1]); continue; }
-          const f = value(words, j, ['-F', '--file']);
-          if (f) { files.push(f[0] ?? '-'); j += f[1] - 1; }
+          const w = words[j];
+          if (w === '--') break;
+          if (w.startsWith('--')) {
+            const v = value(words, j, ['--message']); if (v) { msgs.push(v[0] ?? ''); j += v[1] - 1; continue; }
+            const f = value(words, j, ['--file']); if (f) { files.push(f[0] ?? '-'); j += f[1] - 1; }
+            continue;
+          }
+          if (!w.startsWith('-')) continue;
+          // A cluster of short flags (`-am x`, `-qm"x"`, `-aFfile`): the first flag that takes a value takes the rest of the word, else the next word.
+          for (let k = 1; k < w.length; k++) {
+            if ('mFcCt'.includes(w[k])) {
+              const rest = w.slice(k + 1); const v = rest || words[j + 1] || (w[k] === 'F' ? '-' : ''); if (!rest) j++;
+              if (w[k] === 'm') msgs.push(v); else if (w[k] === 'F') files.push(v);
+              break;
+            }
+          }
         }
         if (msgs.length || files.length) calls.push({ kind: 'commit', dir, repo: null, files, messages: msgs });
         continue;
@@ -126,6 +152,11 @@ export function publishingCalls(command, cwd) {
       }
       // --all sends every branch, --mirror every ref, --tags every tag; --delete sends no commit.
       calls.push({ kind: 'push', dir, remote: repo ?? args[0] ?? null, refs: args.slice(repo ? 0 : 1), all });
+    } else if (tool !== 'gh' && tool && !INERT.has(tool)) {
+      // Any other leading command is transparent: `flock f git push`, `watch 'git push'`, `su -c 'git push'`, `find . -exec git push {} \;`.
+      const k = words.findIndex((w, n) => n > 0 && ['git', 'gh'].includes(path.basename(w)));
+      for (const [n, w] of words.entries()) if (n > 0 && (k < 0 || n < k) && /\s/.test(w)) calls.push(...publishingCalls(w, cwd));
+      if (k > 0) calls.push(...publishingCalls(words.slice(k).map(quote).join(' '), cwd));
     } else if (tool === 'gh') {
       const sub = words.slice(1).find((w) => !w.startsWith('-'));
       let repo = env.GH_REPO ?? null; const files = []; const rest = [];
@@ -143,6 +174,14 @@ export function publishingCalls(command, cwd) {
         if (!words[i].startsWith('-')) rest.push(words[i]);
       }
       if (!GH_WRITES.has(rest[0])) continue;
+      // The target is the one the call names: a gist goes to an account, `gh api repos/<owner>/<name>/...` to that repository; neither is the folder's origin.
+      if (rest[0] === 'gist') { repo = repo ?? '-'; if (rest[1] === 'create' || rest[1] === 'edit') files.push(...rest.slice(rest[1] === 'edit' ? 3 : 2)); }
+      if (rest[0] === 'api' && !repo) {
+        // The endpoint is the first word after `api` that is no flag and no flag's value; one that cannot be read is judged against no private exemption, never the folder's origin.
+        const ep = apiEndpoint(words.slice(words.indexOf('api') + 1));
+        const e = /^\/?repos\/([^/]+)\/([^/]+)/.exec(ep ?? '');
+        repo = e ? `${e[1]}/${e[2]}` : '-';
+      }
       if (rest[0] !== 'api' && GH_READS.has(rest[1])) continue;
       if (rest[0] === 'api' && !words.some((w) => /^(-X|--method)$/.test(w) || /^--method=/.test(w) || /^-[fF]$|^--(raw-)?field/.test(w) || w === '--input')) continue;
       calls.push({ kind: 'gh', dir: cwd, repo, files });
