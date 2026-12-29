@@ -251,5 +251,3 @@ No release waits for a schedule or for a person to raise a version. Each pull re
 - The next version is the newest release tag with its patch number raised by one. Releases run one at a time; a later run compares with the newest release tag, so it covers what an earlier one missed and never repeats a version.
 - You can start the release workflow by hand. Nothing starts or holds a release on a schedule.
 - Pin the action in other repositories to the full commit id the release names.
-
-With `--own-scan <audits script> --audits-file <record file>` the watcher also reads the newest release tag. When the own-scan record does not carry that tag as its version, it runs one history audit of the tag's commit and records the finds and the unread parts with the tag. A tag that has a record starts no audit. `recordClean` in `scripts/own-scan.mjs` counts a record as clean only when its version is the newest tag, with no find and nothing unread.
