@@ -205,3 +205,24 @@ test('session hook: a missing gitleaks refuses a publishing call with the fault,
   screenEvent(bash(`gh pr create --title t --body "${'plain words '.repeat(500)}"`, dir), { SPILLPROOF_GITLEAKS: GL, SPILLPROOF_PRIVATE_LIST_COMMAND: list() });
   assert.ok(Date.now() - t < 1000);
 });
+
+test('session hook: publishing is classified by what it publishes, in every spelling', () => {
+  const n = (c) => publishingCalls(c, '/tmp').length;
+  assert.equal(n('git commit -am x'), 1);
+  assert.equal(n('git commit -qam"x y"'), 1);
+  assert.deepEqual(publishingCalls('git commit -aF notes.txt', '/tmp')[0].files, ['notes.txt']);
+  assert.equal(n('busybox ash -c "git push"'), 1);
+  assert.equal(n('hush -c "git push"'), 1);
+  assert.equal(n('flock /tmp/l git push origin main'), 1);
+  assert.equal(n('watch "git push"'), 1);
+  assert.equal(n("su -c 'git push' someone"), 1);
+  assert.equal(n('find . -exec git push {} \;'), 1);
+  assert.equal(n('parallel git push ::: origin'), 1);
+  assert.equal(n('echo git push'), 0);
+  assert.equal(n('git status'), 0);
+  // A gist goes to an account, not the folder's origin; its files are read.
+  const g = publishingCalls('gh gist create a.txt b.txt', '/tmp')[0];
+  assert.equal(g.repo, '-'); assert.deepEqual(g.files, ['a.txt', 'b.txt']);
+  assert.equal(publishingCalls('gh api repos/other-owner/other-repo/issues -f title=x', '/tmp')[0].repo, 'other-owner/other-repo');
+  assert.equal(publishingCalls('gh api gists -f x=1', '/tmp')[0].repo, '-');
+});
