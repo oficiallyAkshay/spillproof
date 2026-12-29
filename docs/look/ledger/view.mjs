@@ -47,7 +47,11 @@ function reportLine(d) {
 }
 
 // What each check covered, under its time, so a check of one repository never reads as an all-clear day.
-function scopeText(r) {
+function scopeText(r, d) {
+  const un = d && d.report && d.report.started_at === r.started_at ? d.report.repositories_unreadable : 0;
+  return scopeBase(r) + (un ? `, ${un} not read` : "");
+}
+function scopeBase(r) {
   const n = r.repositories_checked && r.repositories_checked.value;
   if (r.scope === "full_check") return n != null ? `All ${n}` : "All";
   if (r.scope === "one_repository") return n != null ? `${n} repo` : "1 repo";
@@ -69,11 +73,11 @@ function log(d, ui = {}) {
     const title = `${fmtDay(r.started_at)} ${fmtClock(r.started_at)}. ${SCOPE[r.scope]}${n != null ? `, ${n} checked` : ""}${r.duration_ms.value != null ? `. Took ${fmtDuration(r.duration_ms.value)}` : ""}`;
     const what = known
       ? `<span class="lbar"><i class="${leak ? "leak" : "clear"}" style="width:${r.finds.total === 0 ? 0 : Math.max(4, Math.round((r.finds.total / max) * 100))}%"></i></span><b class="num lv">${r.finds.total}</b><span class="quiet lk">${r.finds.by_kind.map((k) => esc(KIND[k.kind]) + ` <span class="num">${k.count}</span>`).join(", ")}</span>`
-      : `<span class="lsay quiet">${r.outcome === "running" ? "Checking now" : esc(unknownText(r.finds.unknown_reason))}</span>`;
-    return `<li class="lrow2" tabindex="0" title="${esc(title)}" aria-label="${esc(title)}"><span class="lt num">${esc(fmtDay(r.started_at))} <span class="quiet">${esc(fmtClock(r.started_at))}</span></span><span class="lo">${outcomeTag(r.outcome)}</span><span class="lw">${what}</span><span class="ls num quiet">${esc(scopeText(r))}</span></li>`;
+      : `<span class="lsay quiet">${r.outcome === "running" ? "Checking now" : REASON[r.outcome] ? esc(REASON[r.outcome]) : esc(unknownText(r.finds.unknown_reason))}</span>`;
+    return `<li class="lrow2" tabindex="0" title="${esc(title)}" aria-label="${esc(title)}"><span class="lt num">${esc(fmtDay(r.started_at))} <span class="quiet">${esc(fmtClock(r.started_at))}</span></span><span class="lo">${outcomeTag(r.outcome)}</span><span class="lw">${what}</span><span class="ls num quiet">${esc(scopeText(r, d))}</span></li>`;
   }).join("");
   const cut = d.runs.page.total > d.runs.page.size
-    ? `<p class="quiet cover"><span class="num">${d.runs.runs.length}</span> of <span class="num">${d.runs.page.total}</span> checks on record are shown. The totals count all of them.</p>` : "";
+    ? `<p class="quiet cover">Newest <span class="num">${runs.length}</span> of <span class="num">${d.runs.page.total}</span> checks. The totals above count all <span class="num">${d.runs.page.total}</span>.</p>` : "";
   return { html: `<ol class="log" aria-label="Checks, newest first, with the leaks each one found">${rows}</ol>${cut}`, zone: zoneLabel(runs[0].started_at) };
 }
 function openList(d) {
@@ -122,11 +126,11 @@ function repos(d, ui) {
   const inLast = (x) => rep && x.last_check.value && new Date(x.last_check.value) >= new Date(rep.started_at);
   const said = (x) => x.state === "not_checked" || x.state === "unreadable";
   const openBy = new Map(((d.status && d.status.open_leaks) || []).map((l) => [l.repository, l]));
-  const step = (x) => openBy.has(x.name) ? `<div class="row-step">${nextControl(openBy.get(x.name).next_step)}${x.state === "unreadable" ? `<div class="quiet">The last check could not read it. Give Spillproof read access to this repository, then check again.</div>` : ""}</div>` : x.state === "unreadable" ? `<div class="row-step quiet">Give Spillproof read access to this repository, then check again.</div>` : "";
+  const step = (x) => openBy.has(x.name) ? `<div class="row-step">${nextControl(said(x) ? "grant_read_access" : openBy.get(x.name).next_step)}${x.state === "unreadable" ? `<div class="quiet">The last check could not read it. Give Spillproof read access to this repository, then check again.</div>` : ""}</div>` : x.state === "unreadable" ? `<div class="row-step quiet">Give Spillproof read access to this repository, then check again.</div>` : "";
   const rows = r.repositories.map((x) => `
     <tr ${x.name === ui.repo ? 'class="sel" data-sel aria-current="true"' : ""}><td class="name-c"><b title="${esc(x.name)}">${esc(x.name)}</b></td><td>${repoTag(x.state)}</td>
       <td class="quiet num">${said(x) && !x.last_check.value ? "" : inLast(x) ? "In the last check" : x.last_check.value ? esc(fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value)) : esc(unknownText(x.last_check.unknown_reason))}</td>
-      <td class="finds-c">${x.finds.total == null ? (said(x) ? "" : `<span class="quiet">${esc(unknownText(x.finds.unknown_reason))}</span>`) : x.finds.total === 0 ? `<span class="quiet">None</span>` : `<span class="num">${x.finds.total}</span> <span class="quiet">${kinds(x.finds.by_kind)}</span>`}${step(x)}</td></tr>`).join("");
+      <td class="finds-c">${x.finds.total == null ? (said(x) ? (openBy.has(x.name) ? `${esc(KIND[openBy.get(x.name).kind])}, open <span class="num">${esc(fmtAge(openBy.get(x.name).age_ms))}</span> <span class="quiet">Not confirmed</span>` : "") : `<span class="quiet">${esc(unknownText(x.finds.unknown_reason))}</span>`) : x.finds.total === 0 ? `<span class="quiet">None</span>` : `<span class="num">${x.finds.total}</span> <span class="quiet">${kinds(x.finds.by_kind)}</span>`}${step(x)}</td></tr>`).join("");
   return `<div class="home"><h1 class="lead plain">Repositories <span class="quiet num cnt">${r.totals.repositories}</span></h1>
     <p class="quiet lede">${r.totals.by_state.map((s) => `<span class="num">${s.count}</span> ${esc(({ clear: "clear", leak_open: "with a leak", not_checked: "not checked yet", unreadable: "not readable" })[s.state] || "unknown")}`).join(" · ")}</p>
     <table class="tbl"><thead><tr><th>Name</th><th>State</th><th>Last check</th><th>Finds</th></tr></thead><tbody>${rows}</tbody></table></div>`;

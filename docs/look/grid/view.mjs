@@ -1,7 +1,7 @@
 // Grid: the watch as a coverage matrix. Columns are the repositories, rows are the checks Spillproof
 // runs; each cell says what that check found in that repository, or that it could not say.
 // The history of checks is a row of beads under the grid. An open leak is a to-do above the grid at every width.
-import { KIND, REPO_STATE, SCOPE, openSplit, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, isRunning } from "../shared/data.mjs";
+import { KIND, REPO_STATE, SCOPE, zoneLabel, openSplit, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, isRunning } from "../shared/data.mjs";
 import { statusPill, sayHeadline, repoTag, outcomeTag, checkControl, runChart, shape, errorBanner, reportLine, nextControl, noneWord, lastCheckAgo, menuIcon } from "../shared/parts.mjs";
 
 export const name = "Grid";
@@ -32,9 +32,14 @@ function matrix(d, ui) {
 
 function todo(d) {
   const open = d.status ? d.status.open_leaks : [];
-  if (!open.length) return "";
   const un = openSplit(d).unconfirmed;
-  return `<section class="todo"><h2>To do</h2><ol>${open.map((l) => { const u = un.includes(l); return `<li class="${u ? "unconf" : ""}"><div><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button> <span class="quiet">${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span>${u ? `<span class="unc">Not confirmed: the last check could not read it.</span>` : ""}</div>${nextControl(u ? "grant_read_access" : l.next_step)}</li>`; }).join("")}</ol></section>`;
+  // A repository the last check could not read has a next step too, even with no leak open in it.
+  const openNames = new Set(open.map((l) => l.repository));
+  const unread = (d.repositories ? d.repositories.repositories : []).filter((r) => r.state === "unreadable" && !openNames.has(r.name));
+  if (!open.length && !unread.length) return "";
+  const a = open.map((l) => { const u = un.includes(l); return `<li class="${u ? "unconf" : ""}"><div><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button> <span class="quiet">${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span>${u ? `<span class="unc">Not confirmed: the last check could not read it.</span>` : ""}</div>${nextControl(u ? "grant_read_access" : l.next_step)}</li>`; });
+  const b = unread.map((r) => `<li class="unconf"><div><button class="link" data-repo="${esc(r.name)}">${esc(r.name)}</button> <span class="unc">The last check could not read it.</span></div>${nextControl("grant_read_access")}</li>`);
+  return `<section class="todo"><h2>To do</h2><ol>${a.concat(b).join("")}</ol></section>`;
 }
 
 function beads(d) {
@@ -63,7 +68,7 @@ function home(d, ui) {
   const sh = sayHeadline(d);
   const t = d.status.totals, tk = t.unknown_reason == null;
   const counts = `<dl class="counts"><div><dt>${d.repositories.totals.repositories === 1 ? "Repository" : "Repositories"} watched</dt><dd class="num">${d.repositories.totals.repositories}</dd></div>${tk ? `<div><dt>${t.runs === 1 ? "Check" : "Checks"}</dt><dd class="num">${t.runs}</dd></div><div><dt>${t.leaks_found === 1 ? "Leak" : "Leaks"} found</dt><dd class="num">${t.leaks_found}</dd></div>` : `<div><dt>Counts</dt><dd class="quiet">${esc(unknownText(t.unknown_reason))}</dd></div>`}</dl>`;
-  return `<div class="pad homepad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${counts}${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}${reportLine(d)}<div class="o-todo" id="todo">${todo(d)}</div><div class="o-grid">${matrix(d, ui)}</div><div class="o-chart">${d.runs && d.runs.runs.length > 2 ? runChart(d, { label: "Checks over time" }) : beads(d)}</div></div>`;
+  return `<div class="pad homepad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${counts}${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}<p class="quiet range">${esc(fmtRange(d.status.range))}. Times in ${esc(zoneLabel(d.status.range.from))}.</p>${reportLine(d)}<div class="o-todo" id="todo">${todo(d)}</div><div class="o-grid">${matrix(d, ui)}</div><div class="o-chart">${d.runs && d.runs.runs.length > 2 ? runChart(d, { label: "Checks over time" }) : beads(d)}</div></div>`;
 }
 
 function repos(d, ui) {
@@ -102,5 +107,5 @@ export function menuPanel(d, ui) {
   const open = d.status ? d.status.open_leaks : [];
   const s = sayHeadline(d), ago = lastCheckAgo(d), first = open[0];
   const newest = first ? `<p class="mp-new"><b>${esc(first.repository)}</b><br><span class="quiet">${esc(KIND[first.kind])}, open ${esc(fmtAge(first.age_ms))}</span></p>${open.length > 1 ? `<p class="quiet mp-last">and <span class="num">${open.length - 1}</span> more in the window</p>` : ""}` : "";
-  return `<div class="mp"><div class="mp-head ${s.tone}"><span class="lead-icon">${menuIcon(d, ui)}</span><b>${open.length ? `<span class="num">${open.length}</span> open` : esc(s.text)}</b></div>${errorBanner(d)}${newest}${ago ? `<p class="quiet mp-last">Last check ${ago}</p>` : ""}<div class="mp-actions">${checkControl(d, ui)}<button class="btn" data-go="home">Open Spillproof</button></div></div>`;
+  return `<div class="mp"><div class="mp-head ${s.tone}"><span class="lead-icon">${menuIcon(d, ui)}</span><b>${esc(s.text)}</b></div>${errorBanner(d)}${newest}${ago ? `<p class="quiet mp-last">Last check ${ago}</p>` : ""}<div class="mp-actions">${checkControl(d, ui)}<button class="btn" data-go="home">Open Spillproof</button></div></div>`;
 }
