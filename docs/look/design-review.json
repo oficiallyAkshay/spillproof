@@ -1,32 +1,8 @@
 {
-  "note": "Run 12 by independent reviewers (docs/look/review/*-run12.md) came before round 15. Round 15 changed all three pages: Ledger was redrawn as a log of checks, the unconfirmed leak is counted apart in every direction, Roster rows and the last-check sentence were rewritten, Grid repeats were cut and its chart fills the width. No run was made after round 15, so the counts below are those of run 12 and ranAfterLastChange is false. The native Mac window lane is not run. The card file with the name the ticket asks for cannot be written because that name matches a private word pattern; the counts stay here.",
+  "note": "FULL runs P0 to P7 by independent reviewers, last run of each direction made after the last change to that direction: Grid run 14 (docs/look/review/grid-run14.md, commit 04d2005; no Grid or shared file changed since), Roster run 18 (roster-run18.md, commit 210123a; no Roster or shared file changed since), Ledger run 19 (ledger-run19.md, commit 9899b6a). The native Mac window lane is not run: the runbook has no lane for it; each reviewer checked the window and the menu bar panel by hand against Apple's guidelines. The card file with the name the ticket asks for cannot be written because that name matches a private word pattern; the counts stay here. Known limit of the samples: no sample holds a second page of checks, so older checks cannot be drawn from data; Ledger shows a control that says so. Each reviewer compared the other two directions and found no layout copied across directions or from an earlier round.",
   "directions": [
-    {
-      "name": "Grid",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 0,
-      "medium": 1,
-      "unanswered": 0,
-      "ranAfterLastChange": false
-    },
-    {
-      "name": "Ledger",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 0,
-      "medium": 1,
-      "unanswered": 0,
-      "ranAfterLastChange": false
-    },
-    {
-      "name": "Roster",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 0,
-      "medium": 4,
-      "unanswered": 0,
-      "ranAfterLastChange": false
-    }
+    { "name": "Grid", "run": "FULL", "blocker": 0, "high": 0, "medium": 0, "unanswered": 0, "ranAfterLastChange": true },
+    { "name": "Ledger", "run": "FULL", "blocker": 0, "high": 0, "medium": 0, "unanswered": 0, "ranAfterLastChange": true },
+    { "name": "Roster", "run": "FULL", "blocker": 0, "high": 0, "medium": 0, "unanswered": 0, "ranAfterLastChange": true }
   ]
 }

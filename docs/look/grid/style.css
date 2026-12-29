@@ -74,3 +74,9 @@ button.gc { border: 0; font: inherit; cursor: pointer; text-decoration: underlin
 .range { margin: 6px 0 0; font-size: 12px; } .o-chart .rc-bar { width: 60%; max-width: 72px; }
 .rc-r { font-size: 11px; color: var(--ink2); white-space: normal; text-align: center; line-height: 1.2; }
 @media (max-width: 760px) { .todo ol { grid-template-columns: minmax(0, 1fr); } .o-chart .rc-col { min-width: 88px; } }
+.homepad > .range { order: 1 !important; margin: -6px 0 14px; }
+@media (max-width: 760px) {
+  .rrow > summary > :nth-child(3), .rrow > summary > :nth-child(4) { grid-column: 2 / -1; }
+  .rrow > summary > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .o-chart .rc-col { min-width: 60px; } .o-chart .rc-plot { gap: 4px; overflow-x: auto; overflow-y: visible; padding-bottom: 44px; margin-bottom: 0; }
+}
