@@ -1,0 +1,44 @@
+{
+  "contract_version": {
+    "major": 1,
+    "minor": 0
+  },
+  "generated_at": "2026-12-20T09:30:00Z",
+  "totals": {
+    "repositories": 2,
+    "by_state": [
+      {
+        "state": "not_checked",
+        "count": 2
+      }
+    ]
+  },
+  "repositories": [
+    {
+      "name": "sample-lib",
+      "state": "not_checked",
+      "last_check": {
+        "value": null,
+        "unknown_reason": "no_record"
+      },
+      "finds": {
+        "total": null,
+        "by_kind": [],
+        "unknown_reason": "no_record"
+      }
+    },
+    {
+      "name": "sample-api",
+      "state": "not_checked",
+      "last_check": {
+        "value": null,
+        "unknown_reason": "no_record"
+      },
+      "finds": {
+        "total": null,
+        "by_kind": [],
+        "unknown_reason": "no_record"
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "contract_version": {
+    "major": 1,
+    "minor": 0
+  },
+  "generated_at": "2026-12-20T09:30:00Z",
+  "action": "stop",
+  "key": "00000000000000b2",
+  "result": "already_stopped",
+  "run_id": null
+}

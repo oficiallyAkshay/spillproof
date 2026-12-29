@@ -1,0 +1,46 @@
+{
+  "contract_version": {
+    "major": 1,
+    "minor": 0
+  },
+  "generated_at": "2026-12-20T09:30:00Z",
+  "range": {
+    "from": "2026-12-13T09:30:00Z",
+    "to": "2026-12-20T09:30:00Z"
+  },
+  "totals": {
+    "runs": 14,
+    "repositories_checked": 56,
+    "leaks_found": 5,
+    "open_now": 2,
+    "by_kind": [
+      {
+        "kind": "key",
+        "count": 3
+      },
+      {
+        "kind": "file",
+        "count": 2
+      }
+    ],
+    "unknown_reason": null
+  },
+  "leaking_now": {
+    "state": "yes",
+    "unknown_reason": null
+  },
+  "open_leaks": [
+    {
+      "repository": "sample-api",
+      "kind": "key",
+      "age_ms": 93600000,
+      "next_step": "rotate_secret"
+    },
+    {
+      "repository": "sample-site",
+      "kind": "file",
+      "age_ms": 7200000,
+      "next_step": "remove_from_tree"
+    }
+  ]
+}

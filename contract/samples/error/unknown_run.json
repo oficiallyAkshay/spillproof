@@ -1,0 +1,12 @@
+{
+  "contract_version": {
+    "major": 1,
+    "minor": 0
+  },
+  "generated_at": "2026-12-20T09:30:00Z",
+  "error": {
+    "code": "unknown_run",
+    "sentence": "There is no check with that id.",
+    "next_step": "Pick a check from the history."
+  }
+}

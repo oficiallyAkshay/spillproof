@@ -1,0 +1,21 @@
+{
+  "contract_version": {
+    "major": 1,
+    "minor": 0
+  },
+  "generated_at": "2026-12-20T09:30:00Z",
+  "checks": [
+    {
+      "id": "key",
+      "text": "Looks for keys and tokens."
+    },
+    {
+      "id": "file",
+      "text": "Looks for files that should never be public."
+    }
+  ],
+  "private_list": {
+    "state": "unknown",
+    "unknown_reason": "no_record"
+  }
+}
