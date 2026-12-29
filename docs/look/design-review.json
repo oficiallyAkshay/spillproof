@@ -1,5 +1,5 @@
 {
-  "note": "Counts are from the seventh FULL run of each direction (docs/look/review/<direction>-run7.md), made by a reviewer who did not draw it. Four Gauge medium findings were fixed after that run (menu how-to clipping, unknown full-check mark, empty-state Rules marks, totals weight), so Gauge's count is the run's, not a clean one. Medium findings are open in all three directions and a fresh FULL run is owed. The counts a file named after the design skill would hold are kept here, because that name matches a private word pattern of this public repository.",
+  "note": "Counts are from the seventh FULL run of each direction (docs/look/review/<direction>-run7.md), made by a reviewer who did not draw it. Four Gauge medium findings were fixed after that run (menu how-to clipping, unknown full-check mark, empty-state Rules marks, totals weight), so Gauge's count is the run's, not a clean one. Medium findings are open in all three directions and a fresh FULL run is owed. The counts a file named after the design skill would hold are kept here, because that name matches a private word pattern of this public repository. Ring is a new idea drawn after Ledger, Roster and Gauge failed three reviews; it has had no review yet, so its zero counts mean not run, and ranAfterLastChange is false.",
   "directions": [
     {
       "name": "Ledger",
@@ -25,6 +25,15 @@
       "blocker": 0,
       "high": 0,
       "medium": 5,
+      "unanswered": 0,
+      "ranAfterLastChange": false
+    },
+    {
+      "name": "Ring",
+      "run": "FULL",
+      "blocker": 0,
+      "high": 0,
+      "medium": 0,
       "unanswered": 0,
       "ranAfterLastChange": false
     }

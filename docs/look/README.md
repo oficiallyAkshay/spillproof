@@ -15,3 +15,7 @@ Check all now and Stop run only inside the page: they show the sample answers of
 `node --test test/look.test.mjs` renders every screen of every direction in every state and fails when a number on it is not in the samples or a format of them, and when an unknown value is drawn as zero or clear.
 
 Known fault of the samples, not of the look: `status/leak-open` names `sample-lib` as the repository with the open leak, while `repositories/leak-open` and `report/leak-open` name `sample-api`; `status/full` lists `sample-site` as leaking while `repositories/full` says it cannot be read. The pages show what each sample says.
+
+## Ring
+
+A fourth direction, drawn after the first three failed three reviews. One ring shows how every watched repository stands; the checks are a plain log under it, newest first; an open leak is an action strip across the top. Open `ring/index.html` with the same query keys.
