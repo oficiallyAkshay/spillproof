@@ -24,15 +24,13 @@ const npm = (cwd, args, scratch) => spawnSync('npm', args, { cwd, encoding: 'utf
   npm_config_cache: path.join(scratch, 'cache'), npm_config_update_notifier: 'false', npm_config_audit: 'false', npm_config_fund: 'false',
   npm_config_userconfig: path.join(scratch, 'npmrc'), npm_config_globalconfig: path.join(scratch, 'npmrc-global') } });
 
-// The three steps of the README's "In action" section, in order, as commands. Step 1 says the install in words
-// (readmerlin keeps install commands out of a README); steps 2 and 3 end with the command itself.
+// The three steps of the README's "In action" section, in order, as commands. Each step ends with its command.
 export function quickStart() {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const m = /^## In action\n\n[^\n]*\n\n1\. ([^\n]*)\n2\. ([^\n]*)\n3\. ([^\n]*)\n/m.exec(readme);
   assert.ok(m, 'the README has an In action section with three numbered steps');
-  assert.equal(m[1], 'Install the spillproof package from its GitHub release, globally.');
   const command = (step) => { const c = /`([^`]+)`$/.exec(step); assert.ok(c, `step ends with its command: ${step}`); return c[1]; };
-  return ['npm install --global spillproof', command(m[2]), command(m[3])];
+  return [command(m[1]), command(m[2]), command(m[3])];
 }
 // The result block of the README's "In action" section: the finding lines and the verdict, with each commit's short sha masked.
 const mask = (l) => l.replace(/history:[0-9a-f]{8}:/, 'history:<sha>:');
