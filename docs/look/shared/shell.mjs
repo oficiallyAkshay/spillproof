@@ -96,8 +96,9 @@ export function mount(view) {
     // A double click on Check all now must not stop the check it just started: Stop takes the pointer after a short moment.
     if (t.dataset.action === "stop") { if (ui.startedAt && Date.now() - ui.startedAt < 500) return; ui.checking = false; ui.stopped = true; }
     draw();
+    if (t.dataset.repo && window.matchMedia("(max-width: 760px)").matches) { const i = root.querySelector(".insp"); if (i) i.scrollIntoView({ block: "start" }); }
   });
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSteps(null); if (e.key === "Escape" && ui.menu) { ui.menu = false; draw(); } });
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape") { const o = root.querySelector("details.step[open] > summary"); closeSteps(null); if (o) o.focus(); } if (e.key === "Escape" && ui.menu) { ui.menu = false; draw(); const m = document.querySelector("[data-menu]"); if (m) m.focus(); } });
   // A view that orders its parts by width moves them in place; the page is never rebuilt, so focus, open how-tos and scroll stay.
   if (typeof matchMedia === "function" && typeof view.onWidth === "function") matchMedia("(max-width: 760px)").addEventListener("change", (e) => view.onWidth(root, e.matches));
   load();

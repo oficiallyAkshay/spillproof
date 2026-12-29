@@ -64,7 +64,9 @@ function home(d, ui) {
   if (!stateOk(d)) return `<div class="pad"><p class="big">Nothing recorded yet.</p><p class="quiet">Check all now writes the first record.</p></div>`;
   if (!d.repositories || !d.repositories.totals.repositories) return `<div class="pad"><p class="big">Nothing is watched yet.</p><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const sh = sayHeadline(d);
-  return `<div class="pad homepad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}${reportLine(d)}${conflictNote(d)}<div class="o-todo" id="todo">${todo(d)}</div><div class="o-grid">${matrix(d, ui)}</div>${beads(d)}</div>`;
+  const t = d.status.totals, tk = t.unknown_reason == null;
+  const counts = `<dl class="counts"><div><dt>Repositories watched</dt><dd class="num">${d.repositories.totals.repositories}</dd></div>${tk ? `<div><dt>Checks</dt><dd class="num">${t.runs}</dd></div><div><dt>Leaks found</dt><dd class="num">${t.leaks_found}</dd></div>` : `<div><dt>Counts</dt><dd class="quiet">${esc(unknownText(t.unknown_reason))}</dd></div>`}</dl>`;
+  return `<div class="pad homepad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${counts}${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}${reportLine(d)}${conflictNote(d)}<div class="o-todo" id="todo">${todo(d)}</div><div class="o-grid">${matrix(d, ui)}</div>${beads(d)}</div>`;
 }
 
 function repos(d, ui) {
@@ -87,7 +89,7 @@ function rules(d, ui) {
   const anyRead = reps.some((r) => ["clear", "leak_open"].includes(r.state));
   const items = d.rules.checks.map((c) => {
     const where = reps.filter((r) => ["clear", "leak_open"].includes(r.state) && r.finds.by_kind.some((k) => k.kind === c.id)).map((r) => `<span class="tag leak">${shape("leak")}${esc(r.name)} <span class="num">${r.finds.by_kind.find((k) => k.kind === c.id).count}</span></span>`).join(" ");
-    return `<li><b>${esc(KIND[c.id])}</b><span class="quiet">${esc(c.text)}</span><span class="where">${where || `<span class="quiet">${anyRead ? esc(noneWord(d)) : "Not checked yet"}</span>`}</span></li>`;
+    return `<li><b>${esc(KIND[c.id])}</b><span class="quiet">${esc(c.text)}</span><span class="where">${where || `<span class="quiet">${d.error ? "Unknown, the engine is not running" : anyRead ? esc(noneWord(d)) : "Not checked yet"}</span>`}</span></li>`;
   }).join("");
   return `<div class="pad"><h1 class="h1">What Spillproof checks</h1>${isRunning(d, ui) ? `<p class="conflict">A check is running. These figures are from the last finished check.</p>` : ""}<p class="quiet">${pl.state === "in_use" ? "Your private list is in use." : pl.state === "not_in_use" ? "No private list is in use. Private words and names are not checked." : esc(unknownText(pl.unknown_reason))}</p><ul class="rules">${items}</ul></div>`;
 }

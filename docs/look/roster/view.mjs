@@ -57,7 +57,7 @@ function strip(d) {
     return `<li class="ds ${here.length ? "" : older ? "idle older" : "idle"}" ${older ? 'title="Older checks are not loaded" aria-label="Older checks are not loaded"' : ""}><ol class="dbars">${bars}</ol><span class="dl num">${esc(label)}${older ? `<span class="dl2">not loaded</span>` : ""}</span></li>`;
   }).join("");
   const cov = cut ? `<p class="quiet cover"><span class="num">${d.runs.page.size}</span> of <span class="num">${d.runs.page.total}</span> checks on record. Older ones are not loaded.</p>` : "";
-  return `${cov}<div class="strip-wrap"><ol class="strip" aria-label="Leaks found by each check, one slot for each day, oldest first">${slots}</ol></div>`;
+  return `${cov}<div class="strip-wrap"><ol class="strip${runs.length < 3 ? " few" : ""}" aria-label="Leaks found by each check, one slot for each day, oldest first">${slots}</ol></div>`;
 }
 
 // Home draws the checks once, as the chart. The same checks as a table sit behind "All checks".
@@ -93,7 +93,7 @@ function home(d) {
   if (!known) return `<div class="pane"><p class="lede-big">Check all now writes the first record.</p></div>`;
   if (none) return `<div class="pane"><p class="lede-big">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   return `<h1 class="sr">Home</h1><div class="cols">
-    <section class="colL"><h2>Checks</h2>${history(d)}</section>
+    <section class="colL"><h2>Checks</h2><p class="quiet legend">Each bar is one check; its height and number are the leaks it found. Marks under a bar: a tick is clear, a cross failed, a square stopped.</p>${history(d)}</section>
     <aside class="colR">${openCards(d)}${needsLook(d)}
       <section class="sec"><h2>${esc(fmtRange(st.range))}</h2><dl class="facts-dl">${d.repositories ? `<dt>Repositories watched</dt><dd class="num">${d.repositories.totals.repositories}</dd>` : ""}<dt>Checks</dt><dd class="num">${t.runs}</dd><dt>Repository checks</dt><dd class="num">${t.repositories_checked}</dd><dt>Leaks found</dt><dd class="num">${t.leaks_found}</dd></dl>
       ${t.by_kind.length ? `<p class="kt">${t.by_kind.map((k) => `<span class="tag">${esc(KIND[k.kind])} <span class="num">${k.count}</span></span>`).join(" ")}</p>` : ""}${reportLine(d)}</section></aside></div>`;

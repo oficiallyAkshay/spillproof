@@ -98,7 +98,7 @@ function chart(d) {
   }).join("");
   const more = d.runs.page.total > d.runs.page.size
     ? `<p class="quiet cover"><span class="num">${d.runs.runs.length}</span> of <span class="num">${d.runs.page.total}</span> checks on record are shown.</p>` : "";
-  return { html: `<ol class="bars" aria-label="Leaks found by each check, one slot for each day, newest first">${slots}</ol>${more}`, zone: zoneLabel(runs[0].started_at) };
+  return { html: `<ol class="bars${runs.length < 3 ? " few" : ""}" aria-label="Leaks found by each check, one slot for each day, newest first">${slots}</ol>${more}`, zone: zoneLabel(runs[0].started_at) };
 }
 const OUT_NAME = (r) => ({ clear: "Clear", leaks_found: "Leaks found", failed: "Failed", stopped: "Stopped", running: "Checking" })[r.outcome] || "Unknown";
 
@@ -151,10 +151,12 @@ function repos(d, ui) {
   const rep = d.report && d.report.state !== "running" ? d.report : null;
   const inLast = (x) => rep && x.last_check.value && new Date(x.last_check.value) >= new Date(rep.started_at);
   const said = (x) => x.state === "not_checked" || x.state === "unreadable";
+  const openBy = new Map(((d.status && d.status.open_leaks) || []).map((l) => [l.repository, l]));
+  const step = (x) => openBy.has(x.name) ? `<div class="row-step">${nextControl(openBy.get(x.name).next_step)}</div>` : x.state === "unreadable" ? `<div class="row-step quiet">Give Spillproof read access to this repository, then check again.</div>` : "";
   const rows = r.repositories.map((x) => `
     <tr ${x.name === ui.repo ? 'class="sel" data-sel aria-current="true"' : ""}><td class="name-c"><b title="${esc(x.name)}">${esc(x.name)}</b></td><td>${repoTag(x.state)}</td>
       <td class="quiet num">${said(x) && !x.last_check.value ? "" : inLast(x) ? "In the last check" : x.last_check.value ? esc(fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value)) : esc(unknownText(x.last_check.unknown_reason))}</td>
-      <td class="finds-c">${x.finds.total == null ? (said(x) ? "" : `<span class="quiet">${esc(unknownText(x.finds.unknown_reason))}</span>`) : x.finds.total === 0 ? `<span class="quiet">None</span>` : `<span class="num">${x.finds.total}</span> <span class="quiet">${kinds(x.finds.by_kind)}</span>`}</td></tr>`).join("");
+      <td class="finds-c">${x.finds.total == null ? (said(x) ? "" : `<span class="quiet">${esc(unknownText(x.finds.unknown_reason))}</span>`) : x.finds.total === 0 ? `<span class="quiet">None</span>` : `<span class="num">${x.finds.total}</span> <span class="quiet">${kinds(x.finds.by_kind)}</span>`}${step(x)}</td></tr>`).join("");
   return `<div class="home"><h1 class="lead plain">Repositories <span class="quiet num cnt">${r.totals.repositories}</span></h1>
     <p class="quiet lede">${r.totals.by_state.map((s) => `<span class="num">${s.count}</span> ${esc(({ clear: "clear", leak_open: "with a leak", not_checked: "not checked yet", unreadable: "not readable" })[s.state] || "unknown")}`).join(" · ")}</p>
     <table class="tbl"><thead><tr><th>Name</th><th>State</th><th>Last check</th><th>Finds</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -163,9 +165,10 @@ function repos(d, ui) {
 function rules(d) {
   const found = new Map((d.status && d.status.totals.by_kind || []).map((k) => [k.kind, k.count]));
   const known = d.status && d.status.totals.unknown_reason == null;
+  const never = known && d.status.totals.runs === 0;
   const items = d.rules.checks.map((c) => `
     <li class="rule"><div><b>${esc(KIND[c.id])}</b><div class="quiet">${esc(c.text)}</div></div>
-      <div class="rule-n">${!known ? "" : found.has(c.id) ? `<span class="num">${found.get(c.id)}</span> found` : `<span class="quiet">None found</span>`}</div></li>`).join("");
+      <div class="rule-n">${!known ? "" : never ? `<span class="quiet">Not checked yet</span>` : found.has(c.id) ? `<span class="num">${found.get(c.id)}</span> found` : `<span class="quiet">None found</span>`}</div></li>`).join("");
   const readNote = known && hasUnread(d) ? " Counts are for the repositories read." : "";
   const pl = d.rules.private_list;
   const plText = pl.state === "in_use" ? "Your private list is in use." : pl.state === "not_in_use" ? "No private list is in use. Private words and names are not checked." : unknownText(pl.unknown_reason);

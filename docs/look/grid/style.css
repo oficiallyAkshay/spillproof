@@ -47,3 +47,14 @@ button.gc { border: 0; font: inherit; cursor: pointer; text-decoration: underlin
 .rbody summary { display: block; } .rbody summary::before { content: none; }
 
 @media (max-width: 760px) { .o-todo { margin-top: 4px; margin-bottom: 18px; } }
+
+/* Round 10: the how-to opens inside its row, so it is never cut by the window or over the next step (F1, F2). */
+.todo .howto-box { position: static; width: auto; max-width: 100%; margin-top: 8px; box-shadow: none; }
+.todo li { flex-wrap: wrap; }
+/* A column that says only "not checked" or "cannot read" is narrow; known columns keep the room (F3). */
+.gridt td.merged { width: 84px; max-width: 96px; font-size: 12px; padding: 6px 4px; }
+.gridt td.merged .gc { flex-direction: column; gap: 2px; }
+
+.counts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 8px 0 14px; } .counts dt { font-size: 12px; color: var(--ink2); } .counts dd { margin: 0; font-size: 20px; font-weight: 650; }
+/* Unknown beads are small and hatched; known beads carry their number (F5). */
+.beads li .tag { font-size: 12px; }

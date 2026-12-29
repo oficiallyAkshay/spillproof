@@ -107,3 +107,9 @@
 /* Page order: the sentence and the open list first at every width; on a wide window the chart sits left. */
 .grid .hero { grid-column: 1; grid-row: 1; } .grid .rail { grid-column: 2; grid-row: 1; }
 @media (max-width: 720px) { .grid .hero, .grid .rail { grid-column: 1; grid-row: auto; } }
+
+/* Round 10: few checks draw a short strip, the free height goes to the open list (N1). */
+.bars.few .col-track { height: 80px; } .bars.few .slot { min-width: 64px; }
+.row-step { margin-top: 6px; font-size: 13px; }
+/* Phone: the finds cell wraps, no content past the edge (N5). */
+@media (max-width: 720px) { .finds-c { white-space: normal; } .tbl { table-layout: fixed; } .tbl td, .tbl th { overflow-wrap: anywhere; } }

@@ -84,3 +84,12 @@
 
 /* A state tag wraps inside its cell on a phone and never runs into the Finds cell. */
 @media (max-width: 720px) { .list .tbl td .tag { white-space: normal; max-width: 100%; } .list .tbl td { overflow-wrap: anywhere; vertical-align: top; } }
+
+/* Round 10: legend for the bars (M3); a short strip for one or two checks (M4); the unknown slot is slim (M5). */
+.legend { font-size: 13px; margin: 0 0 10px; max-width: 60ch; }
+.strip.few { max-width: 360px; } .strip.few .sbw { height: 60px; }
+.ds.older { flex: 0 0 28px !important; min-width: 28px !important; max-width: 28px !important; } .ds.older .dl { font-size: 11px; writing-mode: vertical-rl; }
+/* The menu panel is never taller than the screen; its action stays reachable (M6). */
+.popover { max-height: min(80vh, 560px); overflow-y: auto; } .mp-actions { position: sticky; bottom: 0; background: var(--panel, Canvas); padding-top: 8px; }
+/* Phone: the how-to opens inside the window, under its button (M1). */
+@media (max-width: 760px) { .insp .howto-box, .insp details.step .howto-box { position: static !important; width: auto !important; margin-top: 8px; box-shadow: none; } }

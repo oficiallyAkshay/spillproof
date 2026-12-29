@@ -1,5 +1,5 @@
 {
-  "note": "Run 9 by three independent reviewers (docs/look/review/*-run9.md) after the last change to the pages: 0 blocker for all; high: Grid 1; medium open: Ledger 5, Roster 7, Grid 6. Gauge was dropped (same idea as Ledger and Grid). Open findings include near-empty chart plots and unknowns sized like data (Ledger, Roster), Home reading history before the answer (Roster), Repositories without a next step (Ledger), and the Grid high finding in its report. The native Mac window lane is not run (no lane in the runbook). The result file under its required name is not written because that name matches a private word pattern.",
+  "note": "Round 10 changed the pages after run 9: fixes for Ledger N1, N3, N4, N5; Roster M1 to M7 (M4, M5 in part); Grid F1 to F7 in part (counts above the grid, how-to in the row, narrow unknown columns, Escape focus, engine-off Rules word). No independent run was made after these changes, so ranAfterLastChange is false and the counts below are those of run 9. Gauge was dropped earlier. The native Mac window lane is not run.",
   "directions": [
     {
       "name": "Grid",
@@ -8,7 +8,7 @@
       "high": 1,
       "medium": 6,
       "unanswered": 0,
-      "ranAfterLastChange": true
+      "ranAfterLastChange": false
     },
     {
       "name": "Ledger",
@@ -17,7 +17,7 @@
       "high": 0,
       "medium": 5,
       "unanswered": 0,
-      "ranAfterLastChange": true
+      "ranAfterLastChange": false
     },
     {
       "name": "Roster",
@@ -26,7 +26,7 @@
       "high": 0,
       "medium": 7,
       "unanswered": 0,
-      "ranAfterLastChange": true
+      "ranAfterLastChange": false
     }
   ]
 }
