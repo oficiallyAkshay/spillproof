@@ -246,3 +246,13 @@ export function checkFacts(contract) {
   if (/activity/i.test(text)) p.push('the contract names the private activity log');
   return p;
 }
+
+// Runs a named check from the command line: prints each problem, exits 1 on any, else prints `okText`.
+export function runMain(metaUrl, runCheck, okText) {
+  if (process.argv[1] !== fileURLToPath(metaUrl)) return;
+  const name = process.argv[2] || '';
+  const problems = runCheck(name);
+  for (const p of problems) console.error(`${name}: ${p}`);
+  if (problems.length) process.exit(1);
+  console.log(`${name}: ${okText}`);
+}

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadContract, validate, sumProblems } from './contract-lib.mjs';
+import { loadContract, validate, sumProblems, runMain } from './contract-lib.mjs';
 import { RECORD_STATES, writeState } from './engine-record.mjs';
 import { runEngine, errorOf, ERROR_CODES } from '../src/engine.mjs';
 
@@ -95,10 +95,4 @@ export function runCheck(name) {
   return problems;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const name = process.argv[2] || '';
-  const problems = runCheck(name);
-  for (const p of problems) console.error(`${name}: ${p}`);
-  if (problems.length) process.exit(1);
-  console.log(`${name}: every answer matches its schema`);
-}
+runMain(import.meta.url, runCheck, 'every answer matches its schema');
