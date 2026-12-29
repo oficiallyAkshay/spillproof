@@ -18,6 +18,8 @@ export function settingsFault(opts, label) {
       return `${label} key ${k} must be a list of ${k === 'packageAllowDirs' ? 'folder names' : 'strings'}`;
     }
   }
+  if (opts.patternFile !== undefined && (typeof opts.patternFile !== 'string' || !opts.patternFile)) return `${label} key patternFile must be a file path`;
+  for (const k of ['packageMode', 'allowNoWordlist']) if (opts[k] !== undefined && typeof opts[k] !== 'boolean') return `${label} key ${k} must be true or false`;
   if (opts.privateListCommand !== undefined && (typeof opts.privateListCommand !== 'string' || !opts.privateListCommand)) return `${label} key privateListCommand must be a command`;
   if (opts.privateSources !== undefined) {
     if (!Array.isArray(opts.privateSources)) return `${label} key privateSources must be a list of sources`;

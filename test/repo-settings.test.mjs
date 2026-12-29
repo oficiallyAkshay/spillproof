@@ -81,3 +81,33 @@ test('a commit allowance does not waive a secret in that commit', () => {
   sh(dir, ['add', '-A', '-f']); sh(dir, ['commit', '-q', '-m', 'drop key']);
   assert.ok(runGate(dir, gateOpts()).findings.length > 0);
 });
+
+// ---- shape faults: one line and exit 2, never a stack trace or a finding
+import { spawnSync } from 'node:child_process';
+import { loadPolicy } from '../src/policy.mjs';
+import { settingsFault } from '../src/settings.mjs';
+const BIN = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'bin', 'spillproof.mjs');
+const cli = (args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8' });
+const oneLine = (r) => r.stderr.trim().split('\n').filter(Boolean);
+test('pathAllow as an object stops the scan with one line and exit 2', () => {
+  const dir = mk('rs-'); put(dir, 'a.txt', 'x\n'); put(dir, REPO_SETTINGS_FILE, '{"pathAllow":{}}');
+  const r = cli([dir, '--allow-no-wordlist']);
+  assert.equal(r.status, 2);
+  assert.equal(oneLine(r).length, 1, r.stderr);
+  assert.match(r.stderr, /pathAllow must be a list/);
+});
+test('a malformed policy file stops with one line, never an empty policy', () => {
+  const dir = mk('pol-');
+  for (const [name, text, re] of [['bad.json', '{ nope', /not valid JSON/], ['list.json', '[]', /one JSON object/], ['shape.json', '{"pathAllow":{}}', /pathAllow must be a list/], ['entry.json', '{"pathAllow":[5]}', /needs a glob/]]) {
+    const f = path.join(dir, name); fs.writeFileSync(f, text);
+    assert.throws(() => loadPolicy(f), (e) => e.configFault && re.test(e.message), name);
+  }
+  assert.throws(() => loadPolicy(path.join(dir, 'missing.json')), /no such file/);
+});
+test('a settings file with patternFile:5 or packageMode:"no" is a fault', () => {
+  assert.match(settingsFault({ patternFile: 5 }, 'settings'), /patternFile must be a file path/);
+  assert.match(settingsFault({ packageMode: 'no' }, 'settings'), /packageMode must be true or false/);
+  const dir = mk('rs-'); const cfg = path.join(dir, 'c.json'); fs.writeFileSync(cfg, '{"patternFile":5}');
+  const r = cli([dir, '--config', cfg, '--allow-no-wordlist']);
+  assert.equal(r.status, 2); assert.match(oneLine(r)[0], /patternFile must be a file path/);
+});

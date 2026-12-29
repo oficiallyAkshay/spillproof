@@ -231,7 +231,7 @@ if (flags.diff === undefined) {
   opts = dl.opts;
 }
 const t0 = Date.now();
-const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, privateListCommand: opts.privateListCommand, privateSources: opts.privateSources, privateLines: opts.privateLines, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } }) : runGate(target, opts);
+const res = flags.diff !== undefined ? runDiff(diffText, { patternFile: opts.patternFile, privateListCommand: opts.privateListCommand, privateSources: opts.privateSources, privateLines: opts.privateLines, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } }) : (() => { try { return runGate(target, opts); } catch (e) { if (e.configFault) { console.error(`${NAME}: refused: ${e.message}`); process.exit(2); } throw e; } })();
 if (flags.audit || flags['before-public']) recordActivity({ dir: target, step: 'audit', result: res.pass ? 'passed' : res.findings.length ? 'refused' : 'failed', ms: Date.now() - t0, finds: res.findings.map((f) => ({ rule: f.rule, place: f.file })), readAll: true });
 // A tool fault (gitleaks missing) is not a finding: its line goes to standard error, and the findings found anyway are still
 // reported. Exit 1 when there are findings, 2 when the fault is the only problem.
