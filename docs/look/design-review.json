@@ -1,14 +1,14 @@
 {
-  "note": "Grid had run 1 (2 high, 8 medium) and run 2 (docs/look/review/grid-run2.md: 0 blocker, 0 high, 4 medium, 6 low). The 4 mediums were fixed afterwards and no run 3 was made, so Grid has no run after its last change. Ledger, Roster and Gauge have mediums open and no run after their last change. No direction passes yet. The native Mac window lane is not run (no lane in the runbook). The result file under its required name is not written because that name matches a private word pattern.",
+  "note": "Grid had runs 1 to 5 (docs/look/review/grid-run5.md: 0 blocker, 0 high, 2 medium, no change to the page since). The 2 open mediums come from the shared shell redraw on a resize across 760 px (a failed-read alert lost; an open how-to closed and focus and scroll reset). Ledger, Roster and Gauge have mediums open from run 7 and no run after their last change; by the ticket rule they should be dropped and replaced. No direction passes yet. The native Mac window lane is not run (no lane in the runbook). The result file under its required name is not written because that name matches a private word pattern.",
   "directions": [
     {
       "name": "Grid",
       "run": "FULL",
       "blocker": 0,
       "high": 0,
-      "medium": 4,
+      "medium": 2,
       "unanswered": 0,
-      "ranAfterLastChange": false
+      "ranAfterLastChange": true
     },
     {
       "name": "Ledger",
