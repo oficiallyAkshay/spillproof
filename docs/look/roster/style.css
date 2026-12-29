@@ -74,3 +74,8 @@
 .lrow.col { flex-direction: column; align-items: flex-start; } .facts-dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 8px 0; } .facts-dl dd { margin: 0; font-weight: 600; text-align: right; } .kt { margin: 4px 0; }
 .lede-big { font-size: 20px; color: var(--ink2); max-width: 40ch; margin-top: 30px; } .titlebar .pill { margin-right: 8px; }
 @media (max-width: 720px) { .cols { grid-template-columns: 1fr; } }
+
+.mp-leak .mp-row { display: grid; gap: 2px; text-align: left; } .mp-next { color: var(--leak); font-weight: 600; }
+.kt .tag { background: var(--side); border: 1px solid var(--line2); color: var(--ink); }
+.ds.older { min-width: 128px; } .ds.older .dl { white-space: nowrap; padding-left: 8px; }
+.ds.older { flex: 0 0 150px !important; min-width: 150px !important; }

@@ -132,7 +132,8 @@ export function menuPanel(d, ui) {
   const s = sayHeadline(d);
   const reps = d.repositories ? d.repositories.repositories : [];
   const rows = reps.map((r) => `<li><button class="mp-row" data-repo="${esc(r.name)}"><span>${esc(r.name)}</span>${repoTag(r.state)}</button></li>`).join("");
+  const lk = (d.status && d.status.open_leaks || []).map((l) => `<li class="mp-leak"><button class="mp-row" data-repo="${esc(l.repository)}"><b>${esc(l.repository)}</b><span class="quiet">${esc(KIND[l.kind])} · open ${esc(fmtAge(l.age_ms))}</span><span class="mp-next">${esc(NEXT_STEP[l.next_step])}</span></button></li>`).join("");
   return `<div class="mp"><b class="mp-t ${s.tone}">${esc(s.text)}</b>${errorBanner(d)}
-    ${rows ? `<ul class="mp-list">${rows}</ul>` : ""}
+    ${lk ? `<ul class="mp-list mp-leaks">${lk}</ul>` : ""}${rows ? `<ul class="mp-list">${rows}</ul>` : ""}
     <div class="mp-actions">${checkControl(d, ui)}</div></div>`;
 }

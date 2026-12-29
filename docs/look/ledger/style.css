@@ -67,3 +67,6 @@
 
 .slot.older { min-width: 22px; max-width: 28px; flex: 0 0 26px; } .slot.older .slot-day { font-size: 0; } .slot.older .slot-day::after { content: '…'; font-size: 14px; }
 .col.low .col-val .quiet { font-size: 13px; }
+
+.col.low { flex: 0 0 56px !important; min-width: 56px !important; } .col.low .col-val .quiet { font-size: 12px; }
+.slot.older { flex: 0 0 22px !important; min-width: 22px !important; }

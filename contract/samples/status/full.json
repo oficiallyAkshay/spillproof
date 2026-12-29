@@ -10,7 +10,7 @@
     "to": "2026-12-20T09:30:00Z"
   },
   "totals": {
-    "runs": 14,
+    "runs": 12,
     "repositories_checked": 56,
     "leaks_found": 5,
     "open_now": 2,
