@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { OID } from './oid.mjs';
 import { cleanEnv } from './env.mjs';
 
 const ZERO = /^0+$/;
@@ -23,7 +24,7 @@ function rawChanges(dir, shas) {
   const tok = r.stdout.split('\0'); let cur = null;
   for (let i = 0; i < tok.length; i++) {
     const t = tok[i];
-    if (/^[0-9a-f]{40,64}$/.test(t)) { cur = t; if (!raw.has(cur)) raw.set(cur, []); continue; }
+    if (OID.test(t)) { cur = t; if (!raw.has(cur)) raw.set(cur, []); continue; }
     if (t.startsWith(':') && cur) { raw.get(cur).push([t, tok[i + 1] ?? '']); i++; }
   }
   return { raw };

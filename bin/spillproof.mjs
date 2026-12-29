@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { OID } from '../src/oid.mjs';
 import { parseCli, usageFail } from '../src/cli.mjs';
 import { runGate } from '../src/gate.mjs';
 import { hasPlants, PLANTS_MODULE } from '../src/selfcheck.mjs';
@@ -120,7 +121,7 @@ if (flags.ci) {
   const given = ['config', 'wordlist', 'hashes'].filter((o) => flags[o] !== undefined).map((o) => `--${o}`);
   const envGiven = ['SPILLPROOF_WORDLIST', 'SPILLPROOF_HOME', 'SPILLPROOF_PRIVATE_LIST', 'SPILLPROOF_CONFIG'].filter((v) => process.env[v]);
   if (given.length || envGiven.length) usageFail(NAME, '--ci uses the general rules only and takes no private list, hashes or settings file', USAGE);
-  const sha = /^[0-9a-f]{40}([0-9a-f]{24})?$/; const zero = /^0+$/;
+  const sha = OID; const zero = /^0+$/;
   const base = flags.base && !zero.test(flags.base) ? flags.base : '';
   if (base && !sha.test(base)) usageFail(NAME, '--base must be a full commit id', USAGE);
   const repo = path.resolve(positionals[0] || '.');

@@ -2,6 +2,7 @@
 // read from a command the owner sets (SPILLPROOF_PRIVATE_LIST_COMMAND). It becomes one gitleaks rule held in memory: gitleaks reads it
 // from GITLEAKS_CONFIG_TOML, so it is never written to a file and never printed.
 import { spawnSync } from 'node:child_process';
+import { OID_SRC } from './oid.mjs';
 import { readSources } from './privatesources.mjs';
 import { limitMs, LIST_WAIT_MS } from './env.mjs';
 
@@ -35,7 +36,7 @@ export function ownerOfDir(dir) {
 
 // A workflow line that pins a public action by its full commit id: `uses: owner/name@<40 hex>`, with at most a version note after it.
 // The action's owner is public (the run fetches it by that name), so a word of the list inside it passes; the same line with anything else on it still fires.
-const PIN_LINE = String.raw`^\s*(?:-\s*)?uses:\s*[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}\s*(?:#\s*v?[0-9][0-9A-Za-z.+-]*)?\s*$`;
+const PIN_LINE = String.raw`^\s*(?:-\s*)?uses:\s*[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@${OID_SRC}\s*(?:#\s*v?[0-9][0-9A-Za-z.+-]*)?\s*$`;
 
 // A dependency bot's commit message links the public repository of each tool it bumps. The tool's owner is public (the link opens it), so a word of the list
 // inside the address passes on these lines only: a bullet of Release notes, Changelog or Commits, or the one line that names the bumped tools. Nothing else may be on the line.

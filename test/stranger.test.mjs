@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../src/selfcheck.mjs';
-import { mk, STRANGER_LEAKS } from './helpers.mjs';
+import { mk, sh, STRANGER_LEAKS } from './helpers.mjs';
 
 const FIX = path.join(ROOT, 'fixtures', 'stranger');
 const OWNER = { name: 'Ondine Marlowe', email: 'ondine.marlowe@quillfeather.example' };
@@ -18,12 +18,7 @@ const asTree = (lines) => [...new Set(lines.map((l) => l.replace(/ history:[0-9a
 // Words of the clones that the list must catch, and that must never appear in the list file as plain text.
 const CLONE_WORDS = ['quillfeather', 'vexbridge', 'harrowgate', 'ondine', 'marlowe'];
 
-const git = (cwd, args, id = STRANGER, env = {}) => {
-  const r = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8',
-    env: { PATH: process.env.PATH, HOME: cwd, GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: id.name, GIT_AUTHOR_EMAIL: id.email, GIT_COMMITTER_NAME: id.name, GIT_COMMITTER_EMAIL: id.email, ...env } });
-  assert.equal(r.status, 0, `git ${args[0]}: ${r.stderr}`);
-  return r.stdout;
-};
+const git = (cwd, args, id = STRANGER, env = {}) => sh(cwd, args, id, { HOME: cwd, ...env });
 // npm with its cache, logs and settings in a throwaway folder: no network is needed, the package has no dependencies.
 const npm = (cwd, args, scratch) => spawnSync('npm', args, { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: scratch,
   npm_config_cache: path.join(scratch, 'cache'), npm_config_update_notifier: 'false', npm_config_audit: 'false', npm_config_fund: 'false',

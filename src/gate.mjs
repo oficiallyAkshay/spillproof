@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { OID } from './oid.mjs';
 import { findingsDir as defFindingsDir } from './env.mjs';
 import { git, readBlobs, isGitRepo, walk, gitFiles, isBinary } from './files.mjs';
 import { checkPath, DEFAULT_DENY_DIRS, IMAGE_EXT } from './allowlist.mjs';
@@ -289,7 +290,7 @@ function parseDiff(stdout, patch, ids) {
   let head = tok[0]; let i = 1;
   while (head) {
     let sha = null;
-    if (ids) { if (!/^[0-9a-f]{40,64}$/.test(head) || i >= tok.length) return null; sha = head; head = tok[i++]; }
+    if (ids) { if (!OID.test(head) || i >= tok.length) return null; sha = head; head = tok[i++]; }
     const raw = [];
     while (head.startsWith(':') && i < tok.length) { raw.push([head, tok[i]]); head = tok[i + 1] ?? ''; i += 2; }
     if (!patch) return head === '' && i === tok.length ? [{ raw, blocks: [] }] : null;

@@ -9,11 +9,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { git as gitOut, ZERO } from '../test/git.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_CLI = path.join(ROOT, 'bin', 'spillproof.mjs');
 const ID = { name: 'ci-bot', email: 'ci-bot@users.noreply.github.com' };
-const ZERO = '0'.repeat(40);
 const VAR = 'SPILLPROOF_STEP_LISTS';
 
 // Values put together while the step runs, from parts that no rule matches.
@@ -23,12 +23,7 @@ const TOKEN = ['ghp', '_', 'Zq8Lm2Xv5Rt9Kb3Nw7Yc1Hd4Fs6Gj0PaE2Uo'].join('');
 const ADDRESS = [10, 42, 7, 19].join('.');
 const MAIL = ['jane.doe', ['orchard-mail', 'net'].join('.')].join('@');
 
-const git = (cwd, args) => {
-  const env = { PATH: process.env.PATH, HOME: os.tmpdir(), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: ID.name, GIT_AUTHOR_EMAIL: ID.email, GIT_COMMITTER_NAME: ID.name, GIT_COMMITTER_EMAIL: ID.email };
-  const r = spawnSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd, env, encoding: 'utf8' });
-  if (r.status !== 0) throw new Error(`git ${args[0]} failed`);
-  return r.stdout.trim();
-};
+const git = (cwd, args) => gitOut(cwd, args, ID);
 const put = (dir, rel, text) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
 const commitAll = (dir, msg) => { git(dir, ['add', '-A', '-f']); git(dir, ['commit', '-q', '-m', msg]); };
 const newRepo = (tmp, name) => { const d = path.join(tmp, name); fs.mkdirSync(d); git(d, ['init', '-q', '-b', 'main']); put(d, 'README.md', '# project\n'); commitAll(d, 'first'); return d; };

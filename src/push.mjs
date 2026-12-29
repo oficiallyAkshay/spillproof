@@ -22,13 +22,14 @@ import { sourceInRepo } from './privatesources.mjs';
 import { loadPolicy } from './policy.mjs';
 import { settingsFault } from './settings.mjs';
 import { ROOT } from './selfcheck.mjs';
+import { OID } from './oid.mjs';
 import { splitFindings, messageOf } from './packs.mjs';
 import { loadRepoSettings } from './reposettings.mjs';
 import { readArchive, isArchive, isOtherPacked } from './archive.mjs';
 import { metadataTexts } from './images.mjs';
 
 const ZERO = /^0+$/;
-const SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+const SHA = OID;
 const DEFAULT_OWN_ROOT_BRANCHES = ['badges', 'footfall'];
 const CACHE_TIPS = 300;
 
