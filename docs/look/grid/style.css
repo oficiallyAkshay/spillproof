@@ -29,7 +29,7 @@
 .h1 { font-size: 22px; margin: 0 0 12px; font-weight: 600; color: var(--ink); } .pad h2.h1 { color: var(--ink); }
 .gridwrap { max-height: 70vh; overflow: auto; } .gridt thead th { position: sticky; top: 0; background: var(--raised); z-index: 2; } .gridt thead th:first-child { z-index: 3; }
 .gridt thead th { min-width: 120px; max-width: 170px; } .rn { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.gcap { caption-side: bottom; text-align: left; padding: 8px 12px; font-size: 13px; color: var(--ink2); border-top: 1px solid var(--line); }
+.gcap { margin: 6px 0 0; font-size: 13px; color: var(--ink2); max-width: 70ch; }
 .gridt td.merged { vertical-align: middle; text-align: center; background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px); }
 button.gc { border: 0; font: inherit; cursor: pointer; text-decoration: underline; }
 .todo + .todo { margin-top: 12px; } .todo { margin: 0 0 18px; } .gridwrap { margin-top: 4px; }
@@ -38,7 +38,7 @@ button.gc { border: 0; font: inherit; cursor: pointer; text-decoration: underlin
 @media (max-width: 760px) { .gridt tbody th, .gridt thead th:first-child { min-width: 92px; max-width: 92px; padding: 8px; font-size: 13px; } .gridt thead th { min-width: 110px; padding: 8px; } .rrow > summary { grid-template-columns: 14px 1fr auto; } .gridwrap { max-height: none; } }
 
 .homepad { display: flex; flex-direction: column; } .homepad > * { order: 5; } .homepad > .verdict, .homepad > .report, .homepad > .conflict { order: 1; }
-.o-grid { order: 2 !important; } .o-todo { order: 3 !important; margin-top: 18px; } .o-todo:empty { display: none; } .beads { order: 4 !important; }
+.o-todo { order: 2 !important; margin-top: 4px; } .o-grid { order: 3 !important; } .o-todo:empty { display: none; } .beads { order: 4 !important; }
 
 .conflict { margin: 0 0 12px; max-width: 70ch; } .todo h2 { margin-bottom: 8px; }
 .todo.blindsec li { background: var(--raised); border-left-color: var(--warn); }

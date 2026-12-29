@@ -24,8 +24,8 @@ function matrix(d, ui) {
   const rows = checks.map((c, i) => `<tr><th scope="row">${esc(KIND[c.id])}</th>${reps.map((r) => { const n = colNote(r); if (!n) return `<td>${cell(r, c.id)}</td>`; return i === 0 ? `<td class="merged" rowspan="${checks.length}"><span class="gc ${n[0]}">${shape(n[0])}<span>${esc(n[1])}</span></span></td>` : ""; }).join("")}</tr>`).join("");
   const running = isRunning(d, ui);
   const hasList = d.status && d.status.open_leaks.length;
-  const cap = running ? "The grid shows the last finished check." : `Each cell counts the finds of the last check in that repository.${hasList ? " The open leaks are listed under To do." : ""}`;
-  return `<div class="gridwrap" tabindex="0" role="region" aria-label="Checks by repository, scrolls sideways"><table class="gridt"><caption class="gcap">${esc(cap)}</caption><thead><tr><th scope="col"><span class="quiet">Check</span></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  const cap = running ? "The grid shows the last finished check." : `Each cell counts the finds of the last check in that repository.${hasList ? " The open leaks are listed above the grid, under To do." : ""}`;
+  return `<div class="gridwrap" tabindex="0" role="region" aria-label="Checks by repository, scrolls sideways"><table class="gridt" aria-describedby="gcap"><thead><tr><th scope="col"><span class="quiet">Check</span></th>${head}</tr></thead><tbody>${rows}</tbody></table></div><p class="gcap" id="gcap">${esc(cap)}</p>`;
 }
 
 function todo(d) {
@@ -56,17 +56,12 @@ function conflictNote(d) {
   return "";
 }
 
-function skip(d) {
-  const n = d.status ? d.status.open_leaks.length : 0;
-  return n ? `<p class="skip"><a href="#todo">Go to the ${n === 1 ? "open leak" : `list of <span class="num">${n}</span> open leaks`}</a></p>` : "";
-}
-
 function home(d, ui) {
   if (d.error && !d.status) return `<div class="pad">${errorBanner(d)}</div>`;
   if (!stateOk(d)) return `<div class="pad"><p class="big">Nothing recorded yet.</p><p class="quiet">Check all now writes the first record.</p></div>`;
   if (!d.repositories || !d.repositories.totals.repositories) return `<div class="pad"><p class="big">Nothing is watched yet.</p><p class="quiet">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const sh = sayHeadline(d);
-  return `<div class="pad homepad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}${reportLine(d)}${conflictNote(d)}${skip(d)}<div class="o-grid">${matrix(d, ui)}</div><div class="o-todo" id="todo">${todo(d)}</div>${beads(d)}</div>`;
+  return `<div class="pad homepad"><h1 class="verdict ${sh.tone}">${esc(sh.text)}</h1>${isRunning(d, ui) ? `<p class="conflict">A check is running. The list and the grid show the last finished check.</p>` : ""}${reportLine(d)}${conflictNote(d)}<div class="o-todo" id="todo">${todo(d)}</div><div class="o-grid">${matrix(d, ui)}</div>${beads(d)}</div>`;
 }
 
 function repos(d, ui) {
