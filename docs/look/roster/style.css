@@ -114,4 +114,4 @@
 @media (max-width: 860px) { .rr { grid-template-columns: minmax(0, 1fr); grid-template-areas: "n" "d" "a"; } .rr-n { flex-wrap: wrap; } }
 
 .rr-n { min-width: 0; } .rr-n .link { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .rr-n .tag { flex: none; }
-.list .tbl td:first-child { max-width: 0; } .list .tbl .rowlink { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .list .tbl td:nth-child(2) { padding-left: 12px; }
+.list .tbl .rowlink { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; } .list .tbl td:first-child { padding-right: 12px; }
