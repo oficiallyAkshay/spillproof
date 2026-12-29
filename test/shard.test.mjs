@@ -29,5 +29,5 @@ test('the ci workflow runs seven parts, the oldest and the newest Node version, 
   assert.match(ci, /part: \[1, 2, 3, 4, 5, 6, 7\]/);
   assert.match(ci, /node scripts\/shard\.mjs check 7/);
   assert.match(ci, /node-version: \["20", "26"\]/);
-  assert.match(ci, /needs: \[test, versions, example, refuses, stops, contract, push-time, push-time-large\]/);
+  assert.match(ci, /needs: \[test, versions, example, refuses, stops, contract, engine, push-time, push-time-large\]/);
 });
