@@ -19,20 +19,21 @@ const NEED = {
   error: ['engine_unavailable', 'bad_request', 'range_invalid', 'unknown_run', 'version_unsupported', 'internal_fault'],
 };
 
-export function loadContract(dir = path.join(ROOT, 'contract')) {
+export function loadContract(dir = path.join(ROOT, 'contract'), { schemasOnly = false } = {}) {
   const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
   const schemas = { common: read('common.schema.json') };
   const samples = {};
   for (const p of PARTS) {
     schemas[p] = read(`${p}.schema.json`);
     samples[p] = {};
+    if (schemasOnly) continue;
     const sd = path.join(dir, 'samples', p);
     for (const f of fs.existsSync(sd) ? fs.readdirSync(sd).sort() : []) samples[p][f.replace(/\.json$/, '')] = JSON.parse(fs.readFileSync(path.join(sd, f), 'utf8'));
   }
-  return { schemas, samples, facts: read('facts.json') };
+  return { schemas, samples, facts: schemasOnly ? null : read('facts.json') };
 }
 
-function deref(node, file, schemas) {
+export function deref(node, file, schemas) {
   let n = node;
   let f = file;
   while (n && n.$ref) {
@@ -47,8 +48,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const isType = (t, v) => (t === 'integer' ? Number.isInteger(v) : t === 'number' ? typeof v === 'number' : t === 'null' ? v === null
   : t === 'array' ? Array.isArray(v) : t === 'object' ? v !== null && typeof v === 'object' && !Array.isArray(v) : typeof v === t);
 
-export function validate(contract, part, data) {
+// open: the reader of an older version. A field it does not know is ignored, as the app ignores it.
+export function validate(contract, part, data, options = {}) {
   const { schemas } = contract;
+  let open = options.open === true;
   const errs = [];
   const walk = (node0, file, v, at) => {
     const [node, f] = deref(node0, file, schemas);
@@ -72,12 +75,18 @@ export function validate(contract, part, data) {
       for (const k of node.required || []) if (!(k in v)) bad(`missing ${k}`);
       for (const [k, x] of Object.entries(v)) {
         if (node.properties?.[k]) walk(node.properties[k], f, x, `${at}.${k}`);
-        else if (node.additionalProperties === false) bad(`field ${k} is not in the contract`);
+        else if (node.additionalProperties === false && !open) bad(`field ${k} is not in the contract`);
       }
     }
     for (const key of ['oneOf', 'anyOf']) {
       if (!node[key]) continue;
-      const n = node[key].filter((b) => { const e = errs.length; walk(b, f, v, at); const ok = errs.length === e; errs.length = e; return ok; }).length;
+      const fits = (b) => { const e = errs.length; walk(b, f, v, at); const ok = errs.length === e; errs.length = e; return ok; };
+      // A shape is told from the others by the fields it knows: unknown fields count only when no shape fits without them.
+      const was = open;
+      open = false;
+      let n = node[key].filter(fits).length;
+      open = was;
+      if (n === 0 && open) n = node[key].filter(fits).length;
       if (key === 'oneOf' ? n !== 1 : n < 1) bad(`matches ${n} of the ${key} shapes`);
     }
   };

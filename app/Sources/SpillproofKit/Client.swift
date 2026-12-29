@@ -8,10 +8,26 @@ public enum Failure: Equatable, Sendable {
     case unknownRun(sentence: String, nextStep: String)
     case versionUnsupported(sentence: String, nextStep: String)
     case internalFault(sentence: String, nextStep: String)
-    /// The answer is not one the contract allows.
+    /// The answer is not one the contract allows, for example a state this app does not know. A screen shows it as unknown, never as clean.
     case unreadableAnswer
     /// The source gave no answer at all.
     case sourceFailed
+    /// The engine speaks a newer major version of the contract than this app reads.
+    case appNeedsUpdate
+    /// The engine is missing, or speaks an older major version than this app reads.
+    case engineNeedsUpdate
+
+    /// One plain sentence for the screen. An error of the engine keeps its own fixed sentence.
+    public var sentence: String {
+        switch self {
+        case .engineUnavailable(let s, _), .badRequest(let s, _), .rangeInvalid(let s, _), .unknownRun(let s, _),
+             .versionUnsupported(let s, _), .internalFault(let s, _): return s
+        case .unreadableAnswer: return "The engine sent a state this app does not know, so it is shown as unknown."
+        case .sourceFailed: return "The engine gave no answer."
+        case .appNeedsUpdate: return "The engine is newer than this app: update the Spillproof app."
+        case .engineNeedsUpdate: return "The Spillproof engine is missing or too old: update or install the Spillproof command line tool."
+        }
+    }
 
     init(_ error: ErrorAnswerError) {
         switch error {
@@ -82,6 +98,8 @@ public enum ActionOutcome: Equatable, Sendable {
 public struct SpillproofClient: Sendable {
     private let source: EngineSource
     private static let version = Version(major: 1, minor: 0)
+    /// The major version of the contract this app reads.
+    private static let major = 1
 
     public init(source: EngineSource) {
         self.source = source
@@ -164,10 +182,25 @@ public struct SpillproofClient: Sendable {
         _ type: Answer.Type, _ query: Query, _ state: (Answer) -> State
     ) async -> Screen<State> {
         let data: Data
-        do { data = try await source.answer(for: query) } catch { return .failed(.sourceFailed) }
+        do { data = try await source.answer(for: query) }
+        catch SourceError.noOutput { return .failed(.engineNeedsUpdate) }
+        catch SourceError.noEngine { return .failed(.engineNeedsUpdate) }
+        catch { return .failed(.sourceFailed) }
         let decoder = JSONDecoder()
+        // The major version comes first: a newer or older major is never read as if it were this one.
+        if let stamp = try? decoder.decode(Stamp.self, from: data) {
+            if stamp.contractVersion.major > Self.major { return .failed(.appNeedsUpdate) }
+            if stamp.contractVersion.major < Self.major { return .failed(.engineNeedsUpdate) }
+        }
         if let answer = try? decoder.decode(type, from: data) { return .ready(state(answer)) }
         if let error = try? decoder.decode(ErrorAnswer.self, from: data) { return .failed(Failure(error.error)) }
         return .failed(.unreadableAnswer)
     }
+}
+
+/// Only the version of an answer, read before the rest, so a field or a state the app does not know cannot hide it.
+private struct Stamp: Decodable {
+    struct Number: Decodable { let major: Int }
+    let contractVersion: Number
+    enum CodingKeys: String, CodingKey { case contractVersion = "contract_version" }
 }

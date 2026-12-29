@@ -239,6 +239,9 @@ jobs:
         run: node scripts/contract.mjs contract-actions
       - name: contract-error
         run: node scripts/contract.mjs contract-error
+      # The contract against the last released one: a removed, renamed or retyped field fails unless the major version is new.
+      - name: contract-compat
+        run: node scripts/compat.mjs contract-compat
 
   # One named step for each kind of answer of the engine. Each runs the real command on made-up records, one for each sample state of the
   # contract, and holds every answer to its schema (scripts/engine-check.mjs). The card counts the steps that pass.
@@ -268,6 +271,9 @@ jobs:
         run: node scripts/engine-check.mjs engine-actions
       - name: engine-error
         run: node scripts/engine-check.mjs engine-error
+      # An older app meets a newer engine: the client of the last released contract reads every answer of the engine.
+      - name: old-app-newer-engine
+        run: node scripts/compat.mjs old-app-newer-engine
 
   # The app part stands alone. With the engine folders removed, it builds and its tests pass on the contract samples. One named step for each
   # part; the card counts the ones that pass. The boundary check runs first, while the engine is still there to be read.
@@ -293,6 +299,15 @@ jobs:
         run: swift build --package-path app
       - name: app-alone-tests
         run: swift test --package-path app
+      # An older app meets a newer engine, a newer major version, or none. One named step for each case; the card counts those that pass.
+      - name: old-app-new-field
+        run: swift test --package-path app --filter ClientTests/testOldAppNewField
+      - name: old-app-new-state
+        run: swift test --package-path app --filter ClientTests/testOldAppNewState
+      - name: old-app-new-major
+        run: swift test --package-path app --filter ClientTests/testOldAppNewMajor
+      - name: old-app-no-engine
+        run: swift test --package-path app --filter ClientTests/testOldAppNoEngine
 
   # Times the push screen on pushes of the usual shapes (a small change, a new branch, a merge of main, a large push), with the private
   # list and the remote answered by local stand-ins that wait a realistic time. Red when the middle time of a shape, over 5 runs, is over 5 seconds.
