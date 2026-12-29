@@ -15,12 +15,12 @@
 .beads { margin-top: 24px; } .beads ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
 .beads li { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 10px; justify-items: start; } .bday { font-weight: 600; }
 .rrow { border: 1px solid var(--line2); border-radius: 10px; margin-bottom: 8px; background: var(--raised); } .rrow[data-sel] { outline: 2px solid var(--focus); }
-.rrow summary { display: grid; grid-template-columns: minmax(120px, 1fr) auto minmax(100px, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; cursor: pointer; }
+.rrow > summary { display: grid; grid-template-columns: minmax(120px, 1fr) auto minmax(100px, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; cursor: pointer; }
 .rbody { padding: 0 14px 14px; display: grid; gap: 10px; } .kinds { margin: 0; padding-left: 18px; } .mine { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .rules { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 0; } .rules li { display: grid; grid-template-columns: 170px 1fr; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); } .rules .where { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; }
 .link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--focus); cursor: pointer; text-decoration: underline; }
 .mp-new { margin: 6px 0 4px; line-height: 1.4; } .mp-actions { flex-wrap: wrap; }
-@media (max-width: 760px) { .pad { padding: 18px 14px; } .todo li, .mine { flex-direction: column; align-items: flex-start; } .rrow summary { grid-template-columns: 1fr auto; } .rules li { grid-template-columns: 1fr; } .rules .where { grid-column: 1; } .verdict { font-size: 24px; } }
+@media (max-width: 760px) { .pad { padding: 18px 14px; } .todo li, .mine { flex-direction: column; align-items: flex-start; } .rrow > summary { grid-template-columns: 1fr auto; } .rules li { grid-template-columns: 1fr; } .rules .where { grid-column: 1; } .verdict { font-size: 24px; } }
 .desktop, .screen, .window, .body { min-width: 0; max-width: 100%; }
 .todo li > div { display: block; } .todo li > div .quiet { display: block; margin-top: 2px; } .todo .link { padding: 0; margin: 0; text-align: left; }
 .conflict { display: block; margin-top: 4px; font-size: 13px; }
@@ -33,12 +33,15 @@
 .gridt td.merged { vertical-align: middle; text-align: center; background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px); }
 button.gc { border: 0; font: inherit; cursor: pointer; text-decoration: underline; }
 .todo + .todo { margin-top: 12px; } .todo { margin: 0 0 18px; } .gridwrap { margin-top: 4px; }
-.rrow summary::before { content: "\25B8"; color: var(--ink2); } .rrow[open] summary::before { content: "\25BE"; }
-.rrow summary { grid-template-columns: 14px minmax(120px, 1fr) auto minmax(100px, 1fr) auto; } .rrow summary { list-style: none; } .rrow summary::-webkit-details-marker { display: none; }
-@media (max-width: 760px) { .gridt tbody th, .gridt thead th:first-child { min-width: 92px; max-width: 92px; padding: 8px; font-size: 13px; } .gridt thead th { min-width: 110px; padding: 8px; } .rrow summary { grid-template-columns: 14px 1fr auto; } .gridwrap { max-height: none; } }
+.rrow > summary::before { content: "\25B8"; color: var(--ink2); } .rrow[open] > summary::before { content: "\25BE"; }
+.rrow > summary { grid-template-columns: 14px minmax(120px, 1fr) auto minmax(100px, 1fr) auto; } .rrow > summary { list-style: none; } .rrow > summary::-webkit-details-marker { display: none; }
+@media (max-width: 760px) { .gridt tbody th, .gridt thead th:first-child { min-width: 92px; max-width: 92px; padding: 8px; font-size: 13px; } .gridt thead th { min-width: 110px; padding: 8px; } .rrow > summary { grid-template-columns: 14px 1fr auto; } .gridwrap { max-height: none; } }
 
 .homepad { display: flex; flex-direction: column; } .homepad > * { order: 5; } .homepad > .verdict, .homepad > .report, .homepad > .conflict { order: 1; }
 .o-grid { order: 2 !important; } .o-todo { order: 3 !important; margin-top: 18px; } .o-todo:empty { display: none; } .beads { order: 4 !important; }
-@media (max-width: 760px) { .o-todo { order: 2 !important; margin: 0 0 14px; } .o-grid { order: 3 !important; } }
+
 .conflict { margin: 0 0 12px; max-width: 70ch; } .todo h2 { margin-bottom: 8px; }
 .todo.blindsec li { background: var(--raised); border-left-color: var(--warn); }
+
+.skip { margin: 0 0 12px; font-size: 14px; } .skip a { color: var(--focus); font-weight: 600; }
+.rbody summary { display: block; } .rbody summary::before { content: none; }
