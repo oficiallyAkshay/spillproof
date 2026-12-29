@@ -70,3 +70,36 @@
 
 .col.low { flex: 0 0 56px !important; min-width: 56px !important; } .col.low .col-val .quiet { font-size: 12px; }
 .slot.older { flex: 0 0 22px !important; min-width: 22px !important; }
+
+/* Round 7 fixes. */
+/* N25: the answer is the first and largest text of Home; the pill sits at the leading edge. */
+.lead.answer { font-size: 20px; margin: 0 0 18px; } .lead.answer .lead-icon { width: 18px; height: 18px; }
+.home > .lead.answer { margin-top: 4px; }
+.titlebar .pill { margin-right: 0; font-size: 13px; }
+/* N17: in the rail the how-to opens to the leading side of its step, level with its row, over chart space. */
+.rail .howto-box { top: -10px; left: auto; right: calc(100% + 12px); }
+/* N26: the one phone column is the window's width; the chart scrolls inside its own strip. */
+.hero, .rail { min-width: 0; }
+@media (max-width: 720px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .rail .howto-box { position: static; width: auto; margin-top: 8px; box-shadow: none; }
+}
+/* N13r: drawn newest first and laid out in reverse, so the strip opens on today at every width. */
+.bars { flex-direction: row-reverse; justify-content: flex-start; }
+/* An auto margin packs the slots to the left when they fit, and is safe when they overflow. */
+.slot:first-child { border-left: 1px dashed var(--line2); margin-right: auto; } .slot:last-child { border-left: 0; }
+/* R7-1: what each check covered, and a narrow bar for a check of one repository or one push. */
+.col-scope { font-size: 11px; white-space: nowrap; }
+.bar.narrow { width: 31%; }
+/* R7-4: the chart takes the free height of the window. */
+.col-track { height: clamp(190px, 40vh, 320px); }
+/* N24: bars keep a fill in forced colours. */
+@media (forced-colors: active) { .bar { forced-color-adjust: none; background: CanvasText; opacity: 1; } }
+/* N8, F21: targets of 24 px, and a long repository name is cut, full name on hover. */
+.link { min-height: 24px; display: inline-block; line-height: 24px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.orow .link { max-width: 22ch; }
+.step summary { min-height: 28px; }
+/* F23: names do not wrap mid-word in the table. */
+.tbl .name-c b { display: inline-block; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+/* A narrow column grows to its tag, so "Checking" is never cut at the strip's edge. */
+.col.low { flex: 0 0 auto !important; }

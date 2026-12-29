@@ -1,14 +1,9 @@
 {
-  "note": "Ring, Board and Digest were dropped after three failed reviews (they shared one structure). Grid is a new direction, drawn and checked by the number test only. No full design run has been made on Grid, so no direction here passes yet; Ledger, Roster and Gauge still have open medium findings from earlier runs and no run after their last change. The result file under its required name is not written because that name matches a private word pattern.",
+  "note": "Grid had its first independent FULL run (docs/look/review/grid-run1.md): 0 blocker, 2 high, 8 medium. Ledger, Roster and Gauge had cheap fixes after run 7 but no run after their last change; mediums remain open. No direction passes yet. The native Mac window lane is not run (no lane in the runbook). The result file under its required name is not written because that name matches a private word pattern.",
   "directions": [
-    {
-      "name": "Grid",
-      "run": "none",
-      "blocker": null,
-      "high": null,
-      "medium": null,
-      "unanswered": null,
-      "ranAfterLastChange": false
-    }
+    {"name": "Grid", "run": "FULL", "blocker": 0, "high": 2, "medium": 8, "unanswered": 0, "ranAfterLastChange": true},
+    {"name": "Ledger", "run": "FULL", "blocker": 0, "high": 0, "medium": 6, "unanswered": 0, "ranAfterLastChange": false},
+    {"name": "Roster", "run": "FULL", "blocker": 0, "high": 0, "medium": 5, "unanswered": 0, "ranAfterLastChange": false},
+    {"name": "Gauge", "run": "FULL", "blocker": 0, "high": 0, "medium": 5, "unanswered": 0, "ranAfterLastChange": false}
   ]
 }

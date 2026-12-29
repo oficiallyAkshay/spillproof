@@ -12,7 +12,20 @@
 <script type="module">
 import { mount } from "../shared/shell.mjs";
 import * as view from "./view.mjs";
+// Keep the keyboard place. Registered before mount, so Escape is seen before the how-to closes.
+window.addEventListener("keydown", (e) => {
+  const open = e.key === "Escape" && document.activeElement && document.activeElement.closest && document.activeElement.closest("details.step[open]");
+  if (open) open.querySelector("summary").focus();
+});
 mount(view);
+// After Check all now or Stop the button is redrawn as the other one: move focus to it, in the same place.
+document.addEventListener("click", (e) => {
+  const act = e.target.closest && e.target.closest('[data-action="check"],[data-action="stop"]');
+  if (!act) return;
+  const scope = act.closest(".popover") ? ".popover .mp-actions" : ".titlebar .check";
+  const next = document.querySelector(`${scope} [data-action="stop"], ${scope} [data-action="check"]`);
+  if (next) next.focus({ preventScroll: true });
+});
 </script>
 </body>
 </html>
