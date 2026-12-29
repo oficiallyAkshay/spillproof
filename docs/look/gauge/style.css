@@ -79,3 +79,6 @@
   .actionbar { flex-wrap: wrap; gap: 8px; } .ru { grid-template-columns: 20px 1fr; } .ru-n { grid-column: 2; }
 }
 @media (forced-colors: active) { .stem, .pt i { forced-color-adjust: none; } }
+/* The detail of a check is reachable without a pointer: a point takes focus and shows its text. */
+.pt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; z-index: 5; }
+.pt:focus-visible::after, .pt:hover::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 240px; padding: 6px 8px; background: var(--win); color: var(--ink); border: 1px solid var(--line2); border-radius: 8px; font-size: 12px; line-height: 1.35; white-space: normal; text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,.25); pointer-events: none; }

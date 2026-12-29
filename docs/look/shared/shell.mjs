@@ -42,7 +42,8 @@ export function mount(view) {
     const themes = THEMES.map((t) =>
       `<button class="chip" data-theme="${t}" aria-pressed="${t === ui.theme}">${t === "auto" ? "System" : t[0].toUpperCase() + t.slice(1)}</button>`).join("");
     const key = document.activeElement && document.activeElement.closest ? (document.activeElement.closest("[data-state],.chip[data-theme],[data-go],[data-menu],[data-repo],[data-action]") || null) : null;
-    const sel = key ? [...key.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `[${a.name}="${a.value}"]`).join("") : "";
+    const region = key && key.dataset.action && ["check", "stop"].includes(key.dataset.action) ? [".actionbar", ".mp-actions", ".titlebar", ".popover", ".window"].find((r) => key.closest(r)) : null;
+    const sel = key && !region ? [...key.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `[${a.name}="${a.value}"]`).join("") : "";
     root.innerHTML = `
       <div class="specimen" role="group" aria-label="Sample state of the app">
         <span class="specimen-name">${esc(view.name)}</span>
@@ -62,8 +63,13 @@ export function mount(view) {
         </div>
       </div>`;
     let again = sel && root.querySelector(sel);
-    // A check action turns into its opposite (Check all now to Stop) or goes off: focus goes to the control now in its place.
-    if (!again && key && key.dataset.action && ["check", "stop"].includes(key.dataset.action)) again = root.querySelector('[data-action="stop"]') || root.querySelector('[data-action="check"]:not([disabled])');
+    // A check action turns into its opposite (Check all now to Stop): focus goes to the control now in its place, in the same part of the page.
+    // Only the main controls count: the small buttons inside a how-to are disabled while a check runs or sit in a closed box.
+    if (region) {
+      const place = root.querySelector(region) || root;
+      again = place.querySelector('[data-action="stop"]:not([disabled])') || place.querySelector('[data-action="check"]:not([disabled])');
+      if (again && !again.getClientRects().length) again = null;
+    }
     if (again) again.focus({ preventScroll: true });
     const mark = root.querySelector("[data-sel]");
     if (mark) mark.scrollIntoView({ block: "nearest" });
@@ -86,8 +92,9 @@ export function mount(view) {
     if ("menu" in t.dataset) ui.menu = !ui.menu;
     if (t.dataset.repo) { ui.repo = t.dataset.repo; ui.view = "repos"; ui.menu = false; }
     if (t.dataset.action === "retry") return load();
-    if (t.dataset.action === "check") { ui.checking = true; ui.stopped = false; }
-    if (t.dataset.action === "stop") { ui.checking = false; ui.stopped = true; }
+    if (t.dataset.action === "check") { ui.checking = true; ui.stopped = false; ui.startedAt = Date.now(); }
+    // A double click on Check all now must not stop the check it just started: Stop takes the pointer after a short moment.
+    if (t.dataset.action === "stop") { if (ui.startedAt && Date.now() - ui.startedAt < 500) return; ui.checking = false; ui.stopped = true; }
     draw();
   });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSteps(null); if (e.key === "Escape" && ui.menu) { ui.menu = false; draw(); } });

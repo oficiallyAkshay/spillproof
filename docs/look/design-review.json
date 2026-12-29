@@ -1,12 +1,12 @@
 {
-  "note": "Grid had runs 1 to 6. Run 6 (docs/look/review/grid-run6.md, by a reviewer who did not draw it): 0 blocker, 0 high, 1 medium (Check all now, Stop and Check again lost keyboard focus). Both run 5 mediums were fixed and held. The run 6 medium was fixed afterwards in docs/look/shared/shell.mjs and no run 7 was made, so no direction has a clean run after its last change. Ledger, Roster and Gauge have mediums open from run 7 and were not redrawn or re-run. No direction passes yet. The native Mac window lane is not run (no lane in the runbook). The result file under its required name is not written because that name matches a private word pattern. Review pictures of Grid are kept in docs/look/pictures.",
+  "note": "Run 8 by four independent reviewers (docs/look/review/*-run8.md): 0 blocker, 0 high; medium open Grid 2, Ledger 3, Roster 3, Gauge 4. After run 8 these were fixed and not re-run: focus after Check all now and Stop (all four), double click on Check all now (Gauge), chart points reachable by focus (Gauge), a repository with an open leak is a leak in its cell (Gauge), title bar covering the main action on a phone (Ledger), inspector how-to past the left edge on a phone (Roster). Still open: Grid next steps below the fold on desktop, Ledger phone order, Roster State tag against Finds on a phone, and the sample fault of sample-kit and sample-site. No direction has a clean run after its last change. The native Mac window lane is not run (no lane in the runbook). The result file under its required name is not written because that name matches a private word pattern.",
   "directions": [
     {
       "name": "Grid",
       "run": "FULL",
       "blocker": 0,
       "high": 0,
-      "medium": 1,
+      "medium": 2,
       "unanswered": 0,
       "ranAfterLastChange": false
     },
@@ -15,7 +15,7 @@
       "run": "FULL",
       "blocker": 0,
       "high": 0,
-      "medium": 6,
+      "medium": 3,
       "unanswered": 0,
       "ranAfterLastChange": false
     },
@@ -24,7 +24,7 @@
       "run": "FULL",
       "blocker": 0,
       "high": 0,
-      "medium": 5,
+      "medium": 3,
       "unanswered": 0,
       "ranAfterLastChange": false
     },
@@ -33,7 +33,7 @@
       "run": "FULL",
       "blocker": 0,
       "high": 0,
-      "medium": 5,
+      "medium": 4,
       "unanswered": 0,
       "ranAfterLastChange": false
     }

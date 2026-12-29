@@ -152,3 +152,7 @@ td:last-child .howto-box, .insp .howto-box, .act .howto-box, .mp .howto-box { le
 .alert { flex-wrap: wrap; }
 @media (forced-colors: active) { .rc-bar { border: 2px solid CanvasText; } .arc { stroke: CanvasText; } .arc.leak { stroke: Mark; } }
 @media (max-width: 720px) { .titlebar { flex-wrap: wrap; min-height: 80px; } }
+/* The title bar keeps its full height when the body is tall, so the main action is never covered. */
+.titlebar { flex-shrink: 0; }
+/* On a phone the how-to of the inspector opens to the right of its summary, never past the left edge. */
+@media (max-width: 760px) { .insp .howto-box { left: 0; right: auto; max-width: min(270px, calc(100vw - 32px)); } }

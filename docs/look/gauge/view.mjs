@@ -41,8 +41,11 @@ function cells(d, compact) {
   const clear = compact ? ((d.repositories.totals.by_state.find((x) => x.state === "clear") || {}).count || 0) : 0;
   let more = false;
   if (compact) { reps = reps.filter((r) => r.state !== "clear").sort((a, b) => (ORDER[a.state] ?? 3) - (ORDER[b.state] ?? 3)); if (reps.length > 6) { reps = reps.slice(0, 6); more = true; } }
+  // A repository with an open leak in the status is a leak first, whatever else its row says.
+  const leaking = new Set(d.status && d.status.open_leaks ? d.status.open_leaks.map((l) => l.repository) : []);
+  const stOf = (r) => (leaking.has(r.name) ? "leak_open" : r.state);
   return `<ul class="cellrow" aria-label="Repositories">${reps.map((r) =>
-    `<li><button class="c ${(SH[r.state] || "mute")}" data-repo="${esc(r.name)}" title="${esc(r.name)}: ${esc(REPO_STATE[r.state])}"><span class="g">${shape((SH[r.state] || "mute"))}</span><span class="cn">${esc(r.name)}</span><span class="sr">${esc(REPO_STATE[r.state])}</span></button></li>`).join("")}${more ? `<li><button class="link" data-go="repos">More in Repositories</button></li>` : ""}${clear ? `<li class="quiet clear-n"><span class="num">${clear}</span> clear</li>` : ""}</ul>`;
+    `<li><button class="c ${(SH[stOf(r)] || "mute")}" data-repo="${esc(r.name)}" title="${esc(r.name)}: ${esc(REPO_STATE[stOf(r)])}"><span class="g">${shape((SH[stOf(r)] || "mute"))}</span><span class="cn">${esc(r.name)}</span><span class="sr">${esc(REPO_STATE[stOf(r)])}</span></button></li>`).join("")}${more ? `<li><button class="link" data-go="repos">More in Repositories</button></li>` : ""}${clear ? `<li class="quiet clear-n"><span class="num">${clear}</span> clear</li>` : ""}</ul>`;
 }
 
 // A line of finds for each check, oldest first, spaced by days. A check with no reading sits in a band
@@ -69,7 +72,7 @@ function line(d) {
     const cls = !known ? "unk" : r.finds.total > 0 ? "hit" : "zero";
     const val = known ? `<span class="num">${r.finds.total}</span>` : `<span class="quiet">${esc(OUTCOME[r.outcome])}</span>`;
     const tip = `${fmtDay(r.started_at)} ${fmtClock(r.started_at)}. ${OUTCOME[r.outcome]}. ${SCOPE[r.scope]}${r.duration_ms.value != null ? `. Took ${fmtDuration(r.duration_ms.value)}` : ""}${known ? "" : `. ${unknownText(r.finds.unknown_reason)}`}`;
-    return `${known ? `<span class="stem" style="left:${px(i)}%;height:${py(r) - 4}%"></span>` : ""}<span class="pt ${cls} o-${r.outcome} s-${r.scope}" style="left:${px(i)}%;bottom:${py(r)}%" title="${esc(tip)}">${known ? "<i></i>" : `<b class="oi">${r.outcome === "stopped" ? PAUSE : shape(({ failed: "fail", running: "run" })[r.outcome] || "mute")}</b>`}<span class="pv">${val}</span></span>`;
+    return `${known ? `<span class="stem" style="left:${px(i)}%;height:${py(r) - 4}%"></span>` : ""}<span class="pt ${cls} o-${r.outcome} s-${r.scope}" style="left:${px(i)}%;bottom:${py(r)}%" tabindex="0" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">${known ? "<i></i>" : `<b class="oi">${r.outcome === "stopped" ? PAUSE : shape(({ failed: "fail", running: "run" })[r.outcome] || "mute")}</b>`}<span class="pv">${val}</span></span>`;
   }).join("");
   // A time label is drawn only where it clears the one before it (labels are about 60 px wide; 9 percent
   // of the narrowest window plot is about 68 px). On a phone only the labels 20 percent apart stay.
@@ -85,7 +88,7 @@ function line(d) {
     return `<span class="tick num${major ? "" : " minor"}" style="left:${x}%">${date}<span class="quiet">${esc(fmtClock(r.started_at))}</span></span>`;
   }).join("");
   const more = d.runs.page.total > d.runs.page.size ? `<p class="quiet cover"><span class="num">${d.runs.page.total}</span> checks on record, the latest are shown.</p>` : "";
-  return { html: `<div class="line" role="img" aria-label="Leaks found by each check, oldest first. Hover a point for its details.">
+  return { html: `<div class="line" role="img" aria-label="Leaks found by each check, oldest first. Focus or hover a point for its details.">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="96" x2="100" y2="96" class="floor"/></svg>${pts}</div>
     <div class="ticks">${ticks}</div><p class="quiet legend">${[["full_check", "Large mark: all repositories"], ["one_repository", "Small mark: one repository"], ["push_screen", "Square mark: before a push"]].filter(([k]) => runs.some((r) => r.scope === k)).map((x) => x[1]).join(". ")}.</p>${more}`, zone: zoneLabel(runs[0].started_at) };
 }
