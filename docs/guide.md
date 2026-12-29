@@ -6,7 +6,7 @@ spillproof finds text in a repository that must not become public: secrets, home
 
 Needs Node 20+ and [gitleaks](https://github.com/gitleaks/gitleaks) on your PATH.
 
-1. Install: `npm install --global github:oficiallyAkshay/spillproof#v0.3.10`
+1. Install: `npm install --global spillproof`
 2. Give it your private list: `export SPILLPROOF_PRIVATE_LIST_COMMAND='cat ~/.spillproof/private.txt'`. The command prints one entry on each line, a word or a pattern, upper and lower case the same. spillproof reads it each time it runs and passes it to gitleaks in memory: it is never written to a file or a log. With no answer from the command, a push stops.
 3. Scan: run `spillproof .` inside a repository. It prints each finding as `rule file:line`, then `PASS` or `FAIL`, and exits non-zero on a finding. `--json` prints `{ pass, findings, notes, commit }`.
 
@@ -166,7 +166,7 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}" gitleaks
           sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
-      - run: npm install --global github:oficiallyAkshay/spillproof#v0.3.10
+      - run: npm install --global spillproof
       - run: spillproof . --allow-no-wordlist
 ```
 
