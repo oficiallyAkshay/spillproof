@@ -1,32 +1,8 @@
 {
-  "note": "Run 2 was made by independent reviewers. Run 3 fixes (totals note under each chart, table gaps, window height, phone figures, Ring panel, Digest order) were made after it and have not been reviewed again, so ranAfterLastChange is false for all three.",
+  "note": "Run 3 was made by independent reviewers on the pages as of this commit (reports in docs/look/review/*-run3.md). It found no blocker; the high and medium findings listed are open and not yet fixed, so no direction passes. The only change after the run is a Ring phone layout fix made while the run was in progress, so ranAfterLastChange is true only for Board and Digest, which were not changed.",
   "directions": [
-    {
-      "name": "Ring",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 2,
-      "medium": 5,
-      "unanswered": 2,
-      "ranAfterLastChange": false
-    },
-    {
-      "name": "Board",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 2,
-      "medium": 5,
-      "unanswered": 1,
-      "ranAfterLastChange": false
-    },
-    {
-      "name": "Digest",
-      "run": "FULL",
-      "blocker": 0,
-      "high": 2,
-      "medium": 4,
-      "unanswered": 0,
-      "ranAfterLastChange": false
-    }
+    { "name": "Ring", "run": "FULL", "blocker": 0, "high": 2, "medium": 12, "unanswered": 0, "ranAfterLastChange": false },
+    { "name": "Board", "run": "FULL", "blocker": 0, "high": 2, "medium": 13, "unanswered": 0, "ranAfterLastChange": true },
+    { "name": "Digest", "run": "FULL", "blocker": 0, "high": 1, "medium": 10, "unanswered": 0, "ranAfterLastChange": true }
   ]
 }
