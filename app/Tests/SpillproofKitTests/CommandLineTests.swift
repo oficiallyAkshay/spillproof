@@ -31,7 +31,7 @@ final class CommandLineTests: XCTestCase {
         XCTAssertEqual(source.arguments(for: .runs(pageSize: 5, cursor: "c1")), expect("runs", [("page_size", "5"), ("cursor", "c1")]))
         XCTAssertEqual(source.arguments(for: .rules), expect("rules", []))
         XCTAssertEqual(source.arguments(for: .report), expect("report", []))
-        let request = ActionsRequest(contractVersion: Version(major: 1, minor: 0), action: .stop, key: "00000000000000a1")
+        let request = ActionsRequest(contractVersion: Version(major: 1, minor: 1), action: .stop, key: "00000000000000a1")
         XCTAssertEqual(source.arguments(for: .action(request)), expect("actions", [("action", "stop"), ("key", "00000000000000a1")]))
         XCTAssertEqual(c.program, EngineCommand.program)
         // The report asks about the newest check only: no flag names a run.

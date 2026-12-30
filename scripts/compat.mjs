@@ -64,6 +64,8 @@ export function oldReaderProblems(older) {
   const read = (label, part, doc) => {
     if (!doc) { p.push(`${label}: no answer`); return; }
     if (doc.error) part = 'error';
+    // A state the older list lacks is shown as unknown by the older app, never as clean (old-app-new-state, a test of app/Tests).
+    if (part === 'report' && !older.schemas.report.properties.state.enum.includes(doc.state)) return;
     for (const e of validate(older, part, doc, { open: true })) p.push(`${label}: ${e}`);
   };
   for (const state of RECORD_STATES) {

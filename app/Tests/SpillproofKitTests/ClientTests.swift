@@ -96,16 +96,21 @@ final class ClientTests: XCTestCase {
     func testReportStates() async throws {
         let want: [String: String] = [
             "all-clear": "finished", "thin": "finished", "full": "finished", "leak-open": "finished", "unreadable-repo": "finished",
-            "empty": "nothingToCheck", "failed": "failed", "no-record": "running",
+            "empty": "nothingToCheck", "failed": "failed", "no-record": "noReportYet",
         ]
         XCTAssertEqual(Set(try sampleNames("report")), Set(want.keys))
         for (name, state) in want {
             guard case .ready(let screen) = await client(.report, name).report() else { return XCTFail(name) }
             switch (screen, state) {
-            case (.finished, "finished"), (.nothingToCheck, "nothingToCheck"), (.failed, "failed"), (.running, "running"): break
+            case (.finished, "finished"), (.nothingToCheck, "nothingToCheck"), (.failed, "failed"), (.noReportYet, "noReportYet"): break
             default: XCTFail("\(name): \(screen)")
             }
         }
+    }
+
+    func testNoReportYetHasNoRunId() async throws {
+        guard case .ready(.noReportYet(let r)) = await client(.report, "no-record").report() else { return XCTFail("no-record") }
+        XCTAssertNil(r.runId)
     }
 
     func testStoppedReportIsItsOwnState() async throws {
