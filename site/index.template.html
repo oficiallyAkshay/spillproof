@@ -25,12 +25,13 @@ h2{font-size:1.5rem;line-height:1.2;margin:0 0 .75rem;letter-spacing:-.01em}
 .lede{font-size:1.2rem;margin:0 0 2.5rem;max-width:36rem}
 p{margin:0 0 1rem;max-width:36rem}
 code{font:600 .88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-pre{margin:0 0 1rem;background:var(--wash);border:1px solid var(--rule);border-radius:6px;padding:1rem 1.1rem;font:400 .92rem/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;max-width:100%}
+pre{margin:0 0 1rem;background:var(--wash);border:1px solid var(--rule);border-radius:6px;padding:1rem 1.1rem;font:400 .92rem/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
 .story{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:3rem;border-top:1px solid var(--rule)}
 .steps{padding-bottom:6vh}
-.step{min-height:78vh;padding:3rem 0 1rem;display:flex;flex-direction:column;justify-content:center;opacity:.38;transition:opacity .4s}
-.step.on{opacity:1}
-.no-js .step{opacity:1;min-height:0}
+.step{min-height:78vh;padding:3rem 0 1rem;display:flex;flex-direction:column;justify-content:center;color:var(--soft);transition:color .4s}
+.step.on{color:var(--ink)}
+.step.on h2{font-weight:800}
+.no-js .step{color:var(--ink);min-height:0}
 .n{font:700 .8rem/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--soft);margin:0 0 .8rem;text-transform:uppercase}
 .stagecol{position:relative}
 .stage{position:sticky;top:1.25rem;margin-top:3rem;background:var(--wash);border:1px solid var(--rule);border-radius:8px;padding:1.25rem;overflow:hidden}
@@ -118,7 +119,7 @@ footer .row{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center}
 #footfall{margin:0}
 @media (max-width:52rem){
   .story{display:flex;flex-direction:column;gap:0}
-  .stagecol{order:-1;position:sticky;top:0;z-index:3;margin:0 -1.25rem;padding:.6rem 1.25rem;background:var(--paper)}
+  .stagecol{order:-1;position:static;margin:0 -1.25rem;padding:.6rem 1.25rem;background:var(--paper)}
   .stage{margin-top:0;top:0;padding:.8rem;position:static}
   .doc{font-size:.78rem;line-height:1.75}
   .chips{display:none!important}
@@ -207,7 +208,7 @@ footer .row{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center}
 </main>
 <footer>
   <div class="row">
-    <p id="footfall" data-store-branch="footfall">Footfall: first count after the repository is public.</p>
+    <p id="footfall" data-store-branch="footfall">Footfall: the clones badge shows the live count.</p>
     <a href="https://github.com/oficiallyAkshay/clonometer"><img alt="clones of this repository, last seven days and all time" src="https://img.shields.io/badge/dynamic/json?url=https://raw.githubusercontent.com/oficiallyAkshay/spillproof/badges/clones.json&amp;query=$.badge&amp;label=clones&amp;logo=github&amp;logoColor=white"></a>
   </div>
 </footer>

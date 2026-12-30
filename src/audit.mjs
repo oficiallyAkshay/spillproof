@@ -123,8 +123,13 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
   if (command) { const l = readPrivate({ command }, env); if (l.fault) listFault = 'private list: the command did not answer'; else extraToml = privateToml(l.lines, opts.owner || F.split('/')[0]); }
   const pat = loadPatterns(opts.patternFile, opts.patternText);
   const scan = makeTextScanner({ patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } });
+  // The repository's own public page (and a code-scanning, pull request, issue or commit page of it) names the owner and the repository
+  // in every link. The link opens a public page, so its address passes; the same word anywhere else in the text still fires.
+  const ownLink = new RegExp(`https://github\\.com/${F.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:/(?:security/code-scanning|pull|issues|commit)(?:/[0-9a-f]{1,40})?)?(?![A-Za-z0-9_-])(?!\\.[A-Za-z0-9])`, 'gi');
+  const withoutOwnLinks = (text) => String(text).replace(ownLink, 'https://github.com/x/y');
   // texts: [[where, text]] -> findings and read failures
-  const readTexts = (texts) => {
+  const readTexts = (texts0) => {
+    const texts = texts0.map(([w, x]) => [w, withoutOwnLinks(x)]);
     const findings = []; const unreadable = [];
     if (listFault) unreadable.push(listFault);
     for (const [where, text] of texts) {
