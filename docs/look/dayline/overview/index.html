@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spillproof: Home</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  /* Timeline direction: the history of runs is the spine of the page. */
+  .home-lead { display: grid; gap: var(--sp-space-3); }
+  .home-big { display: flex; align-items: baseline; gap: var(--sp-space-3); flex-wrap: wrap; }
+  .home-leak { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--sp-space-3); align-items: center; padding: var(--sp-space-3) 0; }
+  .home-leak + .home-leak { border-top: 1px solid var(--sp-line); }
+  .home-leak__what { display: grid; gap: 2px; }
+  .home-spine { display: grid; gap: var(--sp-space-3); min-width: 0; max-width: 100%; }
+  .home-spine > *, .home-details { min-width: 0; max-width: 100%; }
+  .home-details > div { overflow-x: auto; }
+  .home-legend { display: flex; flex-wrap: wrap; gap: var(--sp-space-4); color: var(--sp-ink-2); font-size: var(--sp-text-1); }
+  .home-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .home-chart-scroll { overflow-x: auto; }
+  .home-chart-scroll svg { min-width: 560px; }
+  .home-details > summary { cursor: default; color: var(--sp-ink-2); }
+  .home-fixed-note { color: var(--sp-ink-3); font-size: var(--sp-text-1); }
+  .sp-chart__lbl { fill: var(--sp-ink); font: 600 11px var(--sp-font); font-variant-numeric: tabular-nums; }
+  .sp-chart__ring { fill: var(--sp-content); stroke: var(--sp-chart-ink); stroke-width: 2; }
+  .sp-chart__dash { fill: none; stroke: var(--sp-ink-3); stroke-width: 2; stroke-dasharray: 3 2; }
+  .sp-chart__stem { stroke: var(--sp-chart-soft); stroke-width: 1; }
+  .home-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-space-5); }
+  .home-fact-box { display: grid; gap: var(--sp-space-1); padding-left: var(--sp-space-4); border-left: 1px solid var(--sp-line); }
+  .home-fact-box:first-child { border-left: 0; padding-left: 0; }
+</style>
+</head>
+<body>
+<div id="app" class="sp-window" aria-live="polite"><main class="sp-main"><div class="sp-content"><p class="sp-muted">Loading…</p></div></main></div>
+<script type="module">
+import { fact, state as stateWord, nav, bars, next } from "../shared/parts.js";
+
+const NAMES = ["full","thin","empty","all-clear","leak-open","no-record","unread-repo","check-running","light","dark"];
+let q = new URLSearchParams(location.search).get("state") || "full";
+if (!NAMES.includes(q)) q = "full";
+if (q === "dark") document.documentElement.dataset.theme = "dark";
+if (q === "light") document.documentElement.dataset.theme = "light";
+
+// Which contract sample each state reads. Numbers are never typed here.
+const FILES = {
+  "full": ["full","full","full"], "light": ["full","full","full"], "dark": ["full","full","full"],
+  "check-running": ["full","full","full"],
+  "thin": ["thin","thin","thin"], "empty": ["empty","empty","empty"],
+  "all-clear": ["all-clear","all-clear","all-clear"], "leak-open": ["leak-open","leak-open","leak-open"],
+  "no-record": ["no-record", null, "no-record"],
+  "unread-repo": ["thin","thin","unreadable-repo"]
+}[q];
+const base = "/contract/samples/";
+const get = (dir, f) => f ? fetch(`${base}${dir}/${f}.json`).then((r) => { if (!r.ok) throw new Error(dir); return r.json(); }) : Promise.resolve(null);
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const KIND = { old_history:"old history", private_word:"private word", repo_name:"repository name", key:"key", address:"address", contact:"contact", file:"file" };
+const STEP = { remove_from_tree:"Remove it from the files", rewrite_history:"Rewrite the history", rotate_secret:"Rotate the secret", rerun_check:"Run the check again", grant_read_access:"Grant read access" };
+const WHY = { no_record:"no record yet", not_checked:"not checked yet", unreadable:"could not be read", engine_unavailable:"engine not reachable", check_running:"a check is running" };
+const OUT = { clear:"clear", leaks_found:"leaks found", failed:"failed", stopped:"stopped", running:"running" };
+const SCOPE = { full_check:"all repositories", one_repository:"one repository", push_screen:"push screen" };
+const D = new Intl.DateTimeFormat("en-GB", { day:"numeric", month:"short", timeZone:"UTC" });
+const DT = new Intl.DateTimeFormat("en-GB", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit", timeZone:"UTC" });
+const date = (s) => D.format(new Date(s));
+const dateTime = (s) => DT.format(new Date(s)) + " UTC";
+const age = (ms) => { const m = Math.round(ms/60000); if (m < 60) return `${m} min`; const h = Math.floor(m/60); if (h < 24) return `${h} h ${m%60 ? (m%60)+" min" : ""}`.trim(); return `${Math.floor(h/24)} d ${h%24} h`; };
+const dur = (ms) => ms < 1000 ? `${ms} ms` : ms < 60000 ? `${(ms/1000).toFixed(1)} s` : `${Math.floor(ms/60000)} min ${Math.round((ms%60000)/1000)} s`;
+const num = (v, why) => v === null || v === undefined ? "—" : String(v);
+
+function chart(runs) {
+  const W = 720, H = 190, L = 28, R = 24, top = 26, base0 = 140;
+  const pts = runs.slice().sort((a, b) => a.started_at.localeCompare(b.started_at));
+  const t = pts.map((r) => Date.parse(r.started_at));
+  const t0 = Math.min(...t), t1 = Math.max(...t);
+  const x = (v) => t1 === t0 ? W/2 : L + ((v - t0) / (t1 - t0)) * (W - L - R);
+  const maxF = Math.max(2, ...pts.map((r) => r.finds.total || 0));
+  const y = (v) => base0 - (v / maxF) * (base0 - top);
+  let g = `<line class="sp-chart__grid" x1="${L}" x2="${W-R}" y1="${base0}" y2="${base0}"/>`;
+  g += `<text class="sp-chart__axis" x="0" y="${base0+4}">0</text><text class="sp-chart__axis" x="0" y="${top+4}">${maxF}</text>`;
+  g += `<line class="sp-chart__grid" x1="${L}" x2="${W-R}" y1="${top}" y2="${top}"/>`;
+  pts.forEach((r, i) => {
+    const cx = x(t[i]), f = r.finds.total, o = r.outcome;
+    let mark, label;
+    if (f !== null && f > 0) {
+      mark = `<line class="sp-chart__stem" x1="${cx}" x2="${cx}" y1="${base0}" y2="${y(f)}"/><rect class="sp-chart__mark" x="${cx-6}" y="${y(f)-6}" width="12" height="12" rx="2"><title>${esc(r.id)}: ${f} found</title></rect>`;
+      label = `<text class="sp-chart__lbl" x="${cx}" y="${y(f)-12}" text-anchor="middle">${f}</text>`;
+    } else if (f === 0) {
+      mark = `<circle class="sp-chart__ring" cx="${cx}" cy="${base0}" r="6"><title>${esc(r.id)}: nothing found</title></circle>`;
+      label = `<text class="sp-chart__lbl" x="${cx}" y="${base0-12}" text-anchor="middle">0</text>`;
+    } else {
+      mark = `<rect class="sp-chart__dash" x="${cx-6}" y="${base0-6}" width="12" height="12" rx="2"><title>${esc(r.id)}: ${esc(OUT[o])}, finds not known</title></rect>`;
+      label = `<text class="sp-chart__lbl" x="${cx}" y="${base0-14}" text-anchor="middle">${esc(OUT[o])}</text>`;
+    }
+    const lbl = i === 0 || i === pts.length - 1 || pts.length <= 7;
+    g += mark + label + (lbl ? `<text class="sp-chart__axis" x="${cx}" y="${base0+22}" text-anchor="middle">${esc(date(r.started_at))}</text>` : "");
+  });
+  return `<div class="home-chart-scroll"><svg class="sp-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="History of checks over time. Each mark is one check, its height is the number of leaks it found. The table below lists the same checks.">${g}</svg></div>`;
+}
+
+function runTable(runs) {
+  const rows = runs.map((r) => `<tr><td>${esc(dateTime(r.started_at))}</td><td>${esc(SCOPE[r.scope])}</td><td>${esc(OUT[r.outcome])}</td><td>${r.repositories_checked.value === null ? "—" : esc(r.repositories_checked.value)}</td><td>${r.finds.total === null ? "—" : esc(r.finds.total)}</td><td>${r.duration_ms.value === null ? "—" : esc(dur(r.duration_ms.value))}</td></tr>`).join("");
+  return `<table class="sp-chart-table"><thead><tr><th>Started</th><th>Covered</th><th>Ended</th><th>Repositories read</th><th>Leaks found</th><th>Took</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function render(status, runs, repos) {
+  const qs = `?state=${encodeURIComponent(q)}`;
+  const running = !!(runs && runs.runs.some((r) => r.outcome === "running"));
+  const runningRun = running ? runs.runs.find((r) => r.outcome === "running") : null;
+  const tot = status.totals, known = tot.unknown_reason === null;
+  const open = status.leaking_now.state === "yes" ? status.open_leaks : [];
+  const unread = repos ? repos.repositories.filter((r) => r.state === "unreadable") : [];
+  const notChecked = repos ? repos.repositories.filter((r) => r.state === "not_checked") : [];
+
+  const sidebar = `<nav class="sp-sidebar" aria-label="Spillproof">
+    <div class="sp-sidebar__group">Spillproof</div>
+    ${nav("Home", { current: true, href: `index.html${qs}`, count: known && tot.open_now ? tot.open_now : null, alert: true })}
+    ${nav("Repositories", { href: `../repositories/index.html${qs}`, count: repos ? repos.totals.repositories : null })}
+    ${nav("Rules", { href: `../rules/index.html${qs}` })}
+  </nav>`;
+
+  const checkBtn = running
+    ? `<a class="sp-button sp-button--primary" aria-busy="true" href="../check-all/index.html?state=running"><span class="sp-spinner" aria-hidden="true"></span>Checking…</a>`
+    : `<a class="sp-button sp-button--primary" href="../check-all/index.html${qs.replace(/state=[^&]*/, "state=before-first")}">Check all now</a>`;
+
+  // 1. What he reads first: open leaks now.
+  let lead;
+  if (status.leaking_now.state === "yes") {
+    const list = open.map((l) => `<div class="home-leak">
+        <div class="home-leak__what"><span class="sp-h2">${esc(l.repository)}</span><span class="sp-muted">A ${esc(KIND[l.kind])} has been open for ${esc(age(l.age_ms))}</span></div>
+        ${next("Next step", `<a class="sp-button" href="../repositories/index.html${qs}">${esc(STEP[l.next_step])}</a>`)}
+      </div>`).join("");
+    lead = `<section class="sp-card sp-card--alert home-lead" aria-labelledby="open-h">
+      <div class="home-big">${fact(tot.open_now, tot.open_now === 1 ? "leak open now" : "leaks open now", { alert: true })}${stateWord("leak", "Leak open")}</div>
+      <h2 id="open-h" class="sp-label">What to do, per repository</h2>${list}</section>`;
+  } else if (status.leaking_now.state === "no") {
+    lead = `<section class="sp-card home-lead" aria-labelledby="open-h">
+      <div class="home-big">${fact(tot.open_now, "leaks open now")}${stateWord("clear", "Nothing leaks now")}</div>
+      <h2 id="open-h" class="sp-label">Open leaks</h2>
+      <p class="sp-muted" style="margin:0">${tot.runs === 0 ? "No check has run in this range, so there is nothing to report yet. Press Check all now." : "No open leak in any repository that was read."}</p></section>`;
+  } else {
+    lead = `<section class="sp-card home-lead" aria-labelledby="open-h">
+      <div class="home-big"><span class="sp-fact__value" aria-label="not known">—</span>${stateWord("none", "Not known: " + WHY[status.leaking_now.unknown_reason])}</div>
+      <h2 id="open-h" class="sp-label">Open leaks</h2>
+      <p class="sp-muted" style="margin:0">Spillproof has no record of a check yet, so it cannot say whether anything leaks. Next step: press Check all now.</p></section>`;
+  }
+
+  const notices = [];
+  if (running) notices.push(`<div class="sp-notice" role="status"><span class="sp-spinner" aria-hidden="true" style="margin-top:4px"></span><div><strong>A check is running.</strong> Started ${esc(dateTime(runningRun.started_at))}. Its results appear here when it ends.</div></div>`);
+  unread.forEach((r) => notices.push(`<div class="sp-notice" role="status">${stateWord("unread", "Not read")}<div><strong>${esc(r.name)}</strong> ${esc(WHY[r.last_check.unknown_reason])}. Its leaks are not counted, so the numbers below cover only the repositories that were read.</div></div>`));
+  notChecked.forEach((r) => notices.push(`<div class="sp-notice" role="status">${stateWord("none", "Not checked")}<div><strong>${esc(r.name)}</strong> has not been checked yet.</div></div>`));
+
+  // 2. Numbers: one fact each, from the contract.
+  const why = known ? "" : `<p class="sp-muted" style="margin:0">Totals are not known: ${esc(WHY[tot.unknown_reason])}.</p>`;
+  const facts = `<section class="sp-section" aria-labelledby="facts-h">
+    <div class="sp-section__head"><h2 id="facts-h" class="sp-h2">The week in numbers</h2><span class="sp-muted">${esc(date(status.range.from))} to ${esc(date(status.range.to))}</span></div>
+    <div class="home-facts">
+      <div class="home-fact-box">${fact(repos ? repos.totals.repositories : "—", "repositories watched")}</div>
+      <div class="home-fact-box">${fact(num(tot.fixed), "leaks fixed")}</div>
+      <div class="home-fact-box">${fact(num(tot.runs), "checks run")}</div>
+      <div class="home-fact-box">${fact(num(tot.leaks_found), "leaks found")}</div>
+    </div>${why}
+    ${known && tot.by_kind.length ? `<p class="sp-muted" style="margin:0">Found by kind: ${tot.by_kind.map((k) => `${esc(k.count)} ${esc(KIND[k.kind])}`).join(", ")}.</p>` : ""}
+  </section>`;
+
+  // 3. The spine: history of runs over time.
+  let spine;
+  if (!runs) {
+    spine = `<section class="sp-section" aria-labelledby="hist-h"><h2 id="hist-h" class="sp-h2">History of checks</h2><div class="sp-empty"><strong>No record yet</strong><span class="sp-muted">Nothing was written down by any check. After the first check, each one appears here as a mark on a timeline.</span></div></section>`;
+  } else if (runs.runs.length === 0) {
+    spine = `<section class="sp-section" aria-labelledby="hist-h"><h2 id="hist-h" class="sp-h2">History of checks</h2><div class="sp-empty"><strong>No checks yet</strong><span class="sp-muted">Spillproof is watching, but no check has run. Press Check all now to make the first mark.</span></div></section>`;
+  } else {
+    const more = runs.page.next_cursor ? ` Showing the newest ${runs.runs.length} of ${runs.page.total}.` : "";
+    spine = `<section class="sp-section home-spine" aria-labelledby="hist-h">
+      <div class="sp-section__head"><h2 id="hist-h" class="sp-h2">History of checks</h2><span class="sp-muted">${esc(runs.page.total)} ${runs.page.total === 1 ? "check" : "checks"} in all.${more}</span></div>
+      <div class="sp-card">${chart(runs.runs)}
+        <div class="home-legend"><span><svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="2" class="sp-chart__mark"/></svg>Leaks found (height = number)</span><span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" class="sp-chart__ring"/></svg>Clear</span><span><svg width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="2" class="sp-chart__dash"/></svg>No result: failed, stopped or running</span></div>
+      </div>
+      <details class="home-details"><summary>Show the same checks as a table</summary><div class="sp-card" style="margin-top:8px">${runTable(runs.runs)}</div></details>
+    </section>`;
+  }
+
+  const stamp = `<p class="sp-muted" style="margin:0;font-size:var(--sp-text-1)">Answer made ${esc(dateTime(status.generated_at))}.${status.skipped_lines ? ` ${esc(status.skipped_lines)} unreadable record line skipped.` : ""}</p>`;
+
+  document.getElementById("app").innerHTML = `${sidebar}<main class="sp-main">
+    <header class="sp-toolbar"><span class="sp-toolbar__title">Home</span><span class="sp-toolbar__space"></span>${checkBtn}</header>
+    <div class="sp-content">${lead}${notices.join("")}${spine}${facts}${stamp}</div></main>`;
+}
+
+Promise.all([get("status", FILES[0]), get("runs", FILES[1]), get("repositories", FILES[2])])
+  .then(([s, r, p]) => render(s, r, p))
+  .catch(() => { document.getElementById("app").innerHTML = `<main class="sp-main"><div class="sp-content"><div class="sp-notice sp-notice--alert" role="alert">The numbers could not be read. Next step: reopen Home.</div></div></main>`; });
+</script>
+</body>
+</html>

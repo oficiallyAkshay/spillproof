@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spillproof menu bar item</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  body { background: var(--sp-window); }
+  .mb-page { max-width: 1120px; margin: 0 auto; padding: var(--sp-space-5); display: grid; gap: var(--sp-space-5); }
+  .mb-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-space-4); flex-wrap: wrap; }
+  .mb-dirs { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--sp-space-5); align-items: start; }
+  .mb-dir { display: grid; gap: var(--sp-space-3); }
+  .mb-dir__idea { color: var(--sp-ink-2); margin: 0; }
+  .mb-desk { background: linear-gradient(160deg, var(--sp-fill-2), var(--sp-fill)); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-2); overflow: hidden; padding-bottom: var(--sp-space-5); }
+  .mb-desk .sp-menubar { justify-content: flex-end; border-bottom: 1px solid var(--sp-line); }
+  .mb-item { display: inline-flex; align-items: center; gap: 6px; padding: 0 var(--sp-space-2); height: 20px; border-radius: 5px; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--sp-fill-2); }
+  .mb-item--leak { color: var(--sp-alert); }
+  .mb-pop { margin: var(--sp-space-3) var(--sp-space-4) 0 auto; width: 320px; max-width: calc(100% - 24px); }
+  .mb-pop .sp-popover { width: 100%; background: var(--sp-content); }
+  .mb-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-space-3); }
+  .mb-big { font-size: var(--sp-text-5); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .mb-big--alert { color: var(--sp-alert); }
+  .mb-cap { color: var(--sp-ink-2); font-size: var(--sp-text-2); }
+  .mb-sep { border: 0; border-top: 1px solid var(--sp-line); margin: 0; }
+  .mb-btn { width: 100%; min-height: 32px; }
+  .mb-check { display: grid; gap: var(--sp-space-1); }
+  /* Timeline: leaks on a rail, oldest at the bottom, length is age */
+  .tl { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-space-3); }
+  .tl li { display: grid; grid-template-columns: 56px 1fr; gap: var(--sp-space-3); position: relative; }
+  .tl__age { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--sp-alert); }
+  .tl__body { border-left: 2px solid var(--sp-alert); padding-left: var(--sp-space-3); display: grid; gap: 2px; }
+  /* Board: two tiles then cards */
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-space-2); }
+  .tile { background: var(--sp-fill); border-radius: var(--sp-radius-1); padding: var(--sp-space-3); display: grid; gap: 2px; }
+  .tile .mb-big { font-size: var(--sp-text-4); }
+  .bcard { border: 1px solid var(--sp-alert); background: var(--sp-alert-bg); border-radius: var(--sp-radius-1); padding: var(--sp-space-3); display: grid; gap: var(--sp-space-1); }
+  /* Inbox: the one thing to do, then the rest */
+  .ib { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-1); overflow: hidden; }
+  .ib li { display: grid; gap: 2px; padding: var(--sp-space-2) var(--sp-space-3); }
+  .ib li + li { border-top: 1px solid var(--sp-line); }
+  .ib__do { font-weight: 600; }
+  .mb-note { font-size: var(--sp-text-1); color: var(--sp-ink-3); margin: 0; }
+  .mb-err { padding: var(--sp-space-4); color: var(--sp-alert); }
+</style>
+</head>
+<body>
+<main class="mb-page" id="page"><p class="sp-muted">Loading…</p></main>
+<script type="module">
+import { state } from "../shared/parts.js";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const SAMPLES = "/contract/samples/";
+const q = new URLSearchParams(location.search).get("state") || "leak-open";
+const KNOWN = ["all-clear", "leak-open", "no-record", "unread-repo", "check-running", "light", "dark"];
+const mode = KNOWN.includes(q) ? q : "leak-open";
+if (mode === "dark") document.documentElement.dataset.theme = "dark";
+if (mode === "light") document.documentElement.dataset.theme = "light";
+
+// Which contract sample feeds each state.
+const FEED = {
+  "all-clear":     { status: "all-clear", report: "all-clear" },
+  "leak-open":     { status: "leak-open", report: "leak-open" },
+  "no-record":     { status: "no-record", report: null },
+  "unread-repo":   { status: "full",      report: "unreadable-repo" },
+  "check-running": { status: "full",      report: "no-record" },
+  "light":         { status: "full",      report: "full" },
+  "dark":          { status: "full",      report: "full" },
+}[mode];
+
+const get = (p) => fetch(SAMPLES + p).then((r) => { if (!r.ok) throw new Error(p); return r.json(); });
+
+const STEP = { remove_from_tree: "Remove it from the files", rewrite_history: "Rewrite the history", rotate_secret: "Replace the secret", rerun_check: "Check again", grant_read_access: "Allow read access" };
+const KIND = { key: "Key", file: "File", address: "Address" };
+const age = (ms) => { const h = Math.round(ms / 3600000); if (h < 1) return Math.max(1, Math.round(ms / 60000)) + " min"; if (h < 48) return h + " h"; return Math.round(h / 24) + " days"; };
+const when = (iso) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+
+function model(status, report) {
+  const st = status.leaking_now.state;                  // yes | no | unknown
+  const running = report && report.state === "running";
+  const open = status.totals.open_now;                   // number or null
+  const unreadable = report ? report.repositories_unreadable : 0;
+  const unreadNames = report ? report.results.filter((r) => r.state === "unreadable").map((r) => r.repository) : [];
+  let kind, word;
+  if (running) { kind = "running"; word = "Checking now"; }
+  else if (st === "yes") { kind = "leak"; word = "Leak open"; }
+  else if (st === "unknown") { kind = "none"; word = "No record yet"; }
+  else if (unreadable > 0) { kind = "unread"; word = "Clear, one not read"; }
+  else { kind = "clear"; word = "All clear"; }
+  if (running && st === "yes") { kind = "running"; }
+  return { st, running, open, unreadable, unreadNames, kind, word, leaks: status.open_leaks, report, status };
+}
+
+const itemMark = (m) => {
+  const txt = m.st === "yes" ? m.open : m.st === "unknown" ? "–" : m.unreadable ? "!" : "0";
+  const mark = m.running ? '<span class="sp-spinner" aria-hidden="true"></span>' : m.st === "yes" ? "■" : m.st === "unknown" ? "◌" : m.unreadable ? "◐" : "●";
+  return `<span class="mb-item${m.st === "yes" ? " mb-item--leak" : ""}" aria-label="Spillproof: ${esc(m.word)}${m.st === "yes" ? ", " + m.open + " open" : ""}">${mark}<span>${esc(txt)}</span></span>`;
+};
+
+const checked = (m) => {
+  const r = m.report;
+  if (!r) return `<div class="mb-cap">No check has run yet.</div>`;
+  const label = m.running ? "checked so far" : "checked";
+  const pct = r.repositories_total ? Math.round((r.repositories_checked / r.repositories_total) * 100) : 0;
+  return `<div class="mb-check"><div class="sp-popover__row"><span class="mb-cap"><b class="sp-num">${esc(r.repositories_checked)}</b> of <b class="sp-num">${esc(r.repositories_total)}</b> repositories ${label}</span>${m.running ? "" : `<span class="mb-cap sp-num">${esc(when(r.finished_at.value || r.started_at))}</span>`}</div>
+    <div class="sp-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${esc(r.repositories_total)}" aria-valuenow="${esc(r.repositories_checked)}"><div class="sp-progress__bar" style="width:${pct}%"></div></div></div>`;
+};
+const unread = (m) => m.unreadable ? `<div class="sp-notice"><span class="sp-state sp-state--unread">Not read</span><span>${esc(m.unreadNames.join(", ") || m.unreadable + " repository")} could not be read. Allow read access, then check again.</span></div>` : "";
+const button = (m) => m.running
+  ? `<button class="sp-button sp-button--primary mb-btn" aria-busy="true" disabled><span class="sp-spinner"></span>Checking…</button>`
+  : `<button class="sp-button sp-button--primary mb-btn">Check all now</button>`;
+const footer = `<p class="mb-note">Open Spillproof for history, repositories and rules.</p>`;
+const headline = (m) => `<div class="mb-top"><div><div class="mb-big${m.st === "yes" ? " mb-big--alert" : ""}">${m.open === null ? "–" : esc(m.open)}</div><div class="mb-cap">open leaks now</div></div>${state(m.kind, m.word)}</div>`;
+
+// ----- Direction 1: Timeline. Open leaks on a rail by age, the oldest first.
+function timeline(m) {
+  const leaks = [...m.leaks].sort((a, b) => b.age_ms - a.age_ms);
+  const rail = m.st === "yes"
+    ? `<ul class="tl">${leaks.map((l) => `<li><div class="tl__age sp-num">${esc(age(l.age_ms))}</div><div class="tl__body"><span class="sp-row__name">${esc(l.repository)}</span><span class="mb-cap">${esc(KIND[l.kind] || l.kind)} open · next: ${esc(STEP[l.next_step])}</span></div></li>`).join("")}</ul>`
+    : m.st === "unknown" ? `<p class="mb-cap">Nothing to place on the line until a check has run.</p>` : `<p class="mb-cap">Nothing open. The line is empty.</p>`;
+  return `${headline(m)}<hr class="mb-sep">${rail}<hr class="mb-sep">${checked(m)}${unread(m)}${button(m)}${footer}`;
+}
+// ----- Direction 2: Board. Two tiles, then one card per open leak.
+function board(m) {
+  const r = m.report;
+  const tiles = `<div class="tiles"><div class="tile"><div class="mb-big${m.st === "yes" ? " mb-big--alert" : ""}">${m.open === null ? "–" : esc(m.open)}</div><div class="mb-cap">Open now</div></div><div class="tile"><div class="mb-big">${r ? esc(r.repositories_checked) + '<span class="mb-cap"> / ' + esc(r.repositories_total) + "</span>" : "–"}</div><div class="mb-cap">${r ? (m.running ? "Checked so far" : "Checked") : "Not checked yet"}</div></div></div>`;
+  const cards = m.leaks.map((l) => `<div class="bcard"><div class="sp-popover__row"><b>${esc(l.repository)}</b><span class="sp-state sp-state--leak">${esc(KIND[l.kind] || l.kind)}</span></div><div class="mb-cap">Open ${esc(age(l.age_ms))} · ${esc(STEP[l.next_step])}</div></div>`).join("");
+  const prog = r && m.running ? checked(m) : "";
+  return `<div class="mb-top">${state(m.kind, m.word)}</div>${tiles}${cards}${prog}${unread(m)}${button(m)}${footer}`;
+}
+// ----- Direction 3: Inbox. What to do first, one line each.
+function inbox(m) {
+  let body;
+  if (m.st === "yes") {
+    body = `<ul class="ib">${m.leaks.map((l) => `<li><span class="ib__do">${esc(STEP[l.next_step])}</span><span class="mb-cap">${esc(l.repository)} · ${esc(KIND[l.kind] || l.kind)} · open ${esc(age(l.age_ms))}</span></li>`).join("")}</ul>`;
+  } else if (m.st === "unknown") {
+    body = `<ul class="ib"><li><span class="ib__do">Run the first check</span><span class="mb-cap">There is no record yet.</span></li></ul>`;
+  } else {
+    body = `<ul class="ib"><li><span class="ib__do">Nothing to do</span><span class="mb-cap">No leaks are open.</span></li></ul>`;
+  }
+  return `<div class="mb-top"><div><div class="mb-cap">To do</div><div class="sp-h1">${m.st === "yes" ? esc(m.open) + (m.open === 1 ? " leak" : " leaks") : esc(m.word)}</div></div>${m.st === "yes" ? state(m.kind, m.word) : ""}</div>${body}${checked(m)}${unread(m)}${button(m)}${footer}`;
+}
+
+const DIRS = [
+  { name: "Timeline", fn: timeline, idea: "The popover is a line of open leaks, oldest first, so you see how long each has waited." },
+  { name: "Board", fn: board, idea: "Two big counts and one card for each open leak, like a small board you glance at." },
+  { name: "Inbox", fn: inbox, idea: "The popover is a to-do list: what to do first comes first, and a clear day says nothing to do." },
+];
+
+try {
+  const [status, report] = await Promise.all([get(`status/${FEED.status}.json`), FEED.report ? get(`report/${FEED.report}.json`) : null]);
+  const m = model(status, report);
+  document.getElementById("page").innerHTML = `
+    <header class="mb-head"><h1 class="sp-h1">Menu bar item</h1><span class="sp-muted">State: ${esc(mode)} · answer made ${esc(when(status.generated_at))}</span></header>
+    <div class="mb-dirs">${DIRS.map((d) => `
+      <section class="mb-dir" aria-label="${esc(d.name)}">
+        <h2 class="sp-h2">${esc(d.name)}</h2><p class="mb-dir__idea">${esc(d.idea)}</p>
+        <div class="mb-desk"><div class="sp-menubar">${itemMark(m)}<span>Tue 9:30</span></div>
+          <div class="mb-pop"><div class="sp-popover" role="dialog" aria-label="Spillproof">${d.fn(m)}</div></div></div>
+      </section>`).join("")}</div>`;
+} catch (e) {
+  document.getElementById("page").innerHTML = `<p class="mb-err">Could not read the contract sample (${esc(e.message)}). Serve the repository over http.</p>`;
+}
+</script>
+</body>
+</html>

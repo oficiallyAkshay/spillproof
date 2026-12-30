@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repositories</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .rp-lead { display: grid; gap: var(--sp-space-1); }
+  .rp-lead .sp-h1 { font-size: var(--sp-text-4); }
+  .rp-seg { display: flex; gap: var(--sp-space-3); flex-wrap: wrap; align-items: baseline; }
+  .rp-seg span { font-variant-numeric: tabular-nums; }
+  .rp-kinds { display: flex; gap: var(--sp-space-1); flex-wrap: wrap; }
+  .rp-kind { padding: 1px var(--sp-space-2); border-radius: 999px; background: var(--sp-fill-2); font-size: var(--sp-text-1); font-weight: 600; }
+  .rp-kind--alert { background: var(--sp-alert-bg); color: var(--sp-alert); border: 1px solid var(--sp-alert); }
+  .rp-why { color: var(--sp-ink-2); }
+  /* timeline */
+  .rp-tl { display: grid; gap: 0; background: var(--sp-content); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-2); overflow: hidden; }
+  .rp-tl__row { display: grid; grid-template-columns: minmax(130px, 200px) minmax(0, 1fr) auto; gap: var(--sp-space-4); align-items: center; padding: var(--sp-space-3) var(--sp-space-4); min-height: var(--sp-row-h); }
+  .rp-tl__row + .rp-tl__row { border-top: 1px solid var(--sp-line); }
+  .rp-tl__row--leak { background: var(--sp-alert-bg); }
+  .rp-tl__lane { position: relative; height: 24px; }
+  .rp-tl__lane::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; border-top: 1px solid var(--sp-line); }
+  .rp-tl__lane--none::before { border-top-style: dashed; }
+  .rp-tl__dot { position: absolute; top: 5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--sp-chart-ink); }
+  .rp-tl__dot--leak { background: var(--sp-alert); border-radius: 3px; }
+  .rp-tl__tick { position: absolute; top: 0; font-size: 12px; color: var(--sp-ink-3); transform: translateX(-100%); }
+  .rp-tl__lane-text { position: absolute; left: 0; top: 2px; color: var(--sp-ink-3); background: var(--sp-content); padding-right: var(--sp-space-2); }
+  .rp-tl__axis { display: flex; justify-content: space-between; padding: var(--sp-space-2) var(--sp-space-4); color: var(--sp-ink-3); font-size: 12px; border-top: 1px solid var(--sp-line); font-variant-numeric: tabular-nums; }
+  /* board */
+  .rp-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--sp-space-4); align-items: start; }
+  .rp-col { display: grid; gap: var(--sp-space-2); background: var(--sp-fill); border-radius: var(--sp-radius-2); padding: var(--sp-space-3); }
+  .rp-col__head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 var(--sp-space-1); }
+  .rp-card { display: grid; gap: var(--sp-space-2); }
+  .rp-card .sp-fact__value { font-size: var(--sp-text-4); }
+  /* inbox */
+  .rp-inbox { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 1.4fr); gap: var(--sp-space-4); align-items: start; }
+  .rp-in__item { display: grid; gap: 2px; width: 100%; padding: var(--sp-space-3) var(--sp-space-4); border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: default; }
+  .rp-in__item + .rp-in__item { border-top: 1px solid var(--sp-line); }
+  .rp-in__item[aria-current="true"] { background: var(--sp-fill-2); }
+  .rp-in__item--leak { background: var(--sp-alert-bg); }
+  .rp-in__top { display: flex; justify-content: space-between; gap: var(--sp-space-2); }
+  .rp-detail { display: grid; gap: var(--sp-space-3); }
+  .rp-detail dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--sp-space-1) var(--sp-space-4); }
+  .rp-detail dt { color: var(--sp-ink-3); } .rp-detail dd { margin: 0; }
+  .rp-switch { display: flex; gap: var(--sp-space-1); }
+  .rp-switch a { padding: 3px var(--sp-space-3); border-radius: var(--sp-radius-1); color: var(--sp-ink); text-decoration: none; }
+  .rp-switch a[aria-current="true"] { background: var(--sp-fill-2); font-weight: 600; }
+  @media (max-width: 760px) { .rp-inbox { grid-template-columns: 1fr; } .rp-tl__row { grid-template-columns: 1fr; gap: var(--sp-space-2); } }
+</style>
+</head>
+<body>
+<div id="app" aria-live="polite"><p style="padding:24px">Loading…</p></div>
+<script type="module">
+import { state as stateMark, nav, fact } from "../shared/parts.js";
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const q = new URLSearchParams(location.search);
+const NAMES = ["full","thin","empty","all-clear","leak-open","no-record","unread-repo","check-running","light","dark"];
+const st = NAMES.includes(q.get("state")) ? q.get("state") : "full";
+const dir = ["timeline","board","inbox"].includes(q.get("dir")) ? q.get("dir") : "timeline";
+if (st === "dark") document.documentElement.dataset.theme = "dark";
+if (st === "light") document.documentElement.dataset.theme = "light";
+
+// Which contract sample feeds each state.
+const SAMPLE = { "full":"full","thin":"thin","empty":"empty","all-clear":"all-clear","leak-open":"leak-open","no-record":"no-record","unread-repo":"full","check-running":"full","light":"full","dark":"full" };
+const base = "/contract/samples/";
+const get = async (p) => { const r = await fetch(base + p); if (!r.ok) throw new Error(p); return r.json(); };
+
+const KIND = { key: "Key", file: "File", address: "Address" };
+const kindName = (k) => KIND[k] || String(k).replace(/_/g, " ");
+const STATE = {
+  clear: ["clear", "Clear"], leak_open: ["leak", "Leak open"], unreadable: ["unread", "Not read"], not_checked: ["none", "Not checked"],
+};
+const WHY = { unreadable: "Spillproof could not read this repository.", not_checked: "No check has run on this repository yet.", no_record: "No record of a check yet." };
+const mark = (s) => { const [k, w] = STATE[s] || ["none", s]; return stateMark(k, w); };
+const when = (v) => v ? new Date(v).toLocaleString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " UTC" : null;
+const ago = (v, now) => { const m = Math.round((new Date(now) - new Date(v)) / 60000); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min ago` : `${m} min ago`; };
+const lastCheck = (r, gen) => r.last_check.value ? `${when(r.last_check.value)} · ${ago(r.last_check.value, gen)}` : (WHY[r.last_check.unknown_reason] || "Not known");
+const kinds = (r) => r.finds.total === null ? `<span class="rp-why">${esc(WHY[r.finds.unknown_reason] || "Finds not known")}</span>`
+  : r.finds.total === 0 ? `<span class="sp-muted">No finds</span>`
+  : `<span class="rp-kinds">${r.finds.by_kind.map((k) => `<span class="rp-kind rp-kind--alert">${esc(kindName(k.kind))} ${esc(k.count)}</span>`).join("")}</span>`;
+const findsNum = (r) => r.finds.total === null ? "–" : r.finds.total;
+
+const ORDER = { leak_open: 0, unreadable: 1, not_checked: 2, clear: 3 };
+const href = (screen, extra = {}) => { const p = new URLSearchParams(q); for (const [k, v] of Object.entries(extra)) p.set(k, v); return `../${screen}/index.html?${p}`; };
+
+function timeline(d) {
+  const rs = [...d.repositories].sort((a, b) => ORDER[a.state] - ORDER[b.state]);
+  const times = rs.map((r) => r.last_check.value).filter(Boolean).map((v) => +new Date(v));
+  const end = +new Date(d.generated_at), start = times.length ? Math.min(...times) : end;
+  const span = Math.max(1, end - start);
+  const rows = rs.map((r) => {
+    const leak = r.state === "leak_open";
+    const pos = r.last_check.value ? Math.max(0, Math.min(100, ((+new Date(r.last_check.value) - start) / span) * 100)) : null;
+    const lane = pos === null
+      ? `<div class="rp-tl__lane rp-tl__lane--none"><span class="rp-tl__lane-text">${esc(WHY[r.last_check.unknown_reason] || "Not known")}</span></div>`
+      : `<div class="rp-tl__lane" role="img" aria-label="Last check ${esc(ago(r.last_check.value, d.generated_at))}"><span class="rp-tl__dot${leak ? " rp-tl__dot--leak" : ""}" style="left:${pos}%"></span><span class="rp-tl__tick" style="left:${Math.max(pos, 18)}%;top:-2px;transform:none;margin-left:14px">${esc(ago(r.last_check.value, d.generated_at))}</span></div>`;
+    return `<div class="rp-tl__row${leak ? " rp-tl__row--leak" : ""}"><div><div class="sp-row__name">${esc(r.name)}</div>${mark(r.state)}</div>${lane}<div>${kinds(r)}</div></div>`;
+  }).join("");
+  return `<section class="sp-section"><div class="sp-section__head"><h2 class="sp-h2">Last check of each repository</h2><span class="sp-label">Left: oldest check. Right: when this list was made.</span></div><div class="rp-tl">${rows}<div class="rp-tl__axis"><span>${times.length ? esc(when(new Date(start).toISOString())) : "No check yet"}</span><span>${esc(when(d.generated_at))}</span></div></div></section>`;
+}
+
+function board(d) {
+  const cols = d.totals.by_state.length ? d.totals.by_state : [];
+  const html = [...cols].sort((a, b) => ORDER[a.state] - ORDER[b.state]).map((c) => {
+    const cards = d.repositories.filter((r) => r.state === c.state).map((r) => `
+      <article class="sp-card rp-card${r.state === "leak_open" ? " sp-card--alert" : ""}">
+        <div class="sp-row__name">${esc(r.name)}</div>
+        <div>${kinds(r)}</div>
+        <div class="sp-label">Last check</div><div class="sp-muted">${esc(lastCheck(r, d.generated_at))}</div>
+      </article>`).join("");
+    return `<section class="rp-col" aria-label="${esc(STATE[c.state]?.[1] || c.state)}"><div class="rp-col__head">${mark(c.state)}<span class="sp-num sp-label">${esc(c.count)}</span></div>${cards}</section>`;
+  }).join("");
+  return `<div class="rp-board">${html}</div>`;
+}
+
+function inbox(d, pick) {
+  const rs = [...d.repositories].sort((a, b) => ORDER[a.state] - ORDER[b.state]);
+  const sel = rs.find((r) => r.name === q.get("repo")) || rs.find((r) => r.state === (pick || "")) || rs[0];
+  const items = rs.map((r) => `<a class="rp-in__item${r.state === "leak_open" ? " rp-in__item--leak" : ""}" href="${esc(href("repositories", { repo: r.name }))}" ${r === sel ? 'aria-current="true"' : ""} style="text-decoration:none">
+    <span class="rp-in__top"><span class="sp-row__name">${esc(r.name)}</span><span class="sp-num sp-muted">${esc(findsNum(r))}</span></span>
+    <span>${mark(r.state)}</span></a>`).join("");
+  const det = `<aside class="sp-card rp-detail" aria-label="Selected repository">
+    <h2 class="sp-h2">${esc(sel.name)}</h2>${mark(sel.state)}
+    <dl><dt>Last check</dt><dd>${esc(lastCheck(sel, d.generated_at))}</dd><dt>Finds</dt><dd>${sel.finds.total === null ? esc(WHY[sel.finds.unknown_reason] || "Not known") : `${esc(sel.finds.total)}`}</dd><dt>By kind</dt><dd>${kinds(sel)}</dd></dl>
+    ${sel.state === "unreadable" || sel.state === "not_checked" ? `<div class="sp-notice"><span>${esc(WHY[sel.finds.unknown_reason] || "Not known")} Check all now tries every repository again.</span></div>` : ""}</aside>`;
+  return `<div class="rp-inbox"><ul class="sp-list" style="list-style:none">${items}</ul>${det}</div>`;
+}
+
+function render(d, run) {
+  const n = d.totals.repositories;
+  const by = Object.fromEntries(d.totals.by_state.map((s) => [s.state, s.count]));
+  const leaks = by.leak_open || 0, unread = by.unreadable || 0;
+  const running = !!run && run.state === "running";
+  const headline = n === 0 ? "No repositories watched yet"
+    : leaks ? `${leaks} ${leaks === 1 ? "repository leaks" : "repositories leak"} now`
+    : (by.not_checked === n) ? "No check has run yet" : unread ? `${unread} not read` : "Every repository is clear";
+  const seg = d.totals.by_state.map((s) => `<span>${mark(s.state)} ${esc(s.count)}</span>`).join("");
+  const body = n === 0
+    ? `<div class="sp-empty"><h2 class="sp-h2">No repositories yet</h2><p class="sp-muted" style="margin:0">Spillproof watches no repository. Add one, then press Check all now.</p></div>`
+    : dir === "board" ? board(d) : dir === "inbox" ? inbox(d, st === "unread-repo" ? "unreadable" : "") : timeline(d);
+  const unreadBanner = (st === "unread-repo" && unread)
+    ? `<div class="sp-notice sp-notice--alert" role="status"><span><strong>${unread} not read.</strong> ${d.repositories.filter((r) => r.state === "unreadable").map((r) => esc(r.name)).join(", ")}: ${esc(WHY.unreadable)}</span></div>` : "";
+  const runBanner = running
+    ? `<div class="sp-notice" role="status"><span class="sp-spinner"></span><span>Checking ${esc(run.repositories_checked)} of ${esc(run.repositories_total)} repositories</span><div class="sp-progress" style="flex:1;align-self:center"><div class="sp-progress__bar" style="width:${run.repositories_total ? run.repositories_checked / run.repositories_total * 100 : 0}%"></div></div></div>` : "";
+  const sw = ["timeline","board","inbox"].map((k) => `<a href="${esc(href("repositories", { dir: k }))}" ${k === dir ? 'aria-current="true"' : ""}>${k[0].toUpperCase() + k.slice(1)}</a>`).join("");
+  document.getElementById("app").innerHTML = `
+  <div class="sp-window">
+    <nav class="sp-sidebar" aria-label="Sections">
+      <div class="sp-sidebar__group">Spillproof</div>
+      ${nav("Home", { href: href("overview") })}
+      ${nav("Repositories", { current: true, count: n, href: href("repositories") })}
+      ${nav("Rules", { href: href("rules") })}
+    </nav>
+    <main class="sp-main">
+      <header class="sp-toolbar"><span class="sp-toolbar__title">Repositories</span><span class="sp-toolbar__space"></span>
+        <div class="rp-switch" role="group" aria-label="View">${sw}</div>
+        <button class="sp-button sp-button--primary" ${running ? 'aria-busy="true" disabled' : ""}>${running ? '<span class="sp-spinner"></span>Checking…' : "Check all now"}</button></header>
+      <div class="sp-content">
+        <div class="rp-lead"><h1 class="sp-h1" ${leaks ? 'style="color:var(--sp-alert)"' : ""}>${esc(headline)}</h1>
+          <div class="rp-seg">${n ? `<span><strong>${esc(n)}</strong> watched</span>` : ""}${seg}</div></div>
+        ${runBanner}${unreadBanner}${body}
+        ${d.skipped_lines ? `<p class="sp-label">${esc(d.skipped_lines)} line of the record could not be read.</p>` : ""}
+      </div>
+    </main>
+  </div>`;
+}
+
+try {
+  const d = await get(`repositories/${SAMPLE[st]}.json`);
+  const run = st === "check-running" ? await get("report/no-record.json") : null;
+  render(d, run);
+} catch (e) {
+  document.getElementById("app").innerHTML = `<div class="sp-notice sp-notice--alert" style="margin:24px">The sample could not be read: ${esc(e.message)}</div>`;
+}
+</script>
+</body>
+</html>

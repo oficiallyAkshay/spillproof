@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check all now</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .ca-hero { display: grid; gap: var(--sp-space-3); }
+  .ca-hero .sp-fact__value { font-size: 56px; }
+  .ca-of { font-size: var(--sp-text-4); color: var(--sp-ink-3); font-weight: 600; }
+  .ca-head { display: flex; align-items: flex-end; gap: var(--sp-space-5); flex-wrap: wrap; justify-content: space-between; }
+  .ca-count { display: flex; align-items: baseline; gap: var(--sp-space-2); }
+  .sp-row.ca-row { grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1.4fr); }
+  .ca-wait { color: var(--sp-ink-3); }
+  .sp-main .sp-content { max-width: 880px; }
+</style>
+</head>
+<body>
+<div class="sp-window" id="app"><main class="sp-main" style="padding:40px">Loading the check from the contract samples…</main></div>
+<script type="module">
+import { fact, state, nav, next } from "../shared/parts.js";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const S = "/contract/samples/";
+const get = async (p) => (await fetch(S + p)).json();
+
+const q = new URLSearchParams(location.search);
+const name = q.get("state") || "done";
+const known = ["before-first", "running", "done", "failed", "unread-repo", "light", "dark"];
+const st = known.includes(name) ? name : "done";
+if (st === "dark") document.documentElement.dataset.theme = "dark";
+if (st === "light") document.documentElement.dataset.theme = "light";
+
+const KIND = { key: "key", file: "file", address: "address" };
+const kindText = (bk) => bk.map((k) => `${k.count} ${KIND[k.kind] || k.kind}`).join(", ");
+const time = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+const secs = (a, b) => { const s = (new Date(b) - new Date(a)) / 1000; return s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`; };
+
+const STATE_WORD = {
+  clear: ["clear", "Clear"], leak_open: ["leak", "Leak open"], unreadable: ["unread", "Not read"],
+  not_checked: ["none", "Not checked"]
+};
+
+function sidebar() {
+  return `<aside class="sp-sidebar" aria-label="Sidebar">
+    <div class="sp-sidebar__group">Spillproof</div>
+    ${nav("Home", { href: "../overview/index.html" })}
+    ${nav("Repositories", { href: "../repositories/index.html" })}
+    ${nav("Rules", { href: "../rules/index.html" })}
+    <div class="sp-sidebar__group">Action</div>
+    ${nav("Check all now", { current: true })}
+  </aside>`;
+}
+
+function toolbar(btn) {
+  return `<header class="sp-toolbar"><span class="sp-toolbar__title">Check all now</span><span class="sp-toolbar__space"></span>${btn}</header>`;
+}
+const startBtn = (label = "Check all now") => `<button class="sp-button sp-button--primary" type="button" data-action="start">${label}</button>`;
+const busyBtn = `<button class="sp-button sp-button--primary" type="button" aria-busy="true" disabled><span class="sp-spinner" aria-hidden="true"></span>Checking</button>`;
+const stopBtn = `<button class="sp-button" type="button" data-action="stop">Stop</button>`;
+
+function progress(done, total) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return `<div class="sp-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="Repositories checked"><div class="sp-progress__bar" style="width:${pct}%"></div></div>`;
+}
+
+function resultRows(report) {
+  return report.results.map((r) => {
+    const [k, w] = STATE_WORD[r.state] || ["none", r.state];
+    let meta;
+    if (r.state === "leak_open") meta = `${r.finds.total} found: ${kindText(r.finds.by_kind)}`;
+    else if (r.state === "clear") meta = "Nothing found";
+    else if (r.state === "unreadable") meta = "Could not be read. Open the repository and check access.";
+    else meta = "No result yet";
+    return `<li class="sp-row ca-row${r.state === "leak_open" ? " sp-row--leak" : ""}"><span class="sp-row__name">${esc(r.repository)}</span>${state(k, w)}<span class="sp-row__meta">${esc(meta)}</span></li>`;
+  }).join("");
+}
+function waitRows(repos, word = "Waiting") {
+  return repos.map((r) => `<li class="sp-row ca-row"><span class="sp-row__name">${esc(r.name)}</span>${state("none", word)}<span class="sp-row__meta ca-wait">No result yet</span></li>`).join("");
+}
+
+function count(done, total, label) {
+  return `<div class="ca-count"><div class="sp-fact"><div class="sp-fact__value">${done}</div><div class="sp-fact__label">${label}</div></div><span class="ca-of">of ${total}</span></div>`;
+}
+
+function summary(r) {
+  const leaks = r.totals.total;
+  const bits = [];
+  bits.push(fact(r.repositories_checked, "Repositories checked"));
+  bits.push(fact(leaks, "Leaks found", { alert: leaks > 0 }));
+  bits.push(fact(r.repositories_unreadable, "Not read"));
+  return `<div class="sp-facts">${bits.join("")}</div>`;
+}
+
+function render(parts) {
+  document.getElementById("app").innerHTML = `${sidebar()}<main class="sp-main">${parts.toolbar}<div class="sp-content">${parts.body}</div></main>`;
+  document.title = `Check all now: ${name}`;
+}
+
+async function main() {
+  if (st === "before-first") {
+    const repos = await get("repositories/no-record.json");
+    const n = repos.totals.repositories;
+    render({
+      toolbar: toolbar(startBtn()),
+      body: `<section class="ca-hero">
+        <h1 class="sp-h1">No check has run yet</h1>
+        <p class="sp-muted" style="margin:0">${n} repositories are watched. None has a result, so nothing is known to be clear.</p>
+        <div>${startBtn("Check all now")}</div>
+      </section>
+      <section class="sp-section"><div class="sp-section__head"><h2 class="sp-h2">Repositories to check</h2><span class="sp-label">${n} total</span></div>
+        <ul class="sp-list">${waitRows(repos.repositories, "Not checked")}</ul></section>`
+    });
+    return;
+  }
+  if (st === "running") {
+    const [r, repos] = await Promise.all([get("report/no-record.json"), get("repositories/full.json")]);
+    render({
+      toolbar: toolbar(busyBtn),
+      body: `<section class="ca-hero">
+        <div class="ca-head">${count(r.repositories_checked, r.repositories_total, "Repositories checked")}
+          <div class="sp-next"><span class="sp-muted">Started ${time(r.started_at)}</span>${stopBtn}</div></div>
+        ${progress(r.repositories_checked, r.repositories_total)}
+        <p class="sp-muted" style="margin:0" role="status">Leaks found so far: not known until the check ends.</p>
+      </section>
+      <section class="sp-section"><div class="sp-section__head"><h2 class="sp-h2">Repositories</h2><span class="sp-label">${r.repositories_checked} of ${r.repositories_total} checked</span></div>
+        <ul class="sp-list">${waitRows(repos.repositories)}</ul></section>`
+    });
+    return;
+  }
+  if (st === "failed") {
+    const [r, err] = await Promise.all([get("report/failed.json"), get("error/engine_unavailable.json")]);
+    const rest = r.repositories_total - r.results.length;
+    render({
+      toolbar: toolbar(startBtn("Check again")),
+      body: `<div class="sp-notice sp-notice--alert" role="alert"><div><strong>The check failed.</strong> ${esc(err.error.sentence)}<br><span class="sp-muted">${esc(err.error.next_step)}</span></div></div>
+      <section class="ca-hero">
+        <div class="ca-head">${count(r.repositories_checked, r.repositories_total, "Repositories checked")}
+          <div class="sp-next"><span class="sp-muted">Stopped ${time(r.finished_at.value)} after ${secs(r.started_at, r.finished_at.value)}</span>${startBtn("Check again")}</div></div>
+        ${progress(r.repositories_checked, r.repositories_total)}
+        <p class="sp-muted" style="margin:0">${rest} repositories have no result. A repository without a result is not known to be clear.</p>
+      </section>
+      <section class="sp-section"><div class="sp-section__head"><h2 class="sp-h2">Results</h2><span class="sp-label">${r.results.length} of ${r.repositories_total}</span></div>
+        <ul class="sp-list">${resultRows(r)}</ul></section>`
+    });
+    return;
+  }
+  // done, unread-repo, light, dark
+  const file = st === "unread-repo" ? "report/unreadable-repo.json" : "report/full.json";
+  const r = await get(file);
+  const leaks = r.totals.total;
+  const unread = r.repositories_unreadable;
+  const headline = leaks > 0 ? `${leaks} leaks open` : unread > 0 ? "No leaks found in the repositories read" : "All clear";
+  const lead = leaks > 0
+    ? `<div class="sp-card sp-card--alert">${next("Next step", `<span>Open ${esc(r.results.find((x) => x.state === "leak_open").repository)} and remove what was found: ${esc(kindText(r.totals.by_kind))}.</span>`)}</div>`
+    : "";
+  const note = unread > 0 && leaks === 0
+    ? `<div class="sp-notice" role="status"><div><strong>${unread} repository was not read.</strong> It is not known to be clear. Open it and check access, then check again.</div></div>` : "";
+  render({
+    toolbar: toolbar(startBtn("Check again")),
+    body: `<section class="ca-hero">
+      <div class="ca-head"><div><div class="sp-label">Check finished ${time(r.finished_at.value)}, ${secs(r.started_at, r.finished_at.value)}</div><h1 class="sp-h1">${esc(headline)}</h1></div>${startBtn("Check again")}</div>
+      ${progress(r.repositories_checked, r.repositories_total)}
+      ${summary(r)}
+    </section>
+    ${lead}${note}
+    <section class="sp-section"><div class="sp-section__head"><h2 class="sp-h2">Results</h2><span class="sp-label">${r.repositories_checked} of ${r.repositories_total} checked</span></div>
+      <ul class="sp-list">${resultRows(r)}</ul></section>`
+  });
+}
+main().catch((e) => {
+  document.getElementById("app").innerHTML = `<main class="sp-main" style="padding:40px"><div class="sp-notice sp-notice--alert" role="alert">The contract samples could not be read: ${esc(e.message)}</div></main>`;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rules</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .rl-lead { max-width: 60ch; }
+  .rl-list-status { display: grid; grid-template-columns: auto 1fr auto; gap: var(--sp-space-4); align-items: center; padding: var(--sp-space-4); background: var(--sp-content); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-2); }
+  .rl-list-status__mark { width: 36px; height: 36px; border-radius: var(--sp-radius-1); display: grid; place-items: center; background: var(--sp-fill-2); font-weight: 700; font-size: var(--sp-text-3); }
+  .rl-list-status--on .rl-list-status__mark { background: var(--sp-ink); color: var(--sp-content); }
+  .rl-list-status--off { border-style: dashed; }
+  .rl-checks { counter-reset: c; }
+  .rl-check { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: var(--sp-space-3); align-items: center; min-height: var(--sp-row-h); padding: var(--sp-space-2) var(--sp-space-4); }
+  .rl-check + .rl-check { border-top: 1px solid var(--sp-line); }
+  .rl-check__n { font-variant-numeric: tabular-nums; color: var(--sp-ink-3); }
+  .rl-check__text { font-size: var(--sp-text-3); }
+  .rl-check--needs { color: var(--sp-ink-2); }
+  .rl-note { color: var(--sp-ink-2); }
+  @media (max-width: 760px) { .rl-list-status { grid-template-columns: auto 1fr; } .rl-list-status > :last-child { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<div class="sp-window" id="win">
+  <nav class="sp-sidebar" aria-label="Spillproof">
+    <div class="sp-sidebar__group">Watching</div>
+    <a class="sp-nav" href="../overview/index.html">Home</a>
+    <a class="sp-nav" href="../repositories/index.html">Repositories</a>
+    <a class="sp-nav" href="../rules/index.html" aria-current="page">Rules</a>
+  </nav>
+  <main class="sp-main">
+    <header class="sp-toolbar">
+      <span class="sp-toolbar__title">Rules</span>
+      <span class="sp-toolbar__space"></span>
+      <a class="sp-button sp-button--primary" href="../check-all/index.html">Check all now</a>
+    </header>
+    <div class="sp-content" id="content" aria-live="polite">
+      <p class="sp-muted">Reading the rules…</p>
+    </div>
+  </main>
+</div>
+<script type="module">
+import { state } from "../shared/parts.js";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// The state name picks one contract sample. Light and dark show the full sample.
+const q = new URLSearchParams(location.search).get("state") || "full";
+const sample = { full: "full", thin: "thin", "no-list": "no-list", light: "full", dark: "full" }[q] || "full";
+if (q === "light" || q === "dark") document.documentElement.dataset.theme = q;
+
+const bases = ["/contract/samples/rules/"];
+async function load() {
+  for (const b of bases) {
+    try { const r = await fetch(b + sample + ".json"); if (r.ok) return await r.json(); } catch (e) {}
+  }
+  throw new Error("The contract sample could not be read.");
+}
+
+const reasonWord = {
+  no_record: "No check has been recorded yet, so it is not known whether the list is in use.",
+  not_checked: "This has not been checked yet.",
+  unreadable: "The list could not be read.",
+  engine_unavailable: "The checking engine is not running.",
+  check_running: "A check is running. This will show when it ends."
+};
+
+function listStatus(pl, hasWordCheck) {
+  if (pl.state === "in_use") return `<section class="rl-list-status rl-list-status--on" aria-labelledby="pl">
+    <div class="rl-list-status__mark" aria-hidden="true">✓</div>
+    <div><h2 class="sp-h2" id="pl">Private list: present</h2><div class="sp-muted">Spillproof also looks for the words on it. The words are never shown here.</div></div>
+    ${state("clear", "In use")}</section>`;
+  if (pl.state === "not_in_use") return `<section class="rl-list-status rl-list-status--off" aria-labelledby="pl">
+    <div class="rl-list-status__mark" aria-hidden="true">–</div>
+    <div><h2 class="sp-h2" id="pl">Private list: not present</h2><div class="sp-muted">Without a list, Spillproof cannot look for your private words. The other checks still run.</div></div>
+    ${state("none", "Not in use")}</section>`;
+  return `<section class="rl-list-status rl-list-status--off" aria-labelledby="pl">
+    <div class="rl-list-status__mark" aria-hidden="true">?</div>
+    <div><h2 class="sp-h2" id="pl">Private list: not known</h2><div class="sp-muted">${esc(reasonWord[pl.unknown_reason] || "It is not known.")}</div></div>
+    ${state("none", "Unknown")}</section>`;
+}
+
+function render(d) {
+  const n = d.checks.length;
+  const rows = d.checks.map((c, i) => `<li class="rl-check"><span class="rl-check__n">${i + 1}</span><span class="rl-check__text">${esc(c.text)}</span><span class="sp-mono sp-muted">${esc(c.id)}</span></li>`).join("");
+  const list = n === 0
+    ? `<div class="sp-empty"><h2 class="sp-h2">No checks are listed</h2><div class="sp-muted">The engine sent no rules.</div></div>`
+    : `<ol class="sp-list" aria-label="Checks Spillproof runs" style="list-style:none;padding:0">${rows}</ol>`;
+  const hasWord = d.checks.some((c) => c.id === "private_word");
+  const missing = d.private_list.state === "in_use" && !hasWord
+    ? `<div class="sp-notice sp-notice--alert" role="status">The private list is in use, but the check for its words is not listed.</div>` : "";
+  document.getElementById("content").innerHTML = `
+    <div><h1 class="sp-h1">What Spillproof checks</h1>
+    <p class="sp-muted rl-lead" style="margin:4px 0 0">Every repository is read against these checks, one line each. <span class="sp-num">${n}</span> ${n === 1 ? "check" : "checks"} listed.</p></div>
+    ${listStatus(d.private_list, hasWord)}
+    ${missing}
+    <section aria-labelledby="ch"><div class="sp-section__head" style="margin-bottom:8px"><h2 class="sp-h2" id="ch">Checks</h2></div>${list}</section>
+    <p class="rl-note sp-label" style="font-weight:400">Generated ${esc(d.generated_at)}</p>`;
+}
+
+load().then(render).catch((e) => {
+  document.getElementById("content").innerHTML = `<div class="sp-notice sp-notice--alert" role="alert">${esc(e.message)}</div>`;
+});
+</script>
+</body>
+</html>
