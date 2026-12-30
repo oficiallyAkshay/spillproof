@@ -6,9 +6,9 @@ and `test/spillproof-look.test.mjs` checks that for each screen and state.
 
 | Direction | Idea | Window |
 |---|---|---|
-| `verdict/` | The window answers one question first: does anything leak right now. Then the order to fix it. | Mac window with a sidebar |
-| `board/` | The repository is the unit. Tiles sit in columns by what you must do: fix now, look at, clear. | Toolbar with a segmented control, no sidebar |
-| `timeline/` | Time is the spine. Open leaks on top, then each check as a log entry, then each repository as a point on an axis. | Top tabs, one reading column |
+| `beacon/` | One question first: does anything leak right now. Then what to do next, evidence below. | Toolbar with a segmented control, one column |
+| `lattice/` | A matrix of cells (ink, red, hatched) read across and down; open leaks beside it. | Sidebar and toolbar |
+| `dispatch/` | A triage queue: open leaks, not read, not checked, clear; one primary action per item. | Sidebar, queue and detail pane |
 
 Each direction draws Home, Repositories, Rules, a menu bar item with its menu, and Check all now, as one running page:
 open `<direction>/index.html` from a server that serves the repository root, with `?screen=home|repositories|rules|menu-bar|check-all`
@@ -21,9 +21,7 @@ Unknown is a hatched mark with its reason in words, never 0 and never clean. Red
 
 Pictures are not committed. Take them again with the capture command of the factory:
 
-    node docs/look/spillproof/build-capture.mjs verdict            # screens home, repositories, rules, menu-bar, check-all
-    node docs/look/spillproof/build-capture.mjs board board        # screens board-home, board-repositories, ...
-    node docs/look/spillproof/build-capture.mjs timeline timeline  # screens timeline-home, ...
+    node docs/look/spillproof/build-capture.mjs <direction> <direction>
 
 then feed the capture script a spec with those screen ids, root `.report/design`, widths 390 and 1500.
 `build-capture.mjs` copies the page code and `contract/samples` under `.report/design` and writes one small page per screen.

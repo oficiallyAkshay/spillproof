@@ -6,10 +6,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..", "..");
-const [dir = "verdict", prefix = ""] = process.argv.slice(2);
+const [dir = "beacon", prefix = ""] = process.argv.slice(2);
 const out = join(root, ".report", "design");
-rmSync(join(out, "spillproof"), { recursive: true, force: true });
-cpSync(here, join(out, "spillproof"), { recursive: true });
+cpSync(join(here, "kit"), join(out, "spillproof", "kit"), { recursive: true });
+cpSync(join(here, dir), join(out, "spillproof", dir), { recursive: true });
 cpSync(join(root, "contract", "samples"), join(out, "contract", "samples"), { recursive: true });
 for (const screen of ["home", "repositories", "rules", "menu-bar", "check-all"]) {
   const id = prefix ? prefix + "-" + screen : screen;

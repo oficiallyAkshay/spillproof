@@ -58,7 +58,7 @@ test("every sample file a state names exists", () => {
 
 test("drawing code does no arithmetic on contract numbers", () => {
   const files = [];
-  for (const d of ["verdict", "board", "timeline"]) for (const f of readdirSync(join(look, d))) if (f.endsWith(".mjs")) files.push(join(look, d, f));
+  for (const d of ["beacon", "lattice", "dispatch"]) for (const f of readdirSync(join(look, d))) if (f.endsWith(".mjs")) files.push(join(look, d, f));
   for (const f of ["parts.mjs", "dom.mjs", "words.mjs"]) files.push(join(look, "kit", f));
   for (const f of files) {
     const src = readFileSync(f, "utf8");
@@ -73,7 +73,7 @@ test("drawing code does no arithmetic on contract numbers", () => {
 });
 
 test("the three directions each draw all five screens", () => {
-  for (const d of ["verdict", "board", "timeline"]) {
+  for (const d of ["beacon", "lattice", "dispatch"]) {
     const src = readFileSync(join(look, d, "app.mjs"), "utf8");
     for (const s of ["home", "repositories", "rules", "menuBar", "checkAll"]) assert.ok(new RegExp("function " + s).test(src), `${d} draws ${s}`);
   }
