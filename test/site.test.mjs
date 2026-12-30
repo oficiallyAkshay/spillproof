@@ -129,20 +129,34 @@ test('no data: faded bars, one "not enough data yet", no Reach list, the short n
 });
 
 test('part data: each number present shows, a missing one is hidden with its label, never 0', async () => {
-  const some = await filled({ status: 'ok', adoption: { repos: 470 }, impact: { found: 1280, open: 90 } });
+  const some = await filled({ status: 'ok', adoption: { repos_protected: 470 }, impact: { finds: 1280, open_leaks: 90 } });
   assert.deepEqual(some.words, { found: '1.3k', open: '90', repos: '470' });
   assert.deepEqual([some.state, some.bars, some.reach, some.legend], ['data', 1000, true, true]);
-  const found = await filled({ status: 'ok', impact: { found: 12 } });
+  const found = await filled({ status: 'ok', impact: { finds: 12 } });
   assert.deepEqual([found.words, found.reach, found.legend], [{ found: '12' }, false, false]);
-  const noHeadline = await filled({ status: 'ok', installs_sending: 3, impact: { fixed: 4 } });
+  const noHeadline = await filled({ status: 'ok', adoption: { installs: 3 }, impact: { fixed: 4 } });
   assert.deepEqual(noHeadline.words, { fixed: '4', installs: '3' });
   assert.deepEqual([noHeadline.state, noHeadline.bars], ['empty', 730]);
 });
 
 test('a file in the documented shape fills each number on the page', async () => {
-  const file = { version: '1.0', product: 'spillproof', status: 'ok', window_days: 30, installs_sending: 310, active_installs: 190, usage: { checks: 58640 }, adoption: { repos: 470 }, impact: { found: 1280, fixed: 1190, open: 90 } };
+  const file = { version: '1.0', product: 'spillproof', status: 'ok', window_days: 30, usage: { runs: 58640 }, adoption: { installs: 310, repos_protected: 470 }, impact: { finds: 1280, fixed: 1190, open_leaks: 90 } };
   const { words, state } = await filled(file);
   assert.deepEqual({ words, state }, { words: { found: '1.3k', fixed: '1.2k', open: '90', repos: '470', checks: '58.6k', installs: '310' }, state: 'data' });
+});
+
+test('the published spillproof file shape fills installs and leaks found and shows the Reach panel', async () => {
+  const file = { version: '1.0', product: 'spillproof', status: 'ok', window_days: 30, usage: { runs: 0 }, adoption: { installs: 2 }, impact: { finds: 0, fixed: 0 }, diag_schema: 1 };
+  const { words, reach, state } = await filled(file);
+  assert.deepEqual(words, { found: '0', fixed: '0', checks: '0', installs: '2' });
+  assert.deepEqual([reach, state], [true, 'data']);
+});
+
+test('an absent key stays hidden as not enough data yet, never 0', async () => {
+  const none = await filled({ status: 'ok', usage: {}, adoption: {}, impact: {} });
+  assert.deepEqual([none.words, none.state, none.reach], [{}, 'empty', false]);
+  const old = await filled({ status: 'ok', installs_sending: 5, usage: { checks: 9 }, adoption: { repos: 4 }, impact: { found: 7, open: 1 } });
+  assert.deepEqual([old.words, old.state], [{}, 'empty']);
 });
 
 const css = () => /<style>([^]*?)<\/style>/.exec(page())[1];
