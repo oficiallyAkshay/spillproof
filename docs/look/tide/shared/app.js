@@ -28,10 +28,11 @@ export const STATE = q.get("state") || "";
 /* every state is drawn in light unless its name is dark, so the system colour setting never makes two states the same */
 document.documentElement.dataset.theme = STATE === "dark" ? "dark" : "light";
 
+const APPEAR = STATE === "light" || STATE === "dark" ? `<span>Appearance: ${STATE === "dark" ? "Dark" : "Light"}</span>` : "";
 export function shell(screen, title, badge, endHtml, body) {
   const nav = (id, label, href) => `<a href="${href}?state=${esc(STATE)}" ${screen === id ? 'aria-current="page"' : ""}>${label}${id === "home" && badge ? `<span class="badge" aria-label="${badge} open">${badge}</span>` : ""}</a>`;
   document.getElementById("root").innerHTML = `<div class="app"><nav class="side" aria-label="Sections"><h3>Watch</h3>${nav("home", "Home", "../home/")}${nav("repositories", "Repositories", "../repositories/")}${nav("rules", "Rules", "../rules/")}<h3>Check</h3>${nav("check-all", "Check all now", "../check-all/")}</nav>
-  <div class="main"><header class="bar"><h1>${esc(title)}</h1><div class="end">${endHtml}</div></header><main class="content">${body}</main></div></div>`;
+  <div class="main"><header class="bar"><h1>${esc(title)}</h1><div class="end">${endHtml}${APPEAR}</div></header><main class="content">${body}</main></div></div>`;
   installTips();
 }
 export function installTips() {
@@ -151,5 +152,5 @@ export async function menuBar() {
   else if (lk === "unknown") { item = mark("not_checked", "No record yet"); panel = `<div style="font-weight:600">${mark("not_checked", "No record yet")}</div><div>Run a check to start the record.</div><a class="btn primary" href="../check-all/?state=before-first">Check all now</a>`; }
   else if (unread.length) { item = mark("unreadable", n(unread.length)); panel = `<div style="font-weight:600">${mark("clear", "All clear")}</div><div class="banner warn" style="padding:8px"><span class="mono">${esc(unread.map((x) => x.repository).join(", "))}</span>&nbsp;was not read. Make it readable, then check again.</div><a class="btn primary" href="../check-all/?state=running">Check again</a>`; }
   else { item = mark("clear", n(open)); panel = `<div style="font-weight:600">${mark("clear", "All clear")}</div><div class="sub">Checked ${n(st.totals.repositories_checked)} repositories in this range.</div><a class="btn primary" href="../check-all/?state=before-first">Check all now</a>`; }
-  document.getElementById("root").innerHTML = `<div class="menubar"><span>Spillproof</span><button class="mitem" aria-label="Spillproof status" aria-expanded="true">${item}</button><span>Sat 9:30 AM</span></div><div class="stage"><div class="panel" role="dialog" aria-label="Spillproof">${panel}</div></div>`;
+  document.getElementById("root").innerHTML = `<div class="menubar"><span>Spillproof</span><button class="mitem" aria-label="Spillproof status" aria-expanded="true">${item}</button><span>${APPEAR}Sat 9:30 AM</span></div><div class="stage"><div class="panel" role="dialog" aria-label="Spillproof">${panel}</div></div>`;
 }
