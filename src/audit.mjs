@@ -179,7 +179,7 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
   step('releases', () => {
     const l = list(`repos/${F}/releases?per_page=100`, '.[] | [.id, .tag_name, .name, .body, [.assets[] | [.id, .name, .digest]]]');
     if (l.why) return { findings: [], unreadable: [l.why], data: { images: [] } };
-    const texts = []; const images = []; const unreadable = []; const findings = []; let known = 0; const todo = [];
+    const texts = []; const images = []; const unreadable = []; const findings = []; let known = 0; const todo = []; const later = []; const queued = new Set();
     const seen = readFiles({ dir: cacheDir, name: F, extraToml, env });
     for (const [, tag, name, body, assets] of l.items) {
       for (const [k, x] of [['name', name], ['body', body], ['tag', tag]]) if (x) { texts.push([`release:${tag}:${k}`, String(x)]); if (k === 'body') images.push(...urlsOf(`release:${tag}:body`, x)); }
@@ -189,7 +189,9 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
         // GitHub names the content of each file (its digest): the same content under the same name is read once, and not even downloaded again.
         const kept = seen.get(digest, aname);
         if (kept) { known++; findings.push(...kept.map(([rule, inner]) => ({ rule, file: where + inner }))); continue; }
-        todo.push({ where, name: aname, digest, endpoint: `repos/${F}/releases/assets/${aid}`, aid });
+        const j = { where, name: aname, digest, endpoint: `repos/${F}/releases/assets/${aid}` };
+        // The same content under the same name in another release is read once: the later one follows the first.
+        if (digest && queued.has(`${digest} ${aname}`)) later.push(j); else { if (digest) queued.add(`${digest} ${aname}`); todo.push(j); }
       }
     }
     // Files not read before: with the real `gh`, up to 4 at the same time; with an injected one, one after the other.
@@ -207,6 +209,11 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
         const r = done[i]; findings.push(...r.findings); unreadable.push(...r.unreadable);
         if (r.download && !r.unreadable.length) seen.add(j.digest, j.name, { sha: r.sha }, r.findings.map((f) => [f.rule, f.file.slice(j.where.length)]));
       });
+    }
+    for (const j of later) {
+      const kept = seen.get(j.digest, j.name);
+      if (kept) { known++; findings.push(...kept.map(([rule, inner]) => ({ rule, file: j.where + inner }))); continue; }
+      const r = read(j); findings.push(...r.findings); unreadable.push(...r.unreadable);
     }
     if (known) log(`releases: ${known} files with content read before were not read again`);
     const r = readTexts(texts);
