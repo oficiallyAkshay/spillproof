@@ -333,3 +333,40 @@ test('a list kept in privateSources is matched against the issue, comment and re
   for (const w of ['issue:1:body', 'comment:10', 'release:v1:body']) assert.ok(got.includes(`private-word ${w}`), `${w} in ${got.join(', ')}`);
   assert.ok(!JSON.stringify(res).includes(WORD));
 });
+
+test('release files are read several at a time with the same finds as one after the other, and each read file is kept', () => {
+  const leak = Buffer.from(`file ${ADDR}\n`); const plain = Buffer.from('plain\n');
+  const files = { 501: leak, 502: plain, 503: plain, 504: leak, 505: plain, 506: plain };
+  const bin = mk('audit-bin-'); const store = mk('audit-store-');
+  for (const [id, b] of Object.entries(files)) fs.writeFileSync(path.join(store, id), b);
+  // A fake gh program for the helper processes: it prints the file whose id ends the endpoint, or fails for an unknown one.
+  fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\nfor a; do last=$a; done\nid=\${last##*/}\n[ -f "${store}/$id" ] || exit 1\ncat "${store}/$id"\n`, { mode: 0o755 });
+  const releases = Object.keys(files).map((id, i) => [i + 1, `v${i + 1}`, 'one', 'notes', [[Number(id), 'notes.txt', digestOf(files[id])]]]);
+  releases.push([9, 'v9', 'one', 'notes', [[999, 'gone.txt', digestOf(plain)]]]);
+  const run = (parallel, dir) => { const gh = fakeGh({ lists: { releases }, assets: files }); gh.parallel = parallel; const res = audit(cleanRepo(), gh, { findingsDir: dir, env: { ...env, PATH: `${bin}:${process.env.PATH}` } }); return { res, read: gh.calls.filter((c) => c.startsWith('file ')) }; };
+  const one = run(false, mk('audit-state-'));
+  const dir = mk('audit-state-');
+  const many = run(true, dir);
+  assert.deepEqual(many.read, [], 'the helper processes download, not the injected reader');
+  assert.deepEqual(many.res.findings, one.res.findings);
+  assert.deepEqual(many.res.unreadable.map((u) => u.why), one.res.unreadable.map((u) => u.why));
+  assert.equal(many.res.findings.length, 2);
+  // The files read are kept: the next run (even in one process) downloads only the one that could not be read.
+  const again = run(false, dir);
+  assert.deepEqual(again.read, ['file 999']);
+  assert.deepEqual(again.res.findings, one.res.findings);
+});
+
+// The comment of GitHub's code-scanning bot: a rule title, one sentence and a link to the repository's own code-scanning page.
+test('the link of a code-scanning comment to the repository\'s own public page is not a private word, and the word elsewhere still is', () => {
+  const word = ['quill', 'moor'].join('');
+  const list = path.join(mk('audit-list-'), 'list'); fs.writeFileSync(list, `${word}\n`);
+  const link = `https://github.com/rowan-vale-org/${word}-web/security/code-scanning/12`;
+  const comment = `## Useless assignment to local variable\n\nThis assignment to a local variable is never used. [Show more details](${link})`;
+  const run = (text) => runAudit({ target: `rowan-vale-org/${word}-web`, opts: { ...opts(), privateListCommand: `cat ${list}` }, gh: fakeGh({ lists: { 'pulls/comments': [[20, text]] } }), clone: cloneOf(cleanRepo()), fetchBytes: () => null, findingsDir: mk('audit-state-') });
+  const words = (r) => r.findings.filter((f) => f.rule === 'private-word');
+  assert.equal(words(run(comment)).length, 0);
+  assert.ok(words(run(`${comment}\n\nsee ${word} here`)).length > 0);
+  assert.ok(words(run(`${comment}\n\nhttps://github.com/rowan-vale-org/${word}-web-extra/pull/1`)).length > 0);
+  assert.ok(words(run(`https://github.com/other-org/${word}-web/security/code-scanning/12`)).length > 0);
+});

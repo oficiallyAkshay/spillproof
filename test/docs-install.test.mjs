@@ -4,10 +4,14 @@ import fs from 'node:fs';
 
 const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
-test('the install lines name the GitHub release, not a package npm does not hold', () => {
-  for (const f of ['README.md', 'docs/guide.md']) assert.ok(!read(f).includes('npm install --global spillproof'), f);
-  assert.match(read('docs/guide.md'), /npm install --global github:oficiallyAkshay\/spillproof#v\d+\.\d+\.\d+/);
-  assert.match(read('README.md'), /GitHub release/);
+test('the install lines give the npm package and pin no tag', () => {
+  for (const f of ['README.md', 'docs/guide.md', 'site/index.template.html']) {
+    const t = read(f);
+    assert.ok(t.includes('npm install --global spillproof'), f);
+    assert.ok(!/npm install --global github:/.test(t), f);
+    assert.ok(!/spillproof#v\d/.test(t), f);
+  }
+  assert.match(read('README.md'), /^1\. Install: `npm install --global spillproof`$/m);
 });
 
 test('the reference names no reviewer prompt file or frozen fixture hashes that do not exist', () => {

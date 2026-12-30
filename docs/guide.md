@@ -6,7 +6,7 @@ spillproof finds text in a repository that must not become public: secrets, home
 
 Needs Node 20+ and [gitleaks](https://github.com/gitleaks/gitleaks) on your PATH.
 
-1. Install: `npm install --global github:oficiallyAkshay/spillproof#v0.3.10`
+1. Install: `npm install --global spillproof`
 2. Give it your private list: `export SPILLPROOF_PRIVATE_LIST_COMMAND='cat ~/.spillproof/private.txt'`. The command prints one entry on each line, a word or a pattern, upper and lower case the same. spillproof reads it each time it runs and passes it to gitleaks in memory: it is never written to a file or a log. With no answer from the command, a push stops.
 3. Scan: run `spillproof .` inside a repository. It prints each finding as `rule file:line`, then `PASS` or `FAIL`, and exits non-zero on a finding. `--json` prints `{ pass, findings, notes, commit }`.
 
@@ -32,6 +32,45 @@ It installs pre-commit (the staged changes), commit-msg (the message) and pre-pu
 Rules about folder layout, file size and packaging never stop a push: they stay in the full scan (`spillproof .`) you run before a release. The hook fails closed: with no answer from the private list command, no gitleaks, or no answer from the remote about its main, it stops the push with one plain line that says what to fix. A push that passed is remembered (in `~/.spillproof/push-cache.json`, or `SPILLPROOF_HOME`), so the same work is not scanned again; the memory is valid only for the same spillproof version and the same private list, patterns and settings. The hook adds no workflow and no ci minutes.
 
 The hook prints each refusal as `spillproof pre-push: refused: <rule> x<count>`, then one line `at <rule> <file>:<line>` for each finding, so the person or the job that pushed knows what to change. It never prints the found text, and a file name or branch name that is itself the finding is not printed. A check that cannot do its work (no private list, no remote answer, a gitleaks that is missing, old or hangs, a shallow clone, a full disk, a scanner folder that is not whole) stops the push with one plain line, in under a minute. The full record of each finding is in the private findings record on your machine. If the remote's main is not in your clone, run `git fetch` and push again. To rewrite a history on purpose, push with `--no-verify`. The hook never replaces a pre-push hook that is already there and is not spillproof's.
+
+## Anonymous numbers
+
+Spillproof can send anonymous numbers, to show how much it is used and where it breaks. **They are off unless you say yes.** `spillproof --setup` asks once, on a terminal, and shows the events as they are sent; no answer is off. Change your answer at any time:
+
+```sh
+spillproof --metrics on
+spillproof --metrics off
+```
+
+With `DO_NOT_TRACK` set, or on a CI machine, nothing is asked and nothing is sent.
+
+There are three events, and these are all their fields:
+
+<!-- metrics:begin -->
+
+| Event | Field | What it holds |
+|---|---|---|
+| `every event` | `product` | `spillproof`. |
+| `every event` | `version` | The version of spillproof. |
+| `every event` | `system` | `mac` or `linux`. |
+| `every event` | `$process_person_profile` | `false`: PostHog makes no person profile. |
+| `every event` | `$geoip_disable` | `true`: PostHog looks up no place from the address. |
+| `daily` | `runs` | Checks since the daily event before (or since your yes). |
+| `daily` | `finds` | Finds first seen in those checks. |
+| `daily` | `fixed` | Finds fixed in those checks. |
+| `daily` | `open_leaks` | Finds still open. |
+| `daily` | `repos_protected` | How many different repositories were checked in the last 90 days. A number only. |
+| `daily` | `diag_schema` | `1`, the version of this list. |
+| `fault` | `class` | Why a check could not do its work: `settings`, `private-list`, `remote`, `gitleaks` or `internal`. |
+| `fault` | `place` | Where in the code: `push:settings`, `push:list`, `push:remote`, `push:gitleaks`, `push:check` or `cli:crash`. |
+
+`installed` has the shared fields only and is sent once, at your first yes. `daily` is sent at most once a day, after a check. `fault` is sent at most once an hour for each cause.
+
+<!-- metrics:end -->
+
+Each event also has its name, the day (no time of day) and a new random id that is used once and never saved, so two events cannot be joined. What this costs: you get totals only. Nobody can count how many people are active, or follow one install over time. No repository name, rule name, path, word, message, organization, machine id or install id is sent.
+
+The events go to PostHog (`us.i.posthog.com`) with a public, write-only project key, from a background process with a limit of 3 seconds. A send that fails is dropped: it never slows or fails a check. As with any request on the internet, the server sees the network address it comes from. The daily counts come from the [activity record](reference.md#activity-record), so with `SPILLPROOF_NO_ACTIVITY=1` no `daily` event is sent. The code is `src/metrics.mjs`.
 
 ## Rule packs
 
@@ -166,7 +205,7 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}" gitleaks
           sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
-      - run: npm install --global github:oficiallyAkshay/spillproof#v0.3.10
+      - run: npm install --global spillproof
       - run: spillproof . --allow-no-wordlist
 ```
 

@@ -24,16 +24,28 @@ import { runAudit, auditLines, parseTarget, defaultGh, defaultClone, defaultFetc
 import { runPreCommit, runCommitMsg, stagedTexts } from '../src/precommit.mjs';
 import { recordActivity } from '../src/activity.mjs';
 import { runEngine } from '../src/engine.mjs';
+import { askAtSetup, setMetrics, sendLater, blocked, reportFault, GUIDE_URL } from '../src/metrics.mjs';
 
 const NAME = 'spillproof';
 const CLI = fileURLToPath(import.meta.url);
 const VAR = NAME.toUpperCase();
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --on-public <owner/name> | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path|owner/name|url] [--resume] [--json] | --before-public [path|owner/name|url] | --packs | --selfcheck | --engine <status|repositories|runs|rules|report|actions> [--from t] [--to t] [--page-size n] [--cursor c] [--action start|stop|join --key k]`;
+// A crash is reported as a cause class and a place only, and only after a yes to anonymous numbers.
+process.on('uncaughtExceptionMonitor', () => reportFault('internal', 'cli:crash'));
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --on-public <owner/name> | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path|owner/name|url] [--resume] [--json] | --before-public [path|owner/name|url] | --packs | --selfcheck | --engine <status|repositories|runs|rules|report|actions> [--from t] [--to t] [--page-size n] [--cursor c] [--action start|stop|join --key k] | --metrics on|off`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, resume: { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' }, 'on-public': { type: 'boolean' }, engine: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' }, 'page-size': { type: 'string' }, cursor: { type: 'string' }, action: { type: 'string' }, key: { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, resume: { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' }, 'on-public': { type: 'boolean' }, engine: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' }, 'page-size': { type: 'string' }, cursor: { type: 'string' }, action: { type: 'string' }, key: { type: 'string' }, metrics: { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
+// --metrics on|off saves the choice about anonymous numbers. Off is the default.
+if (flags.metrics !== undefined) {
+  if (!['on', 'off'].includes(flags.metrics)) usageFail(NAME, '--metrics takes on or off', USAGE);
+  const on = flags.metrics === 'on';
+  if (!setMetrics(on)) usageFail(NAME, 'no home folder: set SPILLPROOF_HOME or HOME', USAGE);
+  if (on) sendLater('installed'); // sent once ever: a second yes sends nothing
+  console.log(`${NAME}: anonymous numbers are ${flags.metrics}${on && blocked() ? ', but nothing is sent while DO_NOT_TRACK or CI is set' : ''}. Every field: ${GUIDE_URL}`);
+  process.exit(0);
+}
 // --engine: one answer of the contract as JSON on standard output, read from the local activity record. A failure prints the error shape.
 if (flags.engine !== undefined) {
   const r = runEngine({ part: flags.engine, from: flags.from, to: flags.to, 'page-size': flags['page-size'], cursor: flags.cursor, action: flags.action, key: flags.key });
@@ -52,15 +64,17 @@ if (flags.setup) {
   const r = setup({ home, privateListCommand: flags['private-list-command'], privateSources: sources });
   if (!r.ok) usageFail(NAME, r.message, USAGE);
   console.log(`${NAME}: ${r.message}`);
+  // The prompts go to the person's own terminal (standard error); a value shows there and nowhere else.
+  const tty = process.stdin.isTTY;
+  const askSync = (q) => { const a = spawnSync('/bin/sh', ['-c', 'printf "%s [y/N] " "$1" >&2; IFS= read -r a < /dev/tty; printf "%s" "$a"', 'sh', q], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] }); return /^y/i.test(a.stdout || ''); };
+  // Asked once, on a terminal only: without one there is no answer, and no answer is off.
+  if (tty) askAtSetup({ ask: askSync, say: (l) => console.error(l) });
   // Without a command of its own, setup also makes the owner's private config repository, which the default list command reads.
   if (flags['private-list-command'] || sources.length) process.exit(0);
   const gh = ghRunner();
   let owner = positionals[0];
   if (!owner) { const u = gh(['api', 'user', '--jq', '.login']); owner = u.status === 0 ? u.stdout.trim() : ''; }
   if (!owner) usageFail(NAME, 'no owner: give a user or organization name, or sign in with gh', USAGE);
-  // The prompts go to the person's own terminal (standard error); a value shows there and nowhere else.
-  const tty = process.stdin.isTTY;
-  const askSync = (q) => { const a = spawnSync('/bin/sh', ['-c', 'printf "%s [y/N] " "$1" >&2; IFS= read -r a < /dev/tty; printf "%s" "$a"', 'sh', q], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] }); return /^y/i.test(a.stdout || ''); };
   const made = setupConfigRepo({
     owner, gh, tailnet: tailnetName(), log: (l) => console.log(`${NAME}: ${l}`),
     confirm: (p) => (tty ? askSync(`make the private repository ${p.repo}?`) : false),
@@ -138,7 +152,7 @@ if (flags.push) {
   const repo = path.resolve(positionals[0] || '.');
   const say = (l) => console.error(`${NAME} pre-push: ${l}`);
   const cfg = loadPushConfig(flags.config);
-  if (cfg.fault) { say(`refused: ${cfg.fault}`); process.exit(1); }
+  if (cfg.fault) { say(`refused: ${cfg.fault}`); reportFault('settings', 'push:settings'); process.exit(1); }
   if (cfg.note) say(cfg.note);
   const urlOf = flags.url || (() => { const g = spawnSync('git', ['-C', repo, 'remote', 'get-url', flags.remote || 'origin'], { encoding: 'utf8' }); return g.status === 0 ? g.stdout.trim() : ''; })();
   // The read of the private list and the question to the remote start together, so the two waits on the network run side by side.
@@ -146,7 +160,7 @@ if (flags.push) {
   const askTarget = flags.url || flags.remote || '';
   const [first, remoteAnswer] = await Promise.all([startConfigRead({ remoteUrl: urlOf }), askTarget ? startAskRemote(repo, askTarget) : Promise.resolve(null)]);
   const dl = withDefaultList({ opts: cfg.opts, dir: repo, remoteUrl: urlOf, cli: CLI, first });
-  if (dl.fault) { say(`refused: ${dl.fault}`); recordActivity({ dir: repo, url: urlOf, step: 'push', result: 'failed', ms: Date.now() - tStart, finds: [], places: [], parts: dl.stats }); process.exit(1); }
+  if (dl.fault) { say(`refused: ${dl.fault}`); recordActivity({ dir: repo, url: urlOf, step: 'push', result: 'failed', ms: Date.now() - tStart, finds: [], places: [], parts: dl.stats }); reportFault('private-list', 'push:list'); process.exit(1); }
   cfg.opts = { ...(remoteAnswer ? { ...dl.opts, remoteAnswer } : dl.opts), ...(dl.stats ? { listStats: dl.stats } : {}) };
   let lines = '';
   try { lines = fs.readFileSync(0, 'utf8'); } catch { /* nothing to push */ }
@@ -154,8 +168,9 @@ if (flags.push) {
   let res;
   // A fault the check did not plan for (a full disk, a folder it cannot write) stops the push with one line, never a stack trace.
   try { res = runPush({ dir: repo, lines, remote: flags.remote || '', url: flags.url || '', opts: cfg.opts }); } catch (e) {
-    say(`refused: the check could not finish (${e && e.code ? e.code : 'internal error'}): free some disk space or fix the folder it writes to, then push again`); process.exit(1);
+    say(`refused: the check could not finish (${e && e.code ? e.code : 'internal error'}): free some disk space or fix the folder it writes to, then push again`); reportFault('internal', 'push:check'); process.exit(1);
   }
+  if (res.faultClass) reportFault(res.faultClass, `push:${res.faultClass === 'private-list' ? 'list' : res.faultClass}`);
   const pass = res.pass;
   if (res.scanned || res.findings.length || res.faults.length) recordActivity({ dir: repo, url: urlOf, step: 'push', result: pass ? 'passed' : res.findings.length ? 'refused' : 'failed', ms: Date.now() - t0, finds: res.findings.map((f) => ({ rule: f.rule, place: f.file })), places: res.places, parts: res.parts });
   for (const l of pushReport(res)) say(l);
