@@ -77,7 +77,7 @@ export function setMetrics(on, { env = process.env, now = Date.now() } = {}) {
 }
 
 // Only a saved yes sends; no answer is off.
-export const enabled = (env = process.env, platform = process.platform) => !blocked(env) && Boolean(SYSTEMS[platform]) && choiceOf(env)?.metrics === true;
+const enabled = (env = process.env, platform = process.platform) => !blocked(env) && Boolean(SYSTEMS[platform]) && choiceOf(env)?.metrics === true;
 
 // Takes the next send of one kind, under a lock so two checks that end together send once: null when it is not due, else the
 // time of the send before (0 when there was none).
@@ -101,7 +101,7 @@ async function post(event, fetchImpl) {
 }
 
 // The counts since the daily event before (or since the yes), and what stands now. Numbers only.
-export function dailyCounts(env, since, now) {
+function dailyCounts(env, since, now) {
   const { entries } = readRecord(homeOf(env));
   const fresh = entries.filter((e) => e.t > since && e.t <= now);
   const state = (s) => fresh.reduce((n, e) => n + e.finds.filter((f) => f.state === s).length, 0);
