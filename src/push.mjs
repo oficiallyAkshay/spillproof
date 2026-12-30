@@ -39,7 +39,8 @@ const version = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 
 const digestText = (t) => (t === undefined ? null : crypto.createHash('sha256').update(t).digest('hex'));
 const digest = (file) => { try { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); } catch { return null; } };
 
-// The settings file for a push: --config, else SPILLPROOF_CONFIG, else <SPILLPROOF_HOME>/config.json, else ~/.spillproof/config.json when it exists.
+// The settings file for a push, in the load order of settingsFile in where.mjs: --config, else SPILLPROOF_CONFIG,
+// else <home>/config.json when it exists, where the home is SPILLPROOF_HOME, else ~/.spillproof.
 // { opts, note } or { fault }. A named file that cannot be read is a fault.
 // `env:<NAME>` names a variable that holds the settings and the files they name, as JSON: file name to text. They stay in memory:
 // the variable is taken out of the environment at once, so no program that starts later gets it.

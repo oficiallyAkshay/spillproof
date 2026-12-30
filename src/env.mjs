@@ -1,14 +1,14 @@
 // Locations of the private state. Nothing private is named in this repo: the operator sets
-//   SPILLPROOF_HOME          a private directory (settings and finding records)
+//   the home folder (see homeOf in where.mjs) holds settings and finding records
 //   SPILLPROOF_FINDINGS_DIR  where mode-600 finding records go (default <home>/findings, else a per-user temp dir)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { homeOf } from './where.mjs';
 
-export const baseDir = (env = process.env) => env.SPILLPROOF_HOME || null;
 export function findingsDir(env = process.env) {
   if (env.SPILLPROOF_FINDINGS_DIR) return env.SPILLPROOF_FINDINGS_DIR;
-  const b = baseDir(env);
+  const b = homeOf(env);
   return b ? path.join(b, 'findings') : path.join(os.tmpdir(), `spillproof-findings-${typeof process.getuid === 'function' ? process.getuid() : 'user'}`);
 }
 // A wait in milliseconds: the number the variable names (a test sets a short one), else the default.

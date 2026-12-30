@@ -10,7 +10,7 @@ import { runGate } from '../src/gate.mjs';
 import * as policyMod from '../src/policy.mjs';
 const { loadPolicy } = policyMod;
 import { ROOT } from '../src/selfcheck.mjs';
-import { baseDir, findingsDir, findTool } from '../src/env.mjs';
+import { findingsDir, findTool } from '../src/env.mjs';
 // Word n-grams (up to 3 words) of a line, hashed with the salt: the hash check of the old directory name, kept here only.
 const lineHits = (list, line) => { const w = line.toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}]+/gu) || []; for (let i = 0; i < w.length; i++) for (let n = 1; n <= 3 && i + n <= w.length; n++) if (list.set.has(crypto.createHash('sha256').update(list.salt).update('\0').update(w.slice(i, i + n).join(' ')).digest('hex'))) return true; return false; };
 import { GITLEAKS } from '../src/gitleaks.mjs';
@@ -210,7 +210,8 @@ test('CLI: notes are printed in the human output and the JSON notes field; repor
 
 // ---- (10) no private default path in the repo
 test('no default private path: env settings decide', () => {
-  assert.equal(baseDir({}), null);
+  assert.equal(findingsDir({ HOME: '/u' }), path.join('/u', '.spillproof', 'findings'), 'HOME alone gives the home folder, as for settings');
+  assert.equal(findingsDir({ HOME: '/u', SPILLPROOF_FINDINGS_DIR: '/f' }), '/f');
   assert.equal(findingsDir({ SPILLPROOF_HOME: '/h' }), path.join('/h', 'findings'));
   assert.ok(findingsDir({}).startsWith(os.tmpdir()), 'default findings dir is under the OS temp dir, not a home subfolder');
 });
