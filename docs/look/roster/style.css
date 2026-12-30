@@ -128,3 +128,6 @@
 .tl.leaks_found b { color: var(--leak); }
 .tiles { grid-template-columns: repeat(3, 1fr); }
 @media (max-width: 860px) { .tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; } .tile { padding: 10px; min-width: 0; } .tile b { font-size: 24px; } .tile span { font-size: 12px; } .cols2 > .colB { order: -1; } }
+.uw { overflow-wrap: normal; white-space: nowrap; } .ds.nodata .dbars li { min-width: 64px; }
+.tl-h { color: var(--ink2); }
+.strip-wrap { overflow-x: auto; }
