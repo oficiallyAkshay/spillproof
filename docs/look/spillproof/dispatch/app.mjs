@@ -336,7 +336,7 @@ function checkAll(a, state, root) {
   if (pick) select(pick);
   else pane.append(el("div", "pane__none", el("p", "ink2", running ? "Results appear in the list as each repository is read." : "Select a repository to see its next step.")));
   void q;
-  root.append(shell({ screen: "check-all", state, title: "Check all now", sub: m.started ? "Started " + stamp(m.started) : "Not started", running, list, pane, status: statusLine(a, running, m.finished.value ? "Finished " + stamp(m.finished.value) + ". " : ""), badges: {} }));
+  root.append(shell({ screen: "check-all", state, title: "Check all now", sub: first ? "No check has run yet" : m.started ? "Started " + stamp(m.started) : "Not started", running, list, pane, status: first ? "Nothing has been checked yet." : statusLine(a, running, !first && m.finished.value ? "Finished " + stamp(m.finished.value) + ". " : ""), badges: {} }));
 }
 
 /* ---------- boot ---------- */
