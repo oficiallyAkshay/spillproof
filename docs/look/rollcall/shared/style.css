@@ -1,0 +1,22 @@
+/* Roll call: tabs on top, one centred column, rows read like a register. Uses the colour tokens of the base style. */
+.rc-top{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-5);padding:var(--sp-3) var(--sp-5);border-bottom:2px solid var(--text);background:var(--bg)}
+.rc-top b{font-size:var(--fs-title)}.rc-top nav{display:flex;flex-wrap:wrap;gap:var(--sp-1)}.rc-top nav a{display:inline-flex;align-items:center;gap:var(--sp-1);min-height:var(--tap);padding:0 var(--sp-3);border-radius:var(--radius);text-decoration:none}
+.rc-top nav a[aria-current=page]{background:var(--text);color:var(--bg);font-weight:600}.rc-top>span{margin-left:auto;color:var(--text-2);font-size:var(--fs-cap)}
+.pip{min-width:20px;padding:0 6px;border-radius:10px;background:#a81d15;color:#fff;font-size:var(--fs-cap);line-height:20px;text-align:center}
+.rc-main{max-width:820px;margin:0 auto;padding:var(--sp-6) var(--sp-5) var(--sp-10);display:flex;flex-direction:column;gap:var(--sp-8)}
+.lead{display:flex;flex-direction:column;gap:var(--sp-3);align-items:flex-start;padding-bottom:var(--sp-5);border-bottom:1px solid var(--line)}
+.lead h1{margin:0;font-size:28px;line-height:1.2}.lead p{margin:0}.lead.yes h1{color:var(--leak)}.run-line{color:var(--accent)}
+.roll{list-style:none;margin:var(--sp-3) 0 0;padding:0;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1.4fr) auto minmax(0,1.6fr) minmax(0,1fr) auto;gap:var(--sp-1) var(--sp-4);align-items:center;padding:var(--sp-3) var(--sp-3);border-bottom:1px solid var(--line)}
+.row.leak_open{border-left:4px solid var(--leak);background:var(--leak-bg)}.row.unreadable{border-left:4px solid var(--warn);background:var(--warn-bg)}.row.clear,.row.not_checked{border-left:4px solid transparent}
+.row .who{font-weight:600;overflow-wrap:anywhere}.row .when{color:var(--text-2);font-size:var(--fs-cap)}.row .rec{height:4px;background:var(--bg-hover);border-radius:2px;overflow:hidden}.row .rec i{display:block;height:100%;background:var(--text-2)}
+.row .fnd{text-align:right;white-space:nowrap}.row .kd{grid-column:1/-1;color:var(--text-2);font-size:var(--fs-cap)}
+.roll.compact .row{grid-template-columns:minmax(0,1fr) auto;padding:var(--sp-2)}
+.runs{list-style:none;margin:var(--sp-3) 0;padding:0;display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.run{flex:1 0 52px;max-width:96px;display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);padding:var(--sp-2);border:1px solid var(--line);border-radius:var(--radius);min-height:var(--tap);font-size:var(--fs-cap)}
+.run b{font-size:var(--fs-head)}.run[data-o=leaks_found]{background:var(--leak-bg);border-color:var(--leak)}.run[data-o=clear]{border-color:var(--ok)}.run[data-o=failed]{border-style:dashed;border-color:var(--leak)}.run[data-o=running]{border-style:dashed;border-color:var(--accent)}.run[data-o=stopped]{border-color:var(--warn)}
+.kinds2{list-style:none;margin:var(--sp-2) 0 0;padding:0}.kinds2 li{display:flex;justify-content:space-between;padding:var(--sp-2) 0;border-bottom:1px solid var(--line)}
+.leaks{display:flex;flex-direction:column;gap:var(--sp-2)}
+.rules2{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.rules2 li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--sp-4);padding:var(--sp-4) 0;border-bottom:1px solid var(--line)}
+.rules2 .no{font-size:var(--fs-head);color:var(--text-2)}.rules2 .hit{white-space:nowrap}.rules2 .hit[data-z="0"]{color:var(--leak);font-weight:600}
+@media(max-width:720px){.rc-main{padding:var(--sp-4) var(--sp-3) var(--sp-8)}.rc-top{padding:var(--sp-2) var(--sp-3)}.row{grid-template-columns:minmax(0,1fr) auto}.row .when,.row .rec,.row .fnd{grid-column:1/-1;text-align:left}.rules2 li{grid-template-columns:auto minmax(0,1fr)}.rules2 .hit{grid-column:2}.lead h1{font-size:22px}}
