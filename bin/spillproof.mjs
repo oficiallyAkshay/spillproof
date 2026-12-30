@@ -14,6 +14,7 @@ import { installHook } from '../src/hookinstall.mjs';
 import { settingsFault } from '../src/settings.mjs';
 import { packsMarkdown, messageOf } from '../src/packs.mjs';
 import { setDeadline, DEADLINE_MS } from '../src/env.mjs';
+import { homeOf, remoteUrl } from '../src/where.mjs';
 import { runPush, startAskRemote, pushReport, loadPushConfig } from '../src/push.mjs';
 import { setup } from '../src/setup.mjs';
 import { parseSourceSpec } from '../src/privatesources.mjs';
@@ -58,7 +59,7 @@ if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not bot
 // no hashes and no settings file, and refuses to start when it is given one, by flag or by environment.
 // --setup: one command installs the pre-commit, commit-msg and pre-push hooks for every repository of this machine.
 if (flags.setup) {
-  const home = process.env.SPILLPROOF_HOME || (process.env.HOME ? path.join(process.env.HOME, '.spillproof') : '');
+  const home = homeOf() || '';
   const sources = [];
   for (const spec of flags['private-source'] || []) { const p = parseSourceSpec(spec); if (p.fault) usageFail(NAME, p.fault, USAGE); sources.push(p.source); }
   const r = setup({ home, privateListCommand: flags['private-list-command'], privateSources: sources });
@@ -96,13 +97,12 @@ if (flags['pre-commit'] || flags['commit-msg'] !== undefined) {
   const dir = path.resolve(flags.repo || positionals[0] || '.');
   const t0 = Date.now();
   // The private list is read in one call to GitHub, started now and running while the staged changes are read; a fault only warns.
-  const g = spawnSync('git', ['-C', dir, 'remote', 'get-url', 'origin'], { encoding: 'utf8' });
-  const remoteUrl = g.status === 0 ? g.stdout.trim() : '';
-  const reading = startConfigRead({ remoteUrl });
+  const url = remoteUrl(dir) || '';
+  const reading = startConfigRead({ remoteUrl: url });
   const staged = flags['pre-commit'] ? stagedTexts(dir) : null;
   const first = await reading;
   // A read that failed is not tried again by the slower separate reads: the commit goes on and the push check reads the list.
-  const dl = first && first.status === 0 ? withDefaultList({ opts, remoteUrl, cli: CLI, first }) : { opts };
+  const dl = first && first.status === 0 ? withDefaultList({ opts, remoteUrl: url, cli: CLI, first }) : { opts };
   if (dl.opts) opts = dl.opts;
   const res = flags['pre-commit'] ? runPreCommit({ dir, opts, staged }) : runCommitMsg({ dir, file: flags['commit-msg'], opts, env: process.env, read: (f) => fs.readFileSync(f, 'utf8') });
   if (res.places?.length) recordActivity({ dir, step: 'commit', result: res.code ? 'refused' : res.lines.some((l) => l.startsWith('warning')) ? 'failed' : 'passed', ms: Date.now() - t0, finds: (res.findings || []).map((f) => ({ rule: f.rule, place: f.file })), places: res.places });
@@ -154,7 +154,7 @@ if (flags.push) {
   const cfg = loadPushConfig(flags.config);
   if (cfg.fault) { say(`refused: ${cfg.fault}`); reportFault('settings', 'push:settings'); process.exit(1); }
   if (cfg.note) say(cfg.note);
-  const urlOf = flags.url || (() => { const g = spawnSync('git', ['-C', repo, 'remote', 'get-url', flags.remote || 'origin'], { encoding: 'utf8' }); return g.status === 0 ? g.stdout.trim() : ''; })();
+  const urlOf = flags.url || remoteUrl(repo, flags.remote || 'origin') || '';
   // The read of the private list and the question to the remote start together, so the two waits on the network run side by side.
   const tStart = Date.now();
   const askTarget = flags.url || flags.remote || '';
@@ -209,8 +209,7 @@ if (flags.audit || flags['before-public']) {
   opts.requirePrivateList = Boolean(flags['before-public']);
   const t = parseTarget(positionals[0] || '.');
   if (t.fault) usageFail(NAME, t.fault, USAGE);
-  const g = t.kind === 'folder' ? spawnSync('git', ['-C', t.dir, 'remote', 'get-url', 'origin'], { encoding: 'utf8' }) : null;
-  const dl = withDefaultList({ opts, dir: t.dir, remoteUrl: t.kind === 'github' ? `https://github.com/${t.full}` : g && g.status === 0 ? g.stdout.trim() : '', cli: CLI });
+  const dl = withDefaultList({ opts, dir: t.dir, remoteUrl: t.kind === 'github' ? `https://github.com/${t.full}` : t.kind === 'folder' ? remoteUrl(t.dir) || '' : '', cli: CLI });
   if (dl.fault) { console.error(`${NAME}: refused: ${dl.fault}`); process.exit(2); }
   let res;
   try { res = runAudit({ target: positionals[0] || '.', opts: dl.opts, gh: defaultGh(), clone: defaultClone(), fetchBytes: defaultFetchBytes(), log: (l) => console.error(`${NAME} audit: ${l}`), resume: Boolean(flags.resume) }); } catch (e) { usageFail(NAME, e.message, USAGE); }
@@ -240,8 +239,7 @@ if (flags.diff !== undefined) {
 }
 // With nothing set, a scan of a repository reads the private list from its owner's config repository; a public one stops it.
 if (flags.diff === undefined) {
-  const g = spawnSync('git', ['-C', target, 'remote', 'get-url', 'origin'], { encoding: 'utf8' });
-  const dl = withDefaultList({ opts, dir: target, remoteUrl: g.status === 0 ? g.stdout.trim() : '', cli: CLI });
+  const dl = withDefaultList({ opts, dir: target, remoteUrl: remoteUrl(target) || '', cli: CLI });
   if (dl.fault) { console.error(`${NAME}: refused: ${dl.fault}`); process.exit(2); }
   opts = dl.opts;
 }

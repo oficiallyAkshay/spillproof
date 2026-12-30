@@ -9,7 +9,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync, spawn } from 'node:child_process';
 import { timed } from './timing.mjs';
-import { findingsDir as defFindingsDir, baseDir, limitMs, waitLeft, REMOTE_WAIT_MS } from './env.mjs';
+import { findingsDir as defFindingsDir, limitMs, waitLeft, REMOTE_WAIT_MS } from './env.mjs';
 import { nameRule, bytesRule, textRule, isNotePath } from './exports.mjs';
 import { git, readBlobs } from './files.mjs';
 import { readCommits, checkIdentities, readTagChain } from './identity.mjs';
@@ -17,7 +17,8 @@ import { makeTextScanner, loadPatterns } from './content.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { historyDiff } from './gate.mjs';
 import { runGitleaksRange, gitleaksFault, textFindings, GITLEAKS } from './gitleaks.mjs';
-import { readConfigured, privateToml, ownerOf } from './privaterules.mjs';
+import { readConfigured, privateToml } from './privaterules.mjs';
+import { homeOf, settingsFile, ownerOf } from './where.mjs';
 import { sourceInRepo } from './privatesources.mjs';
 import { loadPolicy } from './policy.mjs';
 import { settingsFault } from './settings.mjs';
@@ -68,12 +69,7 @@ function loadEnvConfig(ref, env) {
 export function loadPushConfig(flag, env = process.env) {
   const ref = flag || env.SPILLPROOF_CONFIG || '';
   if (ref.startsWith('env:')) return loadEnvConfig(ref, env);
-  let file = flag || env.SPILLPROOF_CONFIG || null; const named = Boolean(file);
-  if (!file) {
-    const home = baseDir(env) || (env.HOME ? path.join(env.HOME, '.spillproof') : null);
-    const cand = home && path.join(home, 'config.json');
-    if (cand && fs.existsSync(cand)) file = cand;
-  }
+  const { file, named } = settingsFile(flag, env);
   if (!file) return { opts: {}, note: 'no settings file: private patterns not checked' };
   let opts;
   try { opts = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { fault: named ? 'the settings file you named cannot be read: fix SPILLPROOF_CONFIG' : 'the settings file in the spillproof folder cannot be read: fix or remove it' }; }
@@ -198,7 +194,7 @@ function localCommits(dir, shas) {
 }
 
 function cachePath(env) {
-  const home = baseDir(env) || (env.HOME ? path.join(env.HOME, '.spillproof') : null);
+  const home = homeOf(env);
   return home && path.join(home, 'push-cache.json');
 }
 function readCache(env, key) {

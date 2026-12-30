@@ -46,6 +46,7 @@ test('the default place is <owner>/<owner>-spillproof-config for a person or an 
   assert.equal(configRepoName('bad name'), null);
   assert.equal(ownerOfUrl('git@github.com:demo-owner/app.git'), 'demo-owner');
   assert.equal(ownerOfUrl('https://github.com/demo-org/app'), 'demo-org');
+  assert.equal(ownerOfUrl('https://github.com.example.net/demo-org/app'), null);
 });
 
 test('setup on an account with no config repository makes it private, Actions off, with the default structure', () => {

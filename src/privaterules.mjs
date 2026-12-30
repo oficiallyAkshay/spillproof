@@ -22,18 +22,6 @@ export function readPrivateList(command, env = process.env, timeout = limitMs('S
   return { lines };
 }
 
-// The account that owns a repository, from its GitHub address (ssh, scp-style or https); null for any other address.
-export function ownerOf(url) {
-  const m = /^(?:git@github\.com:|(?:ssh|https?|git):\/\/(?:[^@/]*@)?github\.com\/)([A-Za-z0-9-]+)\/[^/]+$/.exec(String(url || '').trim());
-  return m ? m[1] : null;
-}
-
-// The owner of the repository in a folder, from its origin address; null when there is no origin.
-export function ownerOfDir(dir) {
-  const r = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: dir, encoding: 'utf8' });
-  return r.status === 0 ? ownerOf(r.stdout.trim()) : null;
-}
-
 // A workflow line that pins a public action by its full commit id: `uses: owner/name@<40 hex>`, with at most a version note after it.
 // The action's owner is public (the run fetches it by that name), so a word of the list inside it passes; the same line with anything else on it still fires.
 const PIN_LINE = String.raw`^\s*(?:-\s*)?uses:\s*[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@${OID_SRC}\s*(?:#\s*v?[0-9][0-9A-Za-z.+-]*)?\s*$`;

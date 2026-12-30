@@ -2,7 +2,8 @@
 // (a commit message, a pull request title or body). Used by `spillproof --diff` and by the session hook.
 // Findings carry the rule id, a file label and a line number only, never the matched text.
 import { makeTextScanner, loadPatterns } from './content.mjs';
-import { readConfigured, privateToml, ownerOfDir } from './privaterules.mjs';
+import { readConfigured, privateToml } from './privaterules.mjs';
+import { ownerOfDir } from './where.mjs';
 import { textFindings } from './gitleaks.mjs';
 
 // The public patterns and classes, as a screen for text.

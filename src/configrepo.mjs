@@ -8,6 +8,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
+import { ownerOf } from './where.mjs';
 import { limitMs, waitLeft, LIST_WAIT_MS } from './env.mjs';
 const norm = (t) => String(t).trim().toLowerCase();
 const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -16,10 +17,7 @@ const OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 export const configRepoName = (owner) => (OWNER_RE.test(owner || '') ? `${owner}/${owner}-spillproof-config` : null);
 
 // The owner of a GitHub address (https or ssh form), or null.
-export function ownerOfUrl(url) {
-  const m = /github\.com[:/]([A-Za-z0-9-]+)\/[^/\s]+?(?:\.git)?\/?$/.exec(String(url || '').trim());
-  return m ? m[1] : null;
-}
+export const ownerOfUrl = ownerOf;
 
 // The program that talks to GitHub: gh, with the sign-in variables it needs and no list variable.
 const ghEnv = (env) => Object.fromEntries(['PATH', 'HOME', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_HOST', 'GH_CONFIG_DIR', 'XDG_CONFIG_HOME'].filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));

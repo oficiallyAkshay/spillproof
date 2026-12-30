@@ -8,12 +8,13 @@ import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanParts } from './timing.mjs';
+import { homeOf, remoteUrl } from './where.mjs';
 
 const RETAIN_DAYS = 90;
 const WRITER = fileURLToPath(new URL('./activity-write.mjs', import.meta.url));
 const MAX_PAYLOAD = 100000; // an environment string holds at most 128 KB
 
-export const homeOf = (env = process.env) => env.SPILLPROOF_HOME || (env.HOME ? path.join(env.HOME, '.spillproof') : null);
+export { homeOf };
 
 // The name of the coding agent that runs the command, or null. SPILLPROOF_AGENT names one by hand.
 export function detectAgent(env = process.env) {
@@ -50,7 +51,7 @@ function readKey(home) {
 
 const repositoryOf = (dir, url) => {
   let u = url || '';
-  if (!u && dir) { const r = spawnSync('git', ['-C', dir, 'remote', 'get-url', 'origin'], { encoding: 'utf8' }); if (r.status === 0) u = r.stdout.trim(); }
+  if (!u && dir) u = remoteUrl(dir) || '';
   const m = /[:/]([^/:]+\/[^/:]+?)(?:\.git)?\/?$/.exec(u);
   return m ? m[1].toLowerCase() : path.basename(path.resolve(dir || '.')).toLowerCase();
 };
