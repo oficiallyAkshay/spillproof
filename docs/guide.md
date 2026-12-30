@@ -68,7 +68,7 @@ There are three events, and these are all their fields:
 
 <!-- metrics:end -->
 
-Each event also has its name, the day (no time of day) and a new random id that is used once and never saved, so two events cannot be joined. No repository name, rule name, path, word, message, organization, machine id or install id is sent.
+Each event also has its name, the day (no time of day) and a new random id that is used once and never saved, so two events cannot be joined. What this costs: you get totals only. Nobody can count how many people are active, or follow one install over time. No repository name, rule name, path, word, message, organization, machine id or install id is sent.
 
 The events go to PostHog (`us.i.posthog.com`) with a public, write-only project key, from a background process with a limit of 3 seconds. A send that fails is dropped: it never slows or fails a check. As with any request on the internet, the server sees the network address it comes from. The daily counts come from the [activity record](reference.md#activity-record), so with `SPILLPROOF_NO_ACTIVITY=1` no `daily` event is sent. The code is `src/metrics.mjs`.
 

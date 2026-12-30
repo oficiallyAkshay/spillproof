@@ -346,3 +346,17 @@ test('release files are read several at a time with the same finds as one after 
   assert.deepEqual(again.read, ['file 999']);
   assert.deepEqual(again.res.findings, one.res.findings);
 });
+
+// The comment of GitHub's code-scanning bot: a rule title, one sentence and a link to the repository's own code-scanning page.
+test('the link of a code-scanning comment to the repository\'s own public page is not a private word, and the word elsewhere still is', () => {
+  const word = ['quill', 'moor'].join('');
+  const list = path.join(mk('audit-list-'), 'list'); fs.writeFileSync(list, `${word}\n`);
+  const link = `https://github.com/rowan-vale-org/${word}-web/security/code-scanning/12`;
+  const comment = `## Useless assignment to local variable\n\nThis assignment to a local variable is never used. [Show more details](${link})`;
+  const run = (text) => runAudit({ target: `rowan-vale-org/${word}-web`, opts: { ...opts(), privateListCommand: `cat ${list}` }, gh: fakeGh({ lists: { 'pulls/comments': [[20, text]] } }), clone: cloneOf(cleanRepo()), fetchBytes: () => null, findingsDir: mk('audit-state-') });
+  const words = (r) => r.findings.filter((f) => f.rule === 'private-word');
+  assert.equal(words(run(comment)).length, 0);
+  assert.ok(words(run(`${comment}\n\nsee ${word} here`)).length > 0);
+  assert.ok(words(run(`${comment}\n\nhttps://github.com/rowan-vale-org/${word}-web-extra/pull/1`)).length > 0);
+  assert.ok(words(run(`https://github.com/other-org/${word}-web/security/code-scanning/12`)).length > 0);
+});
