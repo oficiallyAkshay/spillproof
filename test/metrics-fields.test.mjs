@@ -4,9 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { EVENTS, COMMON, KEY, clean, buildEvent, send, askAtSetup, choiceOf, question, CLASSES, PLACES } from '../src/metrics.mjs';
+import { EVENTS, COMMON, KEY, clean, buildEvent, send, askAtSetup, choiceOf, question, versionOf, CLASSES, PLACES } from '../src/metrics.mjs';
 import { ROOT } from '../src/selfcheck.mjs';
 import { NOW, REPOS, PROPS, home, recorder } from './metrics.mjs';
+import { mk } from './helpers.mjs';
+import { git } from './git.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const WANT = {
@@ -114,4 +116,16 @@ test('the guide lists every event and every field, as the code has them', () => 
   assert.deepEqual(rows.sort(), code.sort());
   for (const name of Object.keys(EVENTS)) assert.ok(block.includes(`\`${name}\``), name);
   for (const v of [...CLASSES, ...PLACES]) assert.ok(block.includes(`\`${v}\``), v);
+});
+
+test('the version is the release: from package.json in the npm package, from the newest release tag in a git copy', () => {
+  const dir = mk('metrics-version-');
+  fs.writeFileSync(path.join(dir, 'package.json'), '{"version":"0.3.1"}');
+  assert.equal(versionOf(dir), '0.3.1');
+  git(dir, ['init', '-q']);
+  git(dir, ['commit', '-q', '--allow-empty', '-m', 'one']);
+  assert.equal(versionOf(dir), '0.0.0');
+  git(dir, ['tag', 'v0.3.19']);
+  git(dir, ['commit', '-q', '--allow-empty', '-m', 'two']);
+  assert.equal(versionOf(dir), '0.3.19');
 });

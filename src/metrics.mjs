@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { homeOf, openFinds } from './activity.mjs';
 import { readRecord } from './engine.mjs';
+import { git } from './files.mjs';
 
 const ENDPOINT = 'https://us.i.posthog.com/i/v0/e/';
 // PostHog's public, write-only project key: anyone may read it, and it can only add events.
@@ -18,6 +19,7 @@ export const KEY = ['phc', 'BGLN5bXDwYbwdzkzci7L2tNbyWXtUfwokDRhP6TG5w2Q'].join(
 export const SEND_LIMIT_MS = 3000;
 export const GUIDE_URL = 'https://github.com/oficiallyAkshay/spillproof/blob/main/docs/guide.md#anonymous-numbers';
 const SENDER = fileURLToPath(new URL('./metrics-send.mjs', import.meta.url));
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const HOUR = 3600000;
 
 // The causes a fault can name, and the places in the code it can come from.
@@ -44,12 +46,20 @@ export function clean(name, props) {
   return Object.fromEntries(Object.entries({ ...COMMON, ...EVENTS[name] }).flatMap(([field, ok]) => (ok(props?.[field]) ? [[field, props[field]]] : [])));
 }
 
-const version = () => { try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version; } catch { return ''; } };
+// The release this copy is. The npm package carries it in package.json. A copy taken with git does not (no person raises that
+// number), so its newest release tag names it, and 0.0.0 says that the copy holds no release tag.
+export function versionOf(root) {
+  try {
+    if (!fs.existsSync(path.join(root, '.git'))) return JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+    const r = git(root, ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*']);
+    return r.status === 0 ? r.stdout.trim().slice(1) : '0.0.0';
+  } catch { return ''; }
+}
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 // One event as it is sent (the key is added at the send). The time is the day only.
 export function buildEvent(name, props = {}, { now = Date.now(), platform = process.platform, id = randomUUID() } = {}) {
-  const properties = clean(name, { ...props, product: 'spillproof', version: version(), system: SYSTEMS[platform], $process_person_profile: false, $geoip_disable: true });
+  const properties = clean(name, { ...props, product: 'spillproof', version: versionOf(ROOT), system: SYSTEMS[platform], $process_person_profile: false, $geoip_disable: true });
   return properties && { event: name, distinct_id: id, timestamp: `${day(now)}T00:00:00.000Z`, properties };
 }
 
