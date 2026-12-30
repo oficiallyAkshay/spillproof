@@ -1,0 +1,59 @@
+/* Queue: work first. Own layout; tokens come from ../shared/base.css. */
+.body { padding: 24px 32px 40px; flex: 1; }
+.q-page { max-width: 880px; }
+.q-lead { font-size: 22px; line-height: 1.2; font-weight: 650; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.q-lead.plain { font-size: 20px; }
+.q-lead.leak { color: var(--leak); } .q-lead.clear { color: var(--ok); } .q-lead.partial { color: var(--warn); } .q-lead.unknown, .q-lead.empty { color: var(--ink2); }
+.q-big { font-size: 20px; color: var(--ink2); max-width: 40ch; margin-top: 26px; }
+.q-facts { display: flex; flex-wrap: wrap; gap: 4px 24px; color: var(--ink2); margin: 4px 0 0; }
+.q-facts b { color: var(--ink); font-weight: 600; }
+.q-block { margin-top: 28px; }
+.q-block h2 { font-size: 13px; font-weight: 600; color: var(--ink2); margin-bottom: 10px; }
+.zone { font-weight: 400; margin-left: 8px; }
+.link { background: none; border: 0; padding: 0; color: var(--focus); font-weight: 600; text-align: left; overflow-wrap: anywhere; min-height: 24px; }
+.link:hover { text-decoration: underline; }
+.next { color: var(--leak); font-weight: 600; }
+.q-group { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 8px 20px; padding: 12px 0; border-top: 1px solid var(--line); }
+.q-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.q-item { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; }
+.q-nothing { margin-top: 20px; }
+.q-days { list-style: none; margin: 0; padding: 0 0 6px; display: flex; gap: 6px; overflow-x: auto; }
+.q-day { flex: 1 0 128px; max-width: 200px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+.q-day.idle { flex: 0 0 76px; background: transparent; border-style: dashed; }
+.q-date { font-weight: 600; }
+.q-none { font-size: 12px; }
+.q-marks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.q-mark { display: grid; gap: 3px; padding: 6px 0 0; border-top: 1px solid var(--line); border-radius: 4px; }
+.q-mark:first-child { border-top: 0; padding-top: 0; }
+.q-clock { font-size: 12px; color: var(--ink2); }
+.q-n b { font-size: 18px; font-weight: 600; }
+.q-cover, .q-report { margin-top: 10px; }
+.q-watch { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.q-watch li { display: flex; align-items: center; gap: 8px; }
+.q-repos { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+.q-repo { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--raised); display: grid; gap: 6px; }
+.q-repo.sel { border-color: var(--focus); }
+.q-rh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.q-when { margin-left: auto; }
+.q-rb { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.q-rs { padding-top: 2px; }
+.q-rules { list-style: none; padding: 0; margin: 16px 0 0; }
+.q-rule { display: flex; justify-content: space-between; gap: 24px; padding: 12px 0; border-top: 1px solid var(--line); }
+.q-rn { white-space: nowrap; }
+.mp-head { display: flex; align-items: center; gap: 8px; font-size: 15px; } .mp-head.leak { color: var(--leak); } .mp-head.clear { color: var(--ok); }
+.mp-head .lead-icon { width: 18px; height: 18px; }
+.mp-list { list-style: none; padding: 0; margin: 10px 0 0; }
+.mp-row { display: flex; width: 100%; justify-content: space-between; gap: 12px; background: none; border: 0; border-top: 1px solid var(--line); padding: 7px 0; text-align: left; }
+.mp-last { margin-top: 10px; } .mp-actions { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.lead-icon { display: inline-flex; width: 20px; height: 20px; flex: none; } .lead-icon svg { width: 100%; height: 100%; }
+.check { display: flex; align-items: center; gap: 10px; } .spacer { flex: 1; }
+@media (max-width: 760px) {
+  .body { padding: 16px 14px 28px; }
+  .q-group { grid-template-columns: 1fr; }
+  .q-days { flex-direction: column; overflow: visible; }
+  .q-day, .q-day.idle { flex: none; max-width: none; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .q-marks { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+  .q-mark { border-top: 0; padding-top: 0; grid-template-columns: auto auto auto; align-items: center; gap: 8px; }
+  .q-rule { flex-direction: column; gap: 4px; }
+  .window { max-height: none; }
+}

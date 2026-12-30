@@ -5,7 +5,7 @@ import { STATES, loadState, dayList, fmtAge, fmtDuration, fmtDay, fmtClock, fmtA
 
 const samples = new URL("../contract/samples/", import.meta.url);
 const readJson = async (p) => JSON.parse(await fs.readFile(new URL(p, samples), "utf8"));
-const DIRECTIONS = ["ledger", "roster", "grid"];
+const DIRECTIONS = ["ledger", "queue", "grid"];
 const views = {};
 for (const d of DIRECTIONS) views[d] = await import(`../docs/look/${d}/view.mjs`);
 

@@ -5,7 +5,7 @@ Three running pages of the same app, each an idea of its own. They read the cont
 | Direction | Idea | Chart of the checks |
 |---|---|---|
 | `ledger/` | Time is the spine: one sentence, what is open, then one line for each check, newest first | A bar inside each line, only for a check that counted; a stopped or failed check says why in words |
-| `roster/` | The repositories are the spine: Home is a list of the repositories beside the log of checks; Repositories is a table with a detail pane for the one picked | A strip of day slots with a bar for each check, above a table of the checks |
+| `queue/` | What to do is the spine: Home is the work in order (each open leak under the step that clears it), then the checks laid out by day, then what is watched | One column for each day of the range, with one mark for each check; a day with no check is drawn as an idle day, so a thin week reads as thin |
 | `grid/` | Coverage is the spine: a grid of checks by repository; each cell says what that check found there, or that it could not read | A chart of the checks under the grid |
 
 Serve the repository root with any static server and open `docs/look/<direction>/index.html`. The bar above the menu bar switches the sample state and the theme; it is not part of the app. Query keys: `state` (full, thin, empty, clear, leak, norecord, unread, running), `theme` (auto, light, dark), `view` (home, repos, rules), `menu=1` opens the menu bar panel.
@@ -29,3 +29,5 @@ Round 32: Roster Home counts the checks once (under the log), tallies every resu
 Sample fault, not of the look: `report/thin` describes a check of Dec 20 while `runs/thin` lists one check, of Dec 19. Roster draws each sample as it is. Round 34: the line "No checks ..." under the Roster chart is cut (the break in the chart says it), so the page no longer states a gap its own report contradicts.
 
 Round 35: at 860 px and narrower the Roster window grows with its content (no clip, no hidden scroll), and the repositories with their actions (Replace the secret, Give read access, Rewrite the history) come before the chart and the log. Not yet re-reviewed.
+
+Round 36: Roster is dropped (three failed reviews: the checks chart was one bar in a mostly empty plot). Its files are removed. Queue is a new idea, drawn on an empty page: it shares only `shared/` and the contract. No FULL run of Queue is on record yet; `design-review.json` says so.
