@@ -97,7 +97,9 @@ export function readFiles({ dir, name, extraToml, env, print = scanPrint({ extra
   return {
     get: (digest, n) => (digest ? known.get(key(digest, n)) : undefined),
     add(digest, n, bytes, found) {
-      if (!on || !digest || digest !== `sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}`) return;
+      // `bytes` is a Buffer, or { sha } when a helper process already hashed it.
+      const sha = Buffer.isBuffer(bytes) ? crypto.createHash('sha256').update(bytes).digest('hex') : bytes?.sha;
+      if (!on || !digest || !sha || digest !== `sha256:${sha}`) return;
       known.set(key(digest, n), found);
       try { fs.appendFileSync(file, `${JSON.stringify([key(digest, n), found])}\n`); } catch { on = false; }
     },

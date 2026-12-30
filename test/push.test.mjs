@@ -497,3 +497,14 @@ test('an answer from the remote read beforehand is used: the push asks the remot
   const own = runPush({ dir: w.work, lines, url: '/nonexistent/remote', opts: { privateLines: ['zzquux-never-here'] }, env: w.env });
   assert.ok(own.faults.some((f) => /did not answer/.test(f)));
 });
+
+test('a stricter fakeAllow after a clean push screens the same commits again', () => {
+  const w = world(); write(w.work, 'src/z.mjs', 'export const z = 3;\n'); commit(w.work, 'add z');
+  const lines = line('refs/heads/feature', rev(w.work));
+  const cfg = (extra) => { const d = mk('cfg-'); fs.writeFileSync(path.join(d, 'push.json'), JSON.stringify(extra)); return path.join(d, 'push.json'); };
+  const run = (extra) => spawnSync(process.execPath, [BIN, '--push', w.work, '--url', w.remote, '--config', cfg(extra)], { cwd: w.work, env: w.env, input: lines, encoding: 'utf8' });
+  const allow = [{ value: 'someone@example.com', file: 'docs/p.md', reason: 'synthetic contact in a worked example' }];
+  const first = run({ fakeAllow: allow }); assert.equal(first.status, 0, first.stderr);
+  assert.match(run({ fakeAllow: allow }).stderr, /nothing new to scan/);
+  assert.match(run({}).stderr, /1 new commit scanned/);
+});

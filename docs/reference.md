@@ -8,7 +8,7 @@ Everything spillproof checks, every flag and setting, and the output contract. T
 
 Point it at a candidate tree (a git repo, or a directory holding the contents of an npm pack) and it answers one question: is anything here that must not become public? The answer is `{ pass, findings: [{ rule, file, line }] }` and exit 1 on any finding. A usage fault (an unknown option, `--json` with `--report`, a `--config` file that cannot be read or holds a key it may not, a target that is not a folder) prints one line and exits 2, so a caller never reads it as a leak or a pass. It never prints matched text.
 
-"Green" means the scanners passed, the private list command answered, and the frozen fixture hashes still match. A normal run and the pre-push hook do not run the planted-leak self-test: it runs only with `--selfcheck` and in `npm test`. Green does not mean the prose is clean: that is the reviewer's job (`reviewer/REVIEWER-PROMPT.md`).
+"Green" means the scanners passed, and the private list command answered. A normal run and the pre-push hook do not run the planted-leak self-test: it runs only with `--selfcheck` and in `npm test`. Green does not mean the prose is clean: a person reads the prose.
 
 ## Use
 
@@ -85,10 +85,6 @@ A separate TEST list holds one synthetic token and is used by the tests. It is w
 ## Output contract
 
 `{ pass: boolean, findings: [{ rule, file, line }], notes: [...] }` (`--json` adds `commit`). `file` is a path in the tree, `history:<sha8>:<path>` for something only in history, or `commit:<sha8>`. `line` is 0 when a finding is about a file as a whole. Full gitleaks reports (themselves redacted) and a copy of the findings go to mode-600 files in the findings directory. `commit` (full HEAD sha, null outside a git repo) is also on the result object, for `--report`.
-
-## Reviewer
-
-`reviewer/REVIEWER-PROMPT.md` instructs a fresh read-only AI reviewer that receives only the redacted findings, the file lists and the text of the candidate files it is asked to read, all inline, with a checklist for prose leaks and three frozen synthetic opinion fixtures for calibration.
 
 ## Session hook
 
@@ -186,10 +182,6 @@ The ci workflow installs gitleaks from a version and a sha256 written in the `in
 2. In the `install gitleaks` step of the ci workflow, change the version (it appears twice in the download URL) and the sha256 together. Read the new sha256 from the checksums file of that release, for the `linux_x64` archive. Do not copy it from any other source.
 3. Install the same version on your own machine (on PATH, or at the path in `SPILLPROOF_GITLEAKS`), so the local scan and the ci scan agree. Change the same version and sha256 in the example of `docs/guide.md`: a test checks that the two agree. Check it with `gitleaks version`.
 4. Run `npm test` and `node bin/spillproof.mjs --selfcheck`, and see both pass.
-
-## Before this is ever published
-
-Fixtures contain synthetic tokens that secret scanners will flag.
 
 ## Policy (policy.json)
 

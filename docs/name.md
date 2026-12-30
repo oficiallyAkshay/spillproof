@@ -6,10 +6,9 @@ The public name of the leak scanner is **spillproof**. The owner picked it on 20
 
 The package, the command and the environment variable prefix carry the new name: `spillproof`, `bin/spillproof.mjs` and `SPILLPROOF_`. The old command, the `LEAKGATE_` variables and the old word list header are removed (see `CHANGELOG.md`).
 
-Three parts of the rename are separate changes, not made here:
+Two parts of the rename are separate changes, not made here:
 
 - **The repository** is renamed on GitHub to `spillproof`.
-- **The npm package** is not published yet. `package.json` stays `private` until the release.
 - **The calling repositories** still run the old command or set `LEAKGATE_` variables. Each one moves to the new names in its own change, before the release that removes the old names.
 
 ## Checks
