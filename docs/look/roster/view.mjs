@@ -41,6 +41,7 @@ function strip(d) {
     if (!here.length && last && !last.here.length && last.older === older) last.to = day;
     else groups.push({ from: day, to: day, here, older });
   }
+  const gaps = [];
   const slots = groups.map((g) => {
     const here = g.here, older = g.older;
     const label = g.from === g.to ? fmtDay(g.from) : `${fmtDay(g.from)} to ${fmtDay(g.to)}`;
@@ -52,10 +53,13 @@ function strip(d) {
       const h = known ? (r.finds.total === 0 ? 2 : Math.max(8, Math.round((r.finds.total / max) * 100))) : 0;
       return `<li tabindex="0" title="${esc(tip)}" aria-label="${esc(tip)}"><span class="sv">${known && showNum ? `<span class="num">${r.finds.total}</span>` : ""}</span><span class="sbw">${known ? `<i class="sb ${r.finds.total ? "leak" : ""}" style="height:${h}%"></i>` : `<i class="sb unk"></i>`}</span><span class="so">${shape(({ failed: "fail", stopped: "stop", running: "run", clear: "ok", leaks_found: "leak" })[r.outcome] || "mute")}</span></li>`;
     }).join("");
-    return `<li class="ds ${here.length ? "" : older ? "idle older" : "idle"}" ${older ? 'title="Older checks are not loaded" aria-label="Older checks are not loaded"' : ""}><ol class="dbars">${bars}</ol><span class="dl num">${esc(label)}${older ? `<span class="dl2">not loaded</span>` : ""}</span></li>`;
+    // A run of days with no check is a narrow break in the chart; its dates are said once under the chart, never inside the plot.
+    if (!here.length && !older) { gaps.push(label); return `<li class="ds brk" role="img" title="No checks ${esc(label)}" aria-label="No checks ${esc(label)}"></li>`; }
+    return `<li class="ds ${here.length ? "" : "idle older"}" ${older ? 'title="Older checks are not loaded" aria-label="Older checks are not loaded"' : ""}><ol class="dbars">${bars}</ol><span class="dl num">${esc(label)}${older ? `<span class="dl2">not loaded</span>` : ""}</span></li>`;
   }).join("");
+  const gapNote = gaps.length ? `<p class="quiet cover">No checks ${gaps.map(esc).join("; ")}.</p>` : "";
   const cov = cut ? `<p class="quiet cover"><span class="num">${d.runs.page.size}</span> of <span class="num">${d.runs.page.total}</span> checks on record. Older ones are not loaded.</p>` : "";
-  return `${cov}<div class="strip-wrap"><ol class="strip${runs.length < 3 ? " few" : ""}" aria-label="Leaks found by each check, one slot for each day, oldest first">${slots}</ol></div>`;
+  return `${cov}<div class="strip-wrap"><ol class="strip${runs.length < 3 ? " few" : ""}" aria-label="Leaks found by each check, one slot for each day, oldest first">${slots}</ol></div>${gapNote}`;
 }
 
 function openCards(d) {

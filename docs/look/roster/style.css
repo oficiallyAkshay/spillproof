@@ -40,7 +40,9 @@
 /* The checks chart: one slot for each day, one bar for each check. Bars shrink to fit the slot. */
 .strip { list-style: none; padding: 0; margin: 0 0 14px; display: flex; gap: 0; align-items: stretch; }
 .ds { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; border-left: 1px dashed var(--line2); padding: 0 3px; } .ds:first-child { border-left: 0; }
-.ds.idle { flex: 0 1 96px; min-width: 80px; }
+.ds.brk { flex: 0 0 22px; min-width: 22px; border-left: 0; position: relative; } .ds.brk::before { content: ""; position: absolute; left: 50%; top: 8px; bottom: 26px; border-left: 1px dashed var(--line2); }
+.brk + .ds { border-left: 0; }
+.strip.few { width: fit-content; max-width: 100%; } .strip.few .ds:not(.brk):not(.older) { flex: 0 1 132px; min-width: 96px; }
 .ds.older { flex: 0 0 150px; min-width: 150px; background: repeating-linear-gradient(135deg, transparent 0 6px, var(--side) 6px 12px); }
 .dbars { list-style: none; padding: 0; margin: 0; display: flex; gap: clamp(2px, 0.6vw, 14px); justify-content: center; height: 112px; align-items: stretch; }
 .dbars li { flex: 1 1 0; min-width: 3px; max-width: 34px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; font-size: 13px; text-align: center; border-radius: 3px; }
