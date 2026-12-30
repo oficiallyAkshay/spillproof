@@ -31,6 +31,7 @@ export function bars(runs, opts = {}) {
     const fill = el("div", "bar__fill"); fill.style.height = unknown ? "28%" : Math.max(5, (r.checked.value / top) * 100) + "%";
     if (r.finds.value) { const f = el("div", "bar__finds"); f.style.height = Math.min(100, (r.finds.value / Math.max(1, r.checked.value || r.finds.value)) * 100) + "%"; fill.append(f); }
     bar.append(fill, el("span", "bar__day", day(r.started)));
+    if (opts.values) bar.append(el("span", "bar__val", unknown ? "?" : n(r.checked), r.finds.value ? el("span", "bar__valf", " / ", n(r.finds)) : ""));
     const text = day(r.started) + ", " + hour(r.started) + ": " + (unknown ? reasonText(r.checked) : r.checked.value + " repositories checked") + (r.finds.value == null ? "" : ", " + r.finds.value + (r.finds.value === 1 ? " find" : " finds"));
     attr(bar, { "aria-label": text, title: text });
     plot.append(bar);

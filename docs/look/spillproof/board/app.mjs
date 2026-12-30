@@ -14,7 +14,7 @@ function shell(active, a, state, body, title) {
   return el("div", "frame", bar, el("main", "board-page", title ? el("h1", "sr", title) : "", ...body));
 }
 const tile = (r) => el("li", "tile tile--" + P.toneOf(r.state), el("div", "tile__top", P.mark(P.toneOf(r.state), w(STATE, r.state)), el("strong", "tile__name", r.name)), el("div", "tile__kinds", ...P.kindChips(r.kinds)),
-  el("div", "tile__meta ink2", r.last.value ? ["Checked ", P.stamp(r.last.value)] : reasonText(r.last)), el("div", "tile__foot", r.finds.value == null ? el("span", "ink2", "Finds not known") : el("span", "", n(r.finds), r.finds.value === 1 ? " find" : " finds"), r.step ? el("span", "btn", P.stepLabel(r.step)) : ""));
+  el("div", "tile__meta ink2", r.last.value ? ["Checked ", P.stamp(r.last.value)] : reasonText(r.last)), el("div", "tile__foot", r.finds.value == null ? el("span", "ink", "Finds not known") : el("span", "", n(r.finds), r.finds.value === 1 ? " find" : " finds"), r.step ? el("span", "btn", P.stepLabel(r.step)) : ""));
 
 function columns(m) {
   const cols = [["Fix now", ["leak_open"]], ["Look at", ["unreadable", "not_checked"]], ["Clear", ["clear"]]];
@@ -36,7 +36,7 @@ function home(root, a, state) {
   const strip = el("section", "strip strip--" + v.tone, P.mark(v.tone, v.words), el("h2", "strip__line", ...P.verdictText(v)));
   for (const f of m.figures) strip.append(el("span", "strip__f", el("span", "strip__v", n(f.fact)), el("span", "ink2", " " + f.label.toLowerCase())));
   const body = [strip];
-  if (m.runs.length) body.push(el("section", "runs", el("h2", "h2", "Checks"), P.bars(m.runs), P.latest(m.runs)));
+  if (m.runs.length) body.push(el("section", "runs", el("h2", "h2", "Checks"), P.bars(m.runs, { values: true }), P.legend(), P.latest(m.runs)));
   body.push(rm.items.length ? columns(rm) : P.emptyBlock("No repository is watched yet.", v.reason ? w(REASON, v.reason) + "." : "A repository appears here after its first check."));
   root.append(shell("home", a, state, body, "Home"));
 }
