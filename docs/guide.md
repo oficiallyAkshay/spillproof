@@ -33,6 +33,45 @@ Rules about folder layout, file size and packaging never stop a push: they stay 
 
 The hook prints each refusal as `spillproof pre-push: refused: <rule> x<count>`, then one line `at <rule> <file>:<line>` for each finding, so the person or the job that pushed knows what to change. It never prints the found text, and a file name or branch name that is itself the finding is not printed. A check that cannot do its work (no private list, no remote answer, a gitleaks that is missing, old or hangs, a shallow clone, a full disk, a scanner folder that is not whole) stops the push with one plain line, in under a minute. The full record of each finding is in the private findings record on your machine. If the remote's main is not in your clone, run `git fetch` and push again. To rewrite a history on purpose, push with `--no-verify`. The hook never replaces a pre-push hook that is already there and is not spillproof's.
 
+## Anonymous numbers
+
+Spillproof can send anonymous numbers, to show how much it is used and where it breaks. **They are off unless you say yes.** `spillproof --setup` asks once, on a terminal, and shows the events as they are sent; no answer is off. Change your answer at any time:
+
+```sh
+spillproof --metrics on
+spillproof --metrics off
+```
+
+With `DO_NOT_TRACK` set, or on a CI machine, nothing is asked and nothing is sent.
+
+There are three events, and these are all their fields:
+
+<!-- metrics:begin -->
+
+| Event | Field | What it holds |
+|---|---|---|
+| `every event` | `product` | `spillproof`. |
+| `every event` | `version` | The version of spillproof. |
+| `every event` | `system` | `mac` or `linux`. |
+| `every event` | `$process_person_profile` | `false`: PostHog makes no person profile. |
+| `every event` | `$geoip_disable` | `true`: PostHog looks up no place from the address. |
+| `daily` | `runs` | Checks since the daily event before (or since your yes). |
+| `daily` | `finds` | Finds first seen in those checks. |
+| `daily` | `fixed` | Finds fixed in those checks. |
+| `daily` | `open_leaks` | Finds still open. |
+| `daily` | `repos_protected` | How many different repositories were checked in the last 90 days. A number only. |
+| `daily` | `diag_schema` | `1`, the version of this list. |
+| `fault` | `class` | Why a check could not do its work: `settings`, `private-list`, `remote`, `gitleaks` or `internal`. |
+| `fault` | `place` | Where in the code: `push:settings`, `push:list`, `push:remote`, `push:gitleaks`, `push:check` or `cli:crash`. |
+
+`installed` has the shared fields only and is sent once, when you say yes at setup. `daily` is sent at most once a day, after a check. `fault` is sent at most once an hour for each cause.
+
+<!-- metrics:end -->
+
+Each event also has its name, the day (no time of day) and a new random id that is used once and never saved, so two events cannot be joined. No repository name, rule name, path, word, message, organization, machine id or install id is sent.
+
+The events go to PostHog (`us.i.posthog.com`) with a public, write-only project key, from a background process with a limit of 3 seconds. A send that fails is dropped: it never slows or fails a check. As with any request on the internet, the server sees the network address it comes from. The daily counts come from the [activity record](reference.md#activity-record), so with `SPILLPROOF_NO_ACTIVITY=1` no `daily` event is sent. The code is `src/metrics.mjs`.
+
 ## Rule packs
 
 The built-in rules come in packs with plain names. All packs are on. A rule marked **stops** fails a scan and stops a push. A rule marked **warns** prints one line and lets the push pass. Each message says in one line what was found, why it matters and what to do, and never shows the value. `spillproof --packs` prints this list. To turn a pack off for one repository, name it in `.github/spillproof.json` with a reason: `{ "packsOff": [{ "pack": "people", "reason": "a contact page that lists public office numbers" }] }`.
