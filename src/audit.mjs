@@ -194,6 +194,7 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
         if (digest && queued.has(`${digest} ${aname}`)) later.push(j); else { if (digest) queued.add(`${digest} ${aname}`); todo.push(j); }
       }
     }
+    if (todo.length + later.length) log(`releases: ${todo.length + later.length} release files left to read, ${known} kept from before`);
     // Files not read before: with the real `gh`, up to 4 at the same time; with an injected one, one after the other.
     // In groups of 16, so a stopped audit keeps the files of the groups it finished.
     const read = (j) => {
