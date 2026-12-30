@@ -36,6 +36,23 @@ Every answer of status, repositories and runs also carries `skipped_lines`: how 
 
 `node scripts/compat.mjs contract-compat` compares the schemas with `contract/last-release/` and fails on a removed, renamed or retyped field with no new major version. `node scripts/compat.mjs old-app-newer-engine` has the client of the last release read every answer of the engine, in every sample state. The app's four cases (`old-app-new-field`, `old-app-new-state`, `old-app-new-major`, `old-app-no-engine`) are tests of `app/Tests`, each one named step of the `app-alone` job. `test/compat.test.mjs` holds the tests.
 
+## The command line
+
+`contract/commands.json` holds the command line of each part, and both sides read it. The program is `spillproof`; each call is `spillproof --engine <word> [flags]`:
+
+| Part | Word | Flags |
+| --- | --- | --- |
+| status | `status` | `--from`, `--to` |
+| repositories | `repositories` | none |
+| runs | `runs` | `--page-size`, `--cursor` |
+| rules | `rules` | none |
+| report | `report` | none |
+| actions | `actions` | `--action start\|stop\|join`, `--key` |
+
+The report answers about the newest check only, so the app sends no run flag and the engine takes none. The error part has no command: a failing call prints the error shape and ends with code 1. The app writes none of these words by hand: `node scripts/app-types.mjs` copies them into its types. `node scripts/command-check.mjs` (and `test/command-line.test.mjs`) runs every part with every flag of the file against the real engine and fails when the engine does not answer one; the app's test `CommandLineTests` fails when the app sends something else. The CI job `app-meets-engine` (outside `app-alone`, as it needs the engine) runs the Swift client against `bin/spillproof.mjs --engine` on a record seeded with `scripts/engine-record.mjs`, for every kind of answer.
+
+When `SPILLPROOF_COMMAND` is not set, the app looks for `spillproof` on `PATH`, then in `/opt/homebrew/bin`, `/usr/local/bin`, `~/.npm-global/bin`, `~/.local/bin` and `/usr/bin`.
+
 ## The app on the contract
 
 The app in `app/` types its data from these schemas (`node scripts/app-types.mjs`) and reads the samples in its tests, with the engine folders removed. `node scripts/app-boundary.mjs` fails when the app uses `src/` or `bin/` or the engine uses `app/`. See `app/README.md`.

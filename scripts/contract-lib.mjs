@@ -30,7 +30,7 @@ export function loadContract(dir = path.join(ROOT, 'contract'), { schemasOnly = 
     const sd = path.join(dir, 'samples', p);
     for (const f of fs.existsSync(sd) ? fs.readdirSync(sd).sort() : []) samples[p][f.replace(/\.json$/, '')] = JSON.parse(fs.readFileSync(path.join(sd, f), 'utf8'));
   }
-  return { schemas, samples, facts: schemasOnly ? null : read('facts.json') };
+  return { schemas, samples, facts: schemasOnly ? null : read('facts.json'), commands: schemasOnly ? null : read('commands.json') };
 }
 
 export function deref(node, file, schemas) {

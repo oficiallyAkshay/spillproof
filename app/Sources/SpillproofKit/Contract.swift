@@ -1953,3 +1953,18 @@ public struct ErrorAnswer: Codable, Equatable, Sendable {
         try c.encode(error, forKey: .error)
     }
 }
+
+/// The command line of each part, from contract/commands.json.
+public enum EngineCommand {
+    public static let program = "spillproof"
+    public static let prefix: [String] = ["--engine"]
+    public static let words: [String: String] = ["status": "status", "repositories": "repositories", "runs": "runs", "rules": "rules", "report": "report", "actions": "actions"]
+    public static let flags: [String: [String: String]] = [
+        "status": ["from": "--from", "to": "--to"],
+        "repositories": [:],
+        "runs": ["page_size": "--page-size", "cursor": "--cursor"],
+        "rules": [:],
+        "report": [:],
+        "actions": ["action": "--action", "key": "--key"],
+    ]
+}
