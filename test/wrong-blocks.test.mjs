@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runPush } from '../src/push.mjs';
-import { ownerOf } from '../src/privaterules.mjs';
+import { ownerOf, githubRepo } from '../src/where.mjs';
 import { githubSystem } from '../src/identity.mjs';
 import { mk, sh, GIT_ENV, OK_ID } from './helpers.mjs';
 
@@ -38,6 +38,9 @@ test('the owner is read from the push address', () => {
   assert.equal(ownerOf('https://github.com/Some-Owner/repo'), 'Some-Owner');
   assert.equal(ownerOf('ssh://git@github.com/Some-Owner/repo.git'), 'Some-Owner');
   assert.equal(ownerOf('/tmp/remote.git'), null);
+  // A host that only contains github.com is another host, in every address form.
+  for (const u of ['https://github.com.example.net/Some-Owner/repo', `${['git', 'github.com.example.net'].join('@')}:Some-Owner/repo.git`, 'https://notgithub.com/Some-Owner/repo', `ssh://${['git', 'evil-github.com'].join('@')}/Some-Owner/repo`, 'https://example.net/github.com/Some-Owner/repo', `https://${['github.com', 'example.net'].join('@')}/Some-Owner/repo`]) assert.equal(ownerOf(u), null, u);
+  assert.deepEqual(githubRepo('https://github.com/Some-Owner/repo.name.git/'), { owner: 'Some-Owner', name: 'repo.name' });
   const res = pushOf({ 'a.md': `uses: ${HANDLE}/setup@v1\n` }, { url: `git@github.com:${HANDLE}/repo.git` });
   assert.ok(!rules(res).includes('private-word'), rules(res).join());
 });

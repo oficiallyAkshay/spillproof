@@ -8,13 +8,14 @@ import { limitMs } from './env.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { makeTextScanner } from './content.mjs';
 import { textFindings, gitleaksFault } from './gitleaks.mjs';
-import { readConfigured, privateToml, ownerOfDir } from './privaterules.mjs';
+import { readConfigured, privateToml } from './privaterules.mjs';
+import { ownerOfDir, remoteUrl } from './where.mjs';
 
 // The list is read afresh at each commit and held in memory only. A list from GitHub or 1Password takes a few seconds, so the wait is long
 // enough for it; a longer wait than this lets the commit through with a warning, and the push check reads the list again.
 const COMMIT_LIST_WAIT_MS = 8000;
 
-const repoNameOf = (dir) => { const r = git(dir, ['remote', 'get-url', 'origin']); return r.status === 0 ? path.basename(r.stdout.trim().replace(/\.git$/, '')).toLowerCase() : ''; };
+const repoNameOf = (dir) => { const u = remoteUrl(dir); return u ? path.basename(u.replace(/\.git$/, '')).toLowerCase() : ''; };
 
 // The text rules of the push check that are no gitleaks rule (a dated remark, a ticket id, a private repository's name): the author
 // hears of them here, with file and line, and not only when the push is refused.
