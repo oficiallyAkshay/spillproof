@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const MAX_PARALLEL = 4;
+const MAX_PARALLEL = 4;
 const RUN = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assetpool-run.mjs');
 
 // jobs: [{ where, name, endpoint }] -> [{ download: bool, sha, findings, unreadable }]
