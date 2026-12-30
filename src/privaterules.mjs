@@ -1,27 +1,15 @@
 // The private list of the push hook and the text screen: one entry on each line (a word or a pattern, upper and lower case the same),
 // read from a command the owner sets (SPILLPROOF_PRIVATE_LIST_COMMAND). It becomes one gitleaks rule held in memory: gitleaks reads it
 // from GITLEAKS_CONFIG_TOML, so it is never written to a file and never printed.
-import { spawnSync } from 'node:child_process';
 import { OID_SRC } from './oid.mjs';
 import { readSources, readPrivateList } from './privatesources.mjs';
 import { textFindings, gitleaksFault } from './gitleaks.mjs';
 import { limitMs, LIST_WAIT_MS } from './env.mjs';
+import { ownerOf, ownerOfDir } from './where.mjs';
 
 export { readPrivateList };
 
 const PRIVATE_RULE_ID = 'private-word';
-
-// The account that owns a repository, from its GitHub address (ssh, scp-style or https); null for any other address.
-export function ownerOf(url) {
-  const m = /^(?:git@github\.com:|(?:ssh|https?|git):\/\/(?:[^@/]*@)?github\.com\/)([A-Za-z0-9-]+)\/[^/]+$/.exec(String(url || '').trim());
-  return m ? m[1] : null;
-}
-
-// The owner of the repository in a folder, from its origin address; null when there is no origin.
-function ownerOfDir(dir) {
-  const r = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: dir, encoding: 'utf8' });
-  return r.status === 0 ? ownerOf(r.stdout.trim()) : null;
-}
 
 // A workflow line that pins a public action by its full commit id: `uses: owner/name@<40 hex>`, with at most a version note after it.
 // The action's owner is public (the run fetches it by that name), so a word of the list inside it passes; the same line with anything else on it still fires.

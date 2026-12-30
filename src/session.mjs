@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { git } from './files.mjs';
+import { settingsFile, remoteUrl } from './where.mjs';
 import { loadScreen, scanText, scanDiff, addedTexts } from './diffscan.mjs';
 import { settingsFault } from './settings.mjs';
 import { textFindings } from './gitleaks.mjs';
@@ -190,11 +191,10 @@ export function publishingCalls(command, cwd) {
   return calls;
 }
 
-// The settings file: SPILLPROOF_CONFIG, else <SPILLPROOF_HOME>/config.json when it exists, else none. A named file that cannot be read is an error.
+// The settings file, found as the push check finds it (where.mjs): SPILLPROOF_CONFIG, else <home>/config.json when it exists, else none. A named file that cannot be read is an error.
 function loadSettings(env = process.env) {
-  const named = env.SPILLPROOF_CONFIG;
-  const file = named || (env.SPILLPROOF_HOME ? path.join(env.SPILLPROOF_HOME, 'config.json') : null);
-  if (!file || (!named && !fs.existsSync(file))) return { settings: {} };
+  const { file } = settingsFile(null, env);
+  if (!file) return { settings: {} };
   try {
     const s = JSON.parse(fs.readFileSync(file, 'utf8'));
     const fault = settingsFault(s, 'settings'); if (fault) return { error: fault };
@@ -206,8 +206,8 @@ function loadSettings(env = process.env) {
 const remoteRepo = (dir, remote) => {
   if (!remote) return null;
   if (/[:/]/.test(remote)) return repoOf(remote);
-  const r = git(dir, ['remote', 'get-url', '--push', remote]);
-  return r.status === 0 ? repoOf(r.stdout) : null;
+  const u = remoteUrl(dir, remote, { push: true });
+  return u ? repoOf(u) : null;
 };
 
 // The findings of one `git push`: messages and authors, then the added lines, of each commit the remote does not hold yet.

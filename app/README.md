@@ -18,7 +18,7 @@ swift test --package-path app
 SPILLPROOF_SAMPLES=contract/samples swift run --package-path app SpillproofApp
 ```
 
-`CommandSource` runs `spillproof contract <part>` and reads the answer of the contract from its output; with `SPILLPROOF_COMMAND` the app runs another program.
+`CommandSource` runs `spillproof --engine <part>` with the flags of `contract/commands.json` and reads the answer of the contract from its output. The program is `SPILLPROOF_COMMAND` when set, else the first `spillproof` on `PATH` or in the usual npm folders (`EngineLocator`). `EngineMeetsEngineTests` runs only in the CI job `app-meets-engine`, against the real engine.
 
 ## Checks in CI
 
@@ -29,3 +29,5 @@ The job `app-alone` runs on macOS. Its steps, named for the card:
 - The engine folders are then removed.
 - `app-alone-builds`: `swift build`.
 - `app-alone-tests`: `swift test`, on the samples.
+
+The job `app-meets-engine` runs on macOS too, with the engine in place: its step `app-meets-engine` runs `EngineMeetsEngineTests` against the real `spillproof --engine` command on a record seeded by `scripts/engine-record.mjs`, and its step `command-line` holds `contract/commands.json` to the engine.

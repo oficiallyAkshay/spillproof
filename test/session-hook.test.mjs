@@ -76,6 +76,19 @@ test('session hook: a push whose new commit holds the planted word is refused wi
   assert.equal(screenEvent(bash('git push origin main', dir), env), null);
 });
 
+test('session hook: a setting that only ~/.spillproof/config.json holds is honoured, as the push check honours it', () => {
+  const dir = repo({ file: 'src/a.mjs', text: `// ${WORD}\n` });
+  const home = mk('home-'); fs.mkdirSync(path.join(home, '.spillproof'));
+  const env = { HOME: home, SPILLPROOF_GITLEAKS: GL };
+  // No setting anywhere: no private list, so the call is refused.
+  assert.match(reasonOf(screenEvent(bash('git push origin main', dir), { SPILLPROOF_GITLEAKS: GL, HOME: mk('home-') })), /private list/);
+  // The list command and the private repository are set only in the home folder's file: the list is read, and the private repository passes.
+  fs.writeFileSync(path.join(home, '.spillproof', 'config.json'), JSON.stringify({ privateListCommand: list(), privateRepos: ['fake-owner/pubrepo'] }));
+  assert.equal(screenEvent(bash('git push origin main', dir), env), null);
+  fs.writeFileSync(path.join(home, '.spillproof', 'config.json'), JSON.stringify({ privateListCommand: list() }));
+  assert.match(reasonOf(screenEvent(bash('git push origin main', dir), env)), /private-word in src\/a\.mjs:1/);
+});
+
 test('session hook: a clean push and a call that publishes nothing pass with no output', () => {
   const env = { SPILLPROOF_GITLEAKS: GL, SPILLPROOF_PRIVATE_LIST_COMMAND: list() };
   assert.equal(screenEvent(bash('git push origin main', repo()), env), null);

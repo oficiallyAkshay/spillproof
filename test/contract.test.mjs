@@ -109,6 +109,6 @@ test('unknown is null with a reason in every sample, never 0', () => {
 });
 
 test('every answer carries the contract version, and the activity log is not in the contract', () => {
-  for (const part of PARTS) for (const d of Object.values(contract.samples[part])) assert.deepEqual(d.contract_version, { major: 1, minor: 0 });
+  for (const part of PARTS) for (const d of Object.values(contract.samples[part])) assert.deepEqual(d.contract_version, { major: 1, minor: 1 });
   assert.ok(!/activity/i.test(JSON.stringify(contract)));
 });

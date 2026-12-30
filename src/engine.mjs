@@ -10,7 +10,7 @@ import { homeOf, openFinds } from './activity.mjs';
 
 const PARTS = ['status', 'repositories', 'runs', 'rules', 'report', 'actions'];
 export const ERROR_CODES = ['engine_unavailable', 'bad_request', 'range_invalid', 'unknown_run', 'version_unsupported', 'internal_fault'];
-const VERSION = { major: 1, minor: 0 };
+const VERSION = { major: 1, minor: 1 };
 const DAY = 86400000;
 const ERRORS = {
   engine_unavailable: ['The check engine does not answer.', 'Try again in a minute.'],
@@ -152,8 +152,8 @@ const rules = (env, now) => ({
 
 // No full check is run from this command yet, so the report is the contract's "no report yet".
 const report = (now) => ({
-  contract_version: VERSION, generated_at: iso(now), run_id: 'run-00000000', scope: 'all_public', state: 'running', started_at: iso(now),
-  finished_at: { value: null, unknown_reason: 'check_running' }, repositories_total: 0, repositories_checked: 0, repositories_unreadable: 0,
+  contract_version: VERSION, generated_at: iso(now), run_id: null, scope: 'all_public', state: 'none', started_at: iso(now),
+  finished_at: { value: null, unknown_reason: 'no_record' }, repositories_total: 0, repositories_checked: 0, repositories_unreadable: 0,
   totals: { total: null, by_kind: [], unknown_reason: 'no_record' }, results: [],
 });
 
