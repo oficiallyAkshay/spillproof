@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Check all now</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+.hero{display:grid;grid-template-columns:1fr auto;gap:var(--s-4);align-items:end}
+.hero .big{font:var(--t-figure)}
+.hero .big small{font:var(--t-head);color:var(--ink-3);font-weight:400}
+.cells{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin:var(--s-3) 0}
+.cell{height:36px;border-radius:5px;border:1.5px solid var(--chart-ink-2);position:relative}
+.cell.clear{background:var(--chart-ink);border-color:var(--chart-ink)}
+.cell.leak_open{background:var(--alert);border-color:var(--alert)}
+.cell.unreadable{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--chart-ink-2) 4px 5px)}
+.cell.next{border-style:dashed}
+.cell.now{animation:pulse 1.2s ease-in-out infinite}
+.row .res{text-align:right;font:var(--t-label)}
+.row.queued .name{color:var(--ink-3);font-weight:400}
+.actions{display:flex;gap:var(--s-2);align-items:center}
+.bykind{display:flex;gap:var(--s-3);font:var(--t-label);color:var(--ink-2)}
+.srcline{font:var(--t-small);color:var(--ink-3)}
+</style></head>
+<body style="padding:24px">
+<div id="app"></div>
+<script type="module">
+import {samples as S} from './data.js';
+import {esc,sidebar,toolbar,chip,meter,empty} from '../shared/parts.js';
+const q=new URLSearchParams(location.search);
+const state=decodeURIComponent(q.get('state')||'done');
+if(state==='dark'||state==='light')document.documentElement.dataset.theme=state;
+const key={'before-first':'before','running':'report/no-record','done':'report/full','failed':'report/failed','unread-repo':'report/unreadable-repo','light':'report/full','dark':'report/full'}[state]||'report/full';
+const R=key==='before'?null:S[key+'.json'];
+const total=R?R.repositories_total:S['repositories/no-record.json'].totals.repositories;
+const fmt=t=>new Date(t).toISOString().slice(11,16)+' UTC';
+const kinds=k=>k==='key'?'Key':k==='file'?'File':k;
+let body,sub,busy=false;
+if(!R){
+  sub='No check yet';
+  body=`<div class="card"><div class="hero"><div><div class="label">Ready to check</div><div class="big num">${total} <small>repositories to read</small></div></div>
+</div>
+  <p class="next-step" style="margin:var(--s-3) 0 0">Nothing has been checked, so no result is shown. <b>Next step:</b> press Check all now in the toolbar.</p>
+  <div class="cells">${Array(total).fill('<span class="cell next"></span>').join('')}</div>
+  <div class="srcline">repositories_total ← repositories.totals.repositories · no check, no result</div></div>`;
+}else{
+  const run=R.state==='running', failed=R.state==='failed', done=R.state==='finished';
+  busy=run;
+  const res=R.results;
+  const cells=Array.from({length:R.repositories_total},(_,i)=>{const r=res[i];
+    if(r)return `<span class="cell ${r.state}" title="${esc(r.repository)}: ${r.state}"></span>`;
+    return `<span class="cell next${run&&i===R.repositories_checked?' now':''}"></span>`}).join('');
+  const headChip=run?chip('running','Checking'):failed?chip('open','Check failed'):R.repositories_unreadable?chip('unknown','Done, '+R.repositories_unreadable+' not read'):R.totals.total?chip('open','Done, leaks found'):chip('clear','Done, all clear');
+  sub=run?'Started '+fmt(R.started_at):failed?'Stopped before the end':'Finished '+fmt(R.finished_at.value);
+  const found=R.totals.total===null?`<span class="muted">Leaks not known yet</span>`:`<b class="num" ${R.totals.total?'style="color:var(--alert)"':''}>${R.totals.total}</b> leaks found`;
+  const kindsRow=R.totals.by_kind.length?`<div class="bykind">${R.totals.by_kind.map(k=>`<span><b class="num">${k.count}</b> ${kinds(k.kind)}</span>`).join('')}</div>`:'';
+  const rows=res.map(r=>`<li class="row ${r.state==='leak_open'?'leak':''}"><div><div class="name">${esc(r.repository)}</div><div class="meta">${r.state==='unreadable'?'Could not be read. Next step: check access to this repository, then check again.':r.state==='leak_open'?'Leak open now. Open Repositories for its next step.':'No leaks found'}</div></div>
+   <div class="res">${r.state==='unreadable'?chip('unknown','Not read'):r.state==='leak_open'?chip('open',r.finds.total+' found'):chip('clear','Clear')}</div></li>`).join('');
+  const queued=run?`<li class="row queued"><div class="name">${R.repositories_total-R.repositories_checked} waiting</div><div class="res muted">Results appear here one by one</div></li>`:
+    failed?`<li class="row queued"><div class="name">${R.repositories_total-R.repositories_checked} not checked</div><div class="res muted">The check stopped</div></li>`:'';
+  const action=run?`<button class="btn" disabled>Check running</button><button class="btn">Stop</button>`:`<button class="btn">Check again</button>`;
+  const notice=failed?`<div class="notice"><b>The check failed after ${R.repositories_checked} of ${R.repositories_total}.</b> No leak was found in those ${R.repositories_checked}; the other ${R.repositories_total-R.repositories_checked} were not read. Next step: check again.</div>`:
+    run?`<div class="notice">Repeated presses join this check instead of starting another.</div>`:
+    R.repositories_unreadable?`<div class="notice"><b>${R.repositories_unreadable} of ${R.repositories_total} could not be read</b>, so the result does not cover them.</div>`:'';
+  body=`<div class="card"><div class="hero"><div><div class="label">${headChip} &nbsp;Checked</div><div class="big num">${R.repositories_checked} <small>of ${R.repositories_total} repositories</small></div></div><div class="actions">${action}</div></div>
+   <div class="cells">${cells}</div>${run?meter(R.repositories_checked,R.repositories_total):''}
+   <div style="display:flex;gap:var(--s-4);margin-top:var(--s-3);align-items:baseline">${found}${kindsRow}</div>
+   <div class="srcline" style="margin-top:var(--s-2)">repositories_checked, repositories_total, repositories_unreadable, totals.total, totals.by_kind[] from the report</div></div>
+   ${notice}
+   <div class="card"><h2>Result per repository</h2><ul class="list">${rows}${queued}</ul></div>`;
+}
+document.getElementById('app').innerHTML=`<div class="window">${sidebar('home')}<div class="main">${toolbar('Check all now',sub,busy?'running':'idle')}<main class="content">${body}</main></div></div>`;
+</script></body></html>

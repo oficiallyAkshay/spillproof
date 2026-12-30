@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spillproof · Home</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  body{padding:var(--s-5)}
+  .hero{display:flex;align-items:baseline;gap:var(--s-3);flex-wrap:wrap}
+  .hero h1{font:600 28px/34px var(--font);margin:0}
+  .hero.open h1{color:var(--alert)}
+  .hero .why{font:var(--t-label);color:var(--ink-3)}
+  .leak-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s-3);align-items:center}
+  .leak-card.open{background:var(--alert-bg)}
+  .leak-card .name{font:var(--t-head);font-weight:600;color:var(--alert)}
+  .leak-card .step{font:var(--t-head);font-weight:600}
+  .legend-note{font:var(--t-small);color:var(--ink-3)}
+  .axis{display:flex;justify-content:space-between;font:var(--t-small);color:var(--ink-3);padding:0 0 0 36px}
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s-3);align-items:start}
+  .board h2{display:flex;justify-content:space-between}
+  .board .card{padding:var(--s-3)}
+  .col{display:flex;flex-direction:column;gap:var(--s-2)}
+  .tile{background:var(--content);border-radius:var(--r-ctl);padding:var(--s-2) var(--s-3)}
+  .tile.open{background:var(--alert-bg)}
+  .tile .name{font-weight:600}
+  .tile.open .name{color:var(--alert)}
+  .run{display:grid;grid-template-columns:150px 120px minmax(0,1fr) auto;gap:var(--s-3);align-items:center;min-height:var(--row-h);border-top:.5px solid var(--line);padding:var(--s-1) 0;font:var(--t-label)}
+  .run:first-child{border-top:0}
+  .run .when{color:var(--ink-2)}
+  .run b{font-weight:600}
+  @media (max-width:700px){.board{grid-template-columns:1fr}.run{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div id="app" class="window" aria-live="polite"><div class="main"><div class="content"><p class="muted">Loading…</p></div></div></div>
+<script type="module">
+import { esc, sidebar, toolbar, chip, empty, runsChart } from '../shared/parts.js';
+
+const q = new URLSearchParams(location.search);
+const state = q.get('state') || 'full';
+const dir = ['timeline','board','inbox'].includes(q.get('dir')) ? q.get('dir') : 'inbox';
+const known = ['full','thin','empty','all-clear','leak-open','no-record','unread-repo','check-running','light','dark'];
+// Each state reads one sample file per schema. Full is the base; light, dark and check-running show it too.
+const pick = {
+  'full':['full','full','full'], 'thin':['thin','thin','thin'], 'empty':['empty','empty','empty'],
+  'all-clear':['all-clear','all-clear','all-clear'], 'leak-open':['leak-open','leak-open','leak-open'],
+  'no-record':['no-record','empty','no-record'], 'unread-repo':['all-clear','all-clear','unreadable-repo'],
+  'check-running':['full','full','full'], 'light':['full','full','full'], 'dark':['full','full','full'],
+}[known.includes(state)?state:'full'];
+if (state==='light'||state==='dark') document.documentElement.dataset.theme = state;
+
+const base = '../../../contract/samples/';
+const get = async (k,f) => (await fetch(`${base}${k}/${f}.json`)).json();
+const [status, runsDoc, repoDoc] = await Promise.all([get('status',pick[0]), get('runs',pick[1]), get('repositories',pick[2])]);
+
+const T = status.totals, runs = runsDoc.runs, repos = repoDoc.repositories;
+const unknown = T.unknown_reason !== null;
+const running = state==='check-running' || runs.some(r=>r.outcome==='running') && state==='check-running';
+const STEP = {remove_from_tree:'Remove the file from the tree', rewrite_history:'Rewrite history', rotate_secret:'Rotate the secret', rerun_check:'Run the check again', grant_read_access:'Grant read access'};
+const KIND = {key:'Key', file:'File', address:'Address'};
+const REASON = {no_record:'No check on record yet', not_checked:'Not checked yet', unreadable:'Could not be read', engine_unavailable:'The check engine is not available', check_running:'A check is running'};
+const SCOPE = {full_check:'All repositories', one_repository:'One repository'};
+const OUT = {clear:['clear','Clear'], leaks_found:['open','Leaks found'], running:['running','Running'], failed:['unknown','Failed'], stopped:['unknown','Stopped']};
+const d = ms => { const h = Math.floor(ms/3600000); return h>=24 ? `${Math.floor(h/24)} d ${h%24} h` : h>=1 ? `${h} h` : `${Math.max(1,Math.round(ms/60000))} min`; };
+const when = iso => new Date(iso).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC';
+const dur = r => r.duration_ms.value===null ? '–' : r.duration_ms.value<60000 ? (r.duration_ms.value/1000).toFixed(1)+' s' : Math.round(r.duration_ms.value/60000)+' min';
+
+// Figures: a null total shows a dash and the reason from the contract, never a number.
+const fig = (label, v, field, cls='') => `<div class="card kpi ${cls}"><div class="label">${esc(label)}</div>` +
+  (v===null ? `<div class="figure muted">–</div><div class="src">${esc(REASON[T.unknown_reason]||'Not known')}</div>`
+            : `<div class="figure num">${v}</div><div class="src">${esc(field)}</div>`) + `</div>`;
+
+const hero = () => {
+  const s = status.leaking_now.state;
+  if (s==='yes') return `<div class="hero open"><h1>${T.open_now} ${T.open_now===1?'leak':'leaks'} open now</h1><span class="why">Checked ${when(status.generated_at)}</span></div>`;
+  if (s==='no') return `<div class="hero"><h1>No leak open now</h1><span class="why">${T.runs===0?'No check has run in this range':'Checked '+when(status.generated_at)}</span></div>`;
+  return `<div class="hero"><h1>Not known yet</h1><span class="why">${esc(REASON[status.leaking_now.unknown_reason])}</span></div>`;
+};
+const leakList = () => status.open_leaks.map(l => `<div class="card leak-card open"><div><div class="name">${esc(l.repository)}</div>` +
+  `<div class="next-step">${esc(KIND[l.kind]||l.kind)} · open for ${d(l.age_ms)}</div></div><div class="step">${esc(STEP[l.next_step]||l.next_step)}</div></div>`).join('');
+
+const kpis = () => `<div class="kpis">${fig('Repositories watched', repoDoc.totals.repositories, 'repositories totals.repositories')}` +
+  fig('Fixed', T.fixed, 'status totals.fixed') + fig('Checks run', T.runs, 'status totals.runs') + fig('Leaks found', T.leaks_found, 'status totals.leaks_found') + `</div>`;
+
+const chart = () => {
+  if (!runs.length) return `<div class="card"><h2>History of checks</h2>${runs.length||unknown?'':''}<p class="muted">${unknown?esc(REASON[T.unknown_reason]):'No check has run yet.'}</p></div>`;
+  const list=[...runs].reverse();
+  return `<div class="card"><h2>History of checks</h2>${runsChart(runs,720,140)}` +
+    `<div class="axis"><span>${when(list[0].started_at)}</span><span>${when(list[list.length-1].started_at)}</span></div>` +
+    `<div class="legend" style="margin-top:8px"><span><i class="found"></i>Leaks found in the check</span><span><i></i>Checks with no leak</span><span class="legend-note">Outline: not counted (running or failed). Column height: leaks found.</span></div></div>`;
+};
+const runRows = () => runs.length ? `<div class="card"><h2>Checks</h2>${runs.map(r=>{const [k,t]=OUT[r.outcome]||['unknown',r.outcome];
+  return `<div class="run"><span class="when">${when(r.started_at)}</span><span>${chip(k,t)}</span><span>${esc(SCOPE[r.scope]||r.scope)} · ${dur(r)}</span><b class="num">${r.finds.total===null?'–':r.finds.total+(r.finds.total===1?' leak':' leaks')}</b></div>`}).join('')}</div>` : '';
+
+const unread = repos.filter(r=>r.state==='unreadable');
+const notice = () => (running?`<div class="notice">A check is running. The counts below are from the last finished check.</div>`:'') +
+  unread.map(r=>`<div class="notice">${esc(r.name)} could not be read, so it is not checked. Next step: ${STEP.grant_read_access.toLowerCase()}.</div>`).join('');
+
+const boardCols = () => {
+  const cols = [['Leak open','leak_open'],['Clear','clear'],['Not read','nr']];
+  return `<div class="board">${cols.map(([t,k])=>{const rs=repos.filter(r=>k==='nr'?(r.state==='not_checked'||r.state==='unreadable'):r.state===k);
+    return `<div class="col card"><h2><span>${t}</span><span class="num muted">${rs.length}</span></h2>` + (rs.map(r=>{const l=status.open_leaks.find(x=>x.repository===r.name);
+      return `<div class="tile ${l?'open':''}"><div class="name">${esc(r.name)}</div><div class="next-step">${l?`<b>${esc(STEP[l.next_step])}</b> · ${esc(KIND[l.kind]||l.kind)}, open ${d(l.age_ms)}`:r.state==='unreadable'?'Could not be read · <b>Grant read access</b>':r.state==='not_checked'?'Not checked yet':'Last check '+when(r.last_check.value)}</div></div>`}).join('')||'<p class="muted">None</p>')+`</div>`}).join('')}</div>`;
+};
+
+let body;
+const nothing = !repos.length && !runs.length && !unknown;
+if (nothing) body = hero() + empty('No repository is watched yet','Add a repository, then run Check all now. Leaks, fixes and the history of checks appear here.');
+else if (dir==='board') body = hero() + kpis() + notice() + (repos.length?boardCols():'') + chart();
+else if (dir==='timeline') body = hero() + leakList() + notice() + kpis() + chart() + runRows();
+else body = hero() + leakList() + notice() + kpis() + chart();
+
+document.getElementById('app').innerHTML = sidebar('home', {home:T.open_now, repositories:repoDoc.totals.repositories}) +
+  `<div class="main">${toolbar('Home', unknown?'No record yet':`${when(status.range.from).slice(0,6)} to ${when(status.range.to).slice(0,6)}`, running?'running':'idle')}<main class="content">${body}</main></div>`;
+document.title = `Spillproof · Home · ${state}`;
+</script>
+</body>
+</html>

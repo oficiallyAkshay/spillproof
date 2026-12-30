@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rules · Spillproof</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  body{padding:var(--s-5) var(--s-4)}
+  .lede{font:var(--t-body);color:var(--ink-2);margin:0;max-width:60ch}
+  .list-card{display:flex;flex-direction:column;gap:var(--s-2)}
+  .rule{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:var(--s-3);align-items:center;
+    min-height:44px;padding:var(--s-2) 0;border-top:.5px solid var(--line)}
+  .rule:first-child{border-top:0}
+  .rule .n{font:var(--t-small);color:var(--ink-3);text-align:right}
+  .rule .text{font:var(--t-body);color:var(--ink)}
+  .rule .kind{font:var(--t-small);color:var(--ink-3);display:block;font-family:var(--mono)}
+  .rule.off .text{color:var(--ink-3)}
+  .list-state{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s-3);align-items:center}
+  .list-state .mark{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+    background:var(--select);font-weight:700;color:var(--ink-2)}
+  .list-state.in-use .mark{background:var(--accent);color:var(--on-accent,#fff)}
+  .list-state h2{margin:0}
+  .list-state p{margin:2px 0 0;color:var(--ink-2);font:var(--t-label)}
+  .privacy{font:var(--t-small);color:var(--ink-3)}
+  .head-row{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s-3);margin-bottom:var(--s-2)}
+  .head-row h2{margin:0}
+  .head-row span{font:var(--t-label);color:var(--ink-3)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import {esc, sidebar, toolbar, chip} from '../shared/parts.js';
+
+// Same content as contract/samples/rules/*.json. The page reads the sample file;
+// the copy below is used only where a file cannot be fetched (opened straight from disk).
+const KINDS = ['old_history','private_word','repo_name','key','address','contact','file']; // common.schema kind
+const FALLBACK = {
+  full:{checks:[['old_history','Looks at older commits as well as the files you have now.'],['private_word','Looks for the words on your private list.'],['repo_name','Looks for names of your private repositories.'],['key','Looks for keys and tokens.'],['address','Looks for addresses of private machines.'],['contact','Looks for personal contact details.'],['file','Looks for files that should never be public.']],pl:['in_use',null]},
+  thin:{checks:[['key','Looks for keys and tokens.'],['file','Looks for files that should never be public.']],pl:['unknown','no_record']},
+  'no-list':{checks:[['old_history','Looks at older commits as well as the files you have now.'],['repo_name','Looks for names of your private repositories.'],['key','Looks for keys and tokens.'],['address','Looks for addresses of private machines.'],['contact','Looks for personal contact details.'],['file','Looks for files that should never be public.']],pl:['not_in_use',null]}
+};
+const OFF_TEXT = {old_history:'Older commits are not read.',private_word:'Private words are not checked.',repo_name:'Private repository names are not checked.',key:'Keys and tokens are not checked.',address:'Private machine addresses are not checked.',contact:'Contact details are not checked.',file:'Files are not checked.'};
+
+const p = new URLSearchParams(location.search);
+let state = p.get('state') || 'full';
+if (!['full','thin','no-list','light','dark'].includes(state)) state = 'full';
+if (state==='light'||state==='dark') document.documentElement.dataset.theme = state;
+const sample = (state==='thin'||state==='no-list') ? state : 'full';
+
+async function load(){
+  try {
+    const r = await fetch(`../../../contract/samples/rules/${sample}.json`);
+    if (!r.ok) throw 0;
+    return await r.json();
+  } catch {
+    const f = FALLBACK[sample];
+    return {checks:f.checks.map(([id,text])=>({id,text})), private_list:{state:f.pl[0],unknown_reason:f.pl[1]}};
+  }
+}
+const REASON = {no_record:'No record of the private list yet.',not_checked:'The private list has not been checked yet.',unreadable:'The private list could not be read.',engine_unavailable:'The checker is not running.',check_running:'A check is running now.'};
+
+const d = await load();
+const byId = Object.fromEntries(d.checks.map(c=>[c.id,c]));
+const pl = d.private_list;
+
+const plView = pl.state==='in_use'
+  ? {cls:'in-use', mark:'✓', title:'Private list is in use', text:'Words on your list are checked in every repository. The list itself is never shown here.', chip:chip('clear','In use')}
+  : pl.state==='not_in_use'
+  ? {cls:'', mark:'–', title:'No private list yet', text:'Spillproof still runs the checks below. Add a private list so it can also look for your own words and names.', chip:chip('unknown','Not in use')}
+  : {cls:'', mark:'?', title:'Private list not known', text:REASON[pl.unknown_reason]||'', chip:chip('unknown','Not known')};
+
+// One line for every kind Spillproof knows. A kind missing from checks[] is drawn as not run.
+const rows = KINDS.map((k,i)=>{
+  const c = byId[k];
+  return `<li class="rule${c?'':' off'}"><span class="n num">${i+1}</span>
+    <span class="text">${esc(c?c.text:OFF_TEXT[k])}<span class="kind">${esc(k)}</span></span>
+    ${c?chip('clear','Runs'):chip('unknown','Not run')}</li>`;
+}).join('');
+const running = d.checks.length;
+
+document.getElementById('app').innerHTML = `
+<div class="window">
+  ${sidebar('rules')}
+  <div class="main">
+    ${toolbar('Rules','What Spillproof looks for')}
+    <main class="content">
+      <p class="lede">Every check below runs on each repository when you press Check all now.</p>
+      <section class="card list-state ${plView.cls}" aria-label="Private list">
+        <span class="mark" aria-hidden="true">${plView.mark}</span>
+        <div><h2>${esc(plView.title)}</h2><p>${esc(plView.text)}</p></div>
+      </section>
+      <section class="card list-card" aria-label="Checks">
+        <div class="head-row"><h2>Checks</h2><span class="num">${running} of ${KINDS.length} run <span class="muted">· checks[]</span></span></div>
+        ${running===0 ? '<div class="empty"><h2>No checks listed</h2><p>Spillproof has not told the app what it checks.</p></div>' : `<ol class="list" style="list-style:none;margin:0;padding:0">${rows}</ol>`}
+      </section>
+      <p class="privacy">Rules show what is checked, never the words on the private list.</p>
+    </main>
+  </div>
+</div>`;
+// Sibling pages live in their own folders.
+document.querySelectorAll('.side-item').forEach(a=>{const id=a.getAttribute('href').replace('.html','');a.setAttribute('href',`../${id}/index.html${state?`?state=${state==='thin'||state==='no-list'?'full':state}`:''}`);});
+</script>
+</body>
+</html>

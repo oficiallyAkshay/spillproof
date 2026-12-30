@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Spillproof menu bar item</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+body{min-height:100vh;background:linear-gradient(160deg,#6d7f99,#3b4658);}
+[data-theme="dark"] body,body[data-theme="dark"]{background:linear-gradient(160deg,#2a3140,#10131a)}
+.stage{max-width:560px;margin:0 auto;display:flex;flex-direction:column;align-items:flex-end}
+.menubar{width:100%;color:var(--ink)}
+.menubar .sys{margin-right:auto;font-weight:600}
+.pop-wrap{padding:6px 8px 0 0}
+.popover .row2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.popover .lead{display:flex;gap:10px;align-items:center}
+.popover .big{font:var(--t-figure);font-size:34px;line-height:36px}
+.popover .big.open{color:var(--alert)}
+.popover .sep{height:.5px;background:var(--line);margin:0 -12px}
+.popover .leak{padding:8px;border-radius:var(--r-ctl);background:var(--alert-bg)}
+.popover .leak b{color:var(--alert)}
+.popover .btn{width:100%;justify-content:center}
+.popover .foot{display:flex;justify-content:space-between;font:var(--t-small);color:var(--ink-3)}
+.popover .item{display:flex;justify-content:space-between;padding:4px 0}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ink-3);display:inline-block}
+.dot.open{background:var(--alert)} .dot.clear{background:var(--chart-ink)}
+.dot.running{background:none;border:1.5px solid var(--chart-ink)}
+</style></head>
+<body>
+<div class="stage"><div class="menubar" role="menubar"><span class="sys">Finder</span><span id="si"></span></div>
+<div class="pop-wrap"><div class="popover" id="pop" role="dialog" aria-label="Spillproof"></div></div></div>
+<script type="module">
+import {esc} from '../shared/parts.js';
+const q = decodeURIComponent((new URLSearchParams(location.search).get('state')||'all-clear'));
+const B = '../../../contract/samples/';
+const map = {
+ 'all-clear':{s:'all-clear',r:'all-clear'},
+ 'leak-open':{s:'leak-open',r:'leak-open'},
+ 'no-record':{s:'no-record',r:null},
+ 'unread-repo':{s:'all-clear',r:'unreadable-repo'},
+ 'check-running':{s:'all-clear',r:'no-record'},
+ 'light':{s:'leak-open',r:'leak-open',t:'light'},
+ 'dark':{s:'leak-open',r:'leak-open',t:'dark'}};
+const m = map[q] || map['all-clear'];
+if (m.t) document.documentElement.dataset.theme = document.body.dataset.theme = m.t;
+const j = async p => { const r = await fetch(B+p); if(!r.ok) throw 0; return r.json(); };
+const steps = {remove_from_tree:'Remove it from the files',rewrite_history:'Rewrite the history',rotate_secret:'Replace the secret',rerun_check:'Check again',grant_read_access:'Give read access'};
+const kinds = k => String(k).replace(/_/g,' ');
+const age = ms => { const m=Math.round(ms/60000); return m<60? m+' min' : Math.round(m/60)+' h'; };
+try {
+ const st = await j('status/'+m.s+'.json');
+ const rp = m.r ? await j('report/'+m.r+'.json') : null;
+ const lk = st.leaking_now.state, open = st.totals.open_now;
+ const running = rp && rp.state==='running';
+ const unread = rp && !running ? rp.repositories_unreadable : 0;
+ const known = lk !== 'unknown';
+ const cls = running ? 'running' : lk==='yes' ? 'open' : lk==='no' ? 'clear' : '';
+ const head = running ? 'Checking now' : lk==='yes' ? (open===1?'1 leak open':open+' leaks open') : lk==='no' ? (unread?'No leak in the repositories read':'No leak open') : 'No record yet';
+ const sub = running ? 'Repositories checked: '+rp.repositories_checked+' of '+rp.repositories_total
+   : lk==='unknown' ? 'Spillproof has not checked anything yet.'
+   : rp ? 'Checked '+rp.repositories_checked+' of '+rp.repositories_total+' repositories' : '';
+ document.getElementById('si').innerHTML = `<span class="status-item ${lk==='yes'?'open':''}" aria-expanded="true" aria-label="Spillproof: ${esc(head)}"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1l5 2v4c0 3-2.2 5-5 6-2.800-1-5-3-5-6V3z" fill="${lk==='yes'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.400" ${running?'stroke-dasharray="3 2"':''}/></svg>${lk==='yes'?`<span class="num">${open}</span>`:''}</span>`;
+ let h = `<div class="lead"><span class="big num ${lk==='yes'?'open':''}">${lk==='yes'?open:lk==='no'?'0':'–'}</span><div><div class="headline">${esc(head)}</div><div class="muted" style="font:var(--t-label)">${esc(sub)}</div></div></div>`;
+ if (running) h += `<div class="meter" role="progressbar" aria-valuenow="${rp.repositories_checked}" aria-valuemax="${rp.repositories_total}"><span style="width:${rp.repositories_total?100*rp.repositories_checked/rp.repositories_total:0}%"></span></div>`;
+ if (unread) h += `<div class="notice">${unread} of ${rp.repositories_total} repositories could not be read. Give read access, then check again.</div>`;
+ if (lk==='unknown') h += `<div class="notice">No check has run, so there is nothing to report. Check all now makes the first record.</div>`;
+ if (lk==='yes') { h += `<div class="sep"></div>`+st.open_leaks.map(l=>`<div class="leak"><div class="row2"><b>${esc(l.repository)}</b><span class="muted num">${age(l.age_ms)}</span></div><div>${esc(kinds(l.kind))} · <b style="color:var(--ink)">${esc(steps[l.next_step]||l.next_step)}</b></div></div>`).join(''); }
+ h += `<div class="sep"></div><button class="btn primary"${running?' aria-busy="true" disabled':''}>${running?'Checking…':'Check all now'}</button>`;
+ h += `<div class="foot"><span>Open Spillproof</span><span>Quit</span></div>`;
+ document.getElementById('pop').innerHTML = h;
+} catch(e) {
+ document.getElementById('pop').innerHTML = '<div class="notice">The contract sample for this state could not be read, so no number is shown.</div>';
+}
+</script></body></html>
