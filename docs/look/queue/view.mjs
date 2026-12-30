@@ -61,7 +61,7 @@ function runs(d, ui = {}) {
     const what = n != null ? `<b class="num">${n}</b> <span class="quiet">${plural(n, "find", "finds")}</span>` : `<span class="quiet">${esc(r.outcome === "running" ? "Checking now" : unknownText(r.finds.unknown_reason))}</span>`;
     const un = d.report && d.report.state !== "running" && d.report.started_at === r.started_at ? d.report.repositories_unreadable : 0;
     const what2 = what + (un ? ` <span class="quiet">${un} not read</span>` : "");
-    return `<li class="q-step-run ${r.outcome}" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}"><span class="q-dot"></span><span class="q-when2 num">${esc(fmtDay(r.started_at))}, ${esc(fmtClock(r.started_at))}</span>${outcomeTag(r.outcome)}<span class="q-n">${what2}</span></li>`;
+    return `<li class="q-step-run ${r.outcome}" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}"><span class="q-dot"></span><span class="q-when2 num">${esc(fmtDay(r.started_at))}, ${esc(fmtClock(r.started_at))}</span>${outcomeTag(r.outcome)}<span class="q-n">${what2}</span><span class="quiet q-scope">${esc(SCOPE[r.scope])}</span></li>`;
   };
   const all = Math.max(d.runs.page.total, d.status && d.status.totals.unknown_reason == null ? d.status.totals.runs : 0);
   const cut = all > list.length ? `Newest <span class="num">${list.length}</span> of <span class="num">${all}</span> checks, oldest first.` : `All <span class="num">${list.length}</span> ${plural(list.length, "check", "checks")}, oldest first.`;
