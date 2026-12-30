@@ -44,6 +44,20 @@
       "shows": "Number of leaks still open"
     },
     {
+      "id": "home.status.totals.fixed",
+      "screen": "home",
+      "schema": "status",
+      "field": "totals.fixed",
+      "shows": "Number of leaks fixed in the range"
+    },
+    {
+      "id": "home.repositories.totals.repositories",
+      "screen": "home",
+      "schema": "repositories",
+      "field": "totals.repositories",
+      "shows": "Number of repositories watched"
+    },
+    {
       "id": "home.status.totals.by_kind.kind",
       "screen": "home",
       "schema": "status",

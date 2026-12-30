@@ -1,12 +1,12 @@
 /* Roll call: one list, one row per repository, read top to bottom like a register. Every number is a contract field. */
-import { esc, W, mark, n, date, day, dur, age, STATE } from "../../tide/shared/app.js";
+import { esc, W, mark, n, date, day, dur, age, STATE, macFrame, desktop } from "../../tide/shared/app.js";
 import { loadHome, loadRepos, loadRules, loadCheck, loadMenu } from "../data/load.js";
 
 const APPEAR = STATE === "light" || STATE === "dark" ? `<span>Appearance: ${STATE === "dark" ? "Dark" : "Light"}</span>` : "";
-const TABS = [["home", "Home", "../home/"], ["repositories", "Repositories", "../repositories/"], ["rules", "Rules", "../rules/"], ["check-all", "Check all now", "../check-all/"]];
+const TABS = [["home", "Home", "../home/"], ["repositories", "Repositories", "../repositories/"], ["rules", "Rules", "../rules/"]];
 function page(cur, lead, body, open = 0) {
   const tabs = TABS.map(([id, label, href]) => `<a href="${href}?state=${esc(STATE)}" ${id === cur ? 'aria-current="page"' : ""}>${label}${id === "home" && open ? `<span class="pip" aria-label="${open} open">${n(open)}</span>` : ""}</a>`).join("");
-  document.getElementById("root").innerHTML = `<header class="rc-top"><b>Spillproof</b><nav aria-label="Sections">${tabs}</nav>${APPEAR}</header><main class="rc-main">${lead}${body}</main>`;
+  document.getElementById("root").innerHTML = macFrame(`<header class="rc-top"><nav aria-label="Sections">${tabs}</nav>${APPEAR}<a class="btn ${cur === "check-all" ? "" : "primary"}" href="../check-all/?state=before-first" ${cur === "check-all" ? 'aria-current="page"' : ""}>Check all now</a></header><main class="rc-main">${lead}${body}</main>`, "Spillproof, roll call");
   document.querySelectorAll(".roll").forEach(() => {});
 }
 const repoSort = (list) => { const o = { leak_open: 0, unreadable: 1, not_checked: 2, clear: 3 }; return [...list].sort((a, b) => o[a.state] - o[b.state]); };
@@ -28,10 +28,10 @@ export async function overview() {
   const un = repos.repositories.filter((r) => r.state === "unreadable");
   const lk = st.leaking_now.state;
   const head = lk === "yes" ? `${mark("leak_open", `${n(t.open_now)} of ${n(repos.totals.repositories)} repositories ${t.open_now === 1 ? "has" : "have"} a leak open`)}` : lk === "unknown" ? mark("not_checked", `${n(repos.totals.repositories)} repositories, no record yet`) : un.length ? mark("unreadable", `No leak found, ${n(un.length)} not read`) : mark("clear", `All ${n(repos.totals.repositories)} repositories answered clear`);
-  const lead = `<section class="lead ${lk}"><h1>${head}</h1><p class="sub">Totals for ${esc(day(st.range.from))} to ${esc(day(st.range.to))}: ${n(t.runs)} runs, ${n(t.repositories_checked)} repositories checked, ${n(t.leaks_found)} ${t.leaks_found === 1 ? "leak" : "leaks"} found.</p>${prog ? `<p class="run-line">${mark("running", `A check is running: ${n(prog.repositories_checked)} of ${n(prog.repositories_total)} repositories done`)}</p>` : ""}<a class="btn primary" href="../check-all/?state=before-first">Check all now</a></section>`;
+  const lead = `<section class="lead ${lk}"><h1>${head}</h1><p class="sub">${t.runs == null ? `${esc(W.why[t.unknown_reason] ?? "")}. Run Check all now to start the record.` : `${n(repos.totals.repositories)} ${repos.totals.repositories === 1 ? "repository" : "repositories"} watched. Totals for ${esc(day(st.range.from))} to ${esc(day(st.range.to))}: ${n(t.runs)} ${t.runs === 1 ? "run" : "runs"}, ${n(t.leaks_found)} ${t.leaks_found === 1 ? "leak" : "leaks"} found, ${n(t.fixed)} fixed.`}</p>${prog ? `<p class="run-line">${mark("running", `A check is running: ${n(prog.repositories_checked)} of ${n(prog.repositories_total)} repositories done`)}</p>` : ""}</section>`;
   const body = `<section><h2>The roll</h2><p class="sub">Worst first. The thin bar is how recent the last check is inside the range.</p>${roll(repos.repositories, st.range)}</section>
   <section><h2>Runs, oldest to newest</h2>${list.length ? `<ul class="runs" aria-label="Runs">${list.map(cell).join("")}</ul><p class="sub">Number in each box: finds in that run. ${n(runs.runs.length)} of ${n(runs.page.total)} runs shown.</p>` : `<div class="empty">No runs yet. Run Check all now to start the record.</div>`}</section>
-  <section><h2>What was found</h2>${t.by_kind.length ? `<ul class="kinds2">${t.by_kind.map((k) => `<li><span>${esc(W.kind[k.kind] ?? k.kind)}</span><b class="num">${n(k.count)}</b></li>`).join("")}</ul>` : `<div class="empty">${t.leaks_found === 0 ? "Nothing was found in this range." : "Not known"}</div>`}</section>
+  <section><h2>What was found</h2>${t.by_kind.length ? `<ul class="kinds2">${t.by_kind.map((k) => `<li><span>${esc(W.kind[k.kind] ?? k.kind)}</span><b class="num">${n(k.count)}</b></li>`).join("")}</ul>` : `<div class="empty">${t.leaks_found === 0 ? "Nothing was found in this range." : "No record yet."}</div>`}</section>
   <section><h2>Rules in force</h2><p>${n(rules.checks.length)} checks. <a href="../rules/?state=${esc(STATE)}">See the rules</a></p></section>`;
   page("home", lead, body, t.open_now || 0);
 }
@@ -72,5 +72,5 @@ export async function menuBar() {
   const item = rep?.state === "running" ? mark("running", `${n(rep.repositories_checked)}/${n(rep.repositories_total)}`) : lk === "yes" ? mark("leak_open", n(open)) : lk === "unknown" ? mark("not_checked", "None yet") : rep?.results?.some((x) => x.state === "unreadable") ? mark("unreadable", n(rep.results.filter((x) => x.state === "unreadable").length)) : mark("clear", n(open));
   const head = rep?.state === "running" ? mark("running", `Checking: ${n(rep.repositories_checked)} of ${n(rep.repositories_total)}`) : lk === "yes" ? mark("leak_open", `${n(open)} ${open === 1 ? "leak" : "leaks"} open now`) : lk === "unknown" ? mark("not_checked", "No record yet") : mark("clear", "All clear");
   const rows = repoSort(repos.repositories).slice(0, 5).map((r) => `<li class="row ${r.state}"><span class="who mono">${esc(r.name)}</span>${mark(r.state)}</li>`).join("");
-  document.getElementById("root").innerHTML = `<div class="menubar"><span>Spillproof</span><button class="mitem" aria-label="Spillproof status" aria-expanded="true">${item}</button><span>${APPEAR}Sat 9:30 AM</span></div><div class="stage"><div class="panel" role="dialog" aria-label="Spillproof"><div style="font-weight:600">${head}</div>${rows ? `<ol class="roll compact">${rows}</ol>` : ""}<a class="btn primary" href="../check-all/?state=before-first">Check all now</a></div></div>`;
+  desktop(item, `<div style="font-weight:600">${head}</div>${rows ? `<ol class="roll compact">${rows}</ol>` : ""}<a class="btn primary" href="../check-all/?state=before-first">Check all now</a>`);
 }

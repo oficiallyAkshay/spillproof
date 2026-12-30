@@ -1,12 +1,12 @@
 /* Coverage: a grid of repositories by rules. Each cell says what that rule found in that repository. Every value is a contract field. */
-import { esc, W, mark, n, date, day, dur, age, sample, STATE } from "../../tide/shared/app.js";
+import { esc, W, mark, n, date, day, dur, age, sample, STATE, macFrame, desktop } from "../../tide/shared/app.js";
 import { loadHome, loadRepos, loadRules, loadCheck, loadMenu } from "../data/load.js";
 
 const APPEAR = STATE === "light" || STATE === "dark" ? `<span>Appearance: ${STATE === "dark" ? "Dark" : "Light"}</span>` : "";
-const TABS = [["home", "Home", "../home/"], ["repositories", "Repositories", "../repositories/"], ["rules", "Rules", "../rules/"], ["check-all", "Check all now", "../check-all/"]];
+const TABS = [["home", "Home", "../home/"], ["repositories", "Repositories", "../repositories/"], ["rules", "Rules", "../rules/"]];
 function page(cur, title, end, body, open = 0) {
   const tabs = TABS.map(([id, label, href]) => `<a href="${href}?state=${esc(STATE)}" ${id === cur ? 'aria-current="page"' : ""}>${label}${id === "home" && open ? `<span class="pip" aria-label="${open} open">${n(open)}</span>` : ""}</a>`).join("");
-  document.getElementById("root").innerHTML = `<div class="cv"><header class="cv-bar"><b>Spillproof</b><h1>${esc(title)}</h1><div class="cv-end">${end}${APPEAR}</div></header><nav class="cv-tabs" aria-label="Sections">${tabs}</nav><main class="cv-main">${body}</main></div>`;
+  document.getElementById("root").innerHTML = macFrame(`<div class="cv"><header class="cv-bar"><h1>${esc(title)}</h1><div class="cv-end">${end}${APPEAR}</div></header><nav class="cv-tabs" aria-label="Sections">${tabs}</nav><main class="cv-main">${body}</main></div>`, "Spillproof, coverage");
 }
 const order = { leak_open: 0, unreadable: 1, not_checked: 2, clear: 3 };
 const sorted = (l) => [...l].sort((a, b) => order[a.state] - order[b.state]);
@@ -38,7 +38,7 @@ export async function overview() {
   const banner = lk === "yes" ? `<div class="strip leak">${mark("leak_open", `${n(t.open_now)} ${t.open_now === 1 ? "leak" : "leaks"} open now`)}<span>${esc(st.open_leaks.map((l) => `${l.repository}: ${W.step[l.next_step] ?? l.next_step}`).join(". "))}</span></div>` : lk === "unknown" ? `<div class="strip warn">${mark("not_checked", "No record yet")}<span>Run Check all now to find out.</span></div>` : un.length ? `<div class="strip warn">${mark("unreadable", `No leak found, ${n(un.length)} not read`)}<span class="mono">${esc(un.map((r) => r.name).join(", "))}</span></div>` : `<div class="strip">${mark("clear", "All clear")}<span>No leak is open in any repository.</span></div>`;
   const run = prog ? `<div class="strip info">${mark("running", `A check is running: ${n(prog.repositories_checked)} of ${n(prog.repositories_total)} repositories done`)}</div>` : "";
   page("home", "Home", `<span>Updated ${esc(date(st.generated_at))}</span><a class="btn primary" href="../check-all/?state=before-first">Check all now</a>`,
-    `${run}${banner}<div class="cfs">${fig("Open now", t.open_now, t.open_now ? "leak" : "")}${fig("Repositories checked", t.repositories_checked)}${fig("Runs", t.runs)}${fig("Leaks found", t.leaks_found)}</div><p class="sub">Totals for ${esc(day(st.range.from))} to ${esc(day(st.range.to))}.</p>
+    `${run}${banner}<div class="cfs">${fig("Open now", t.open_now, t.open_now ? "leak" : "")}${fig("Repositories watched", repos.totals.repositories)}${fig("Runs", t.runs)}${fig("Leaks found", t.leaks_found)}${fig("Fixed", t.fixed)}</div><p class="sub">Totals for ${esc(day(st.range.from))} to ${esc(day(st.range.to))}.</p>
     <section><h2>What each rule found in each repository</h2>${grid(repos.repositories, rules.checks)}${key}</section>
     <section><h2>Runs, oldest to newest</h2>${list.length ? tl(list) : `<div class="empty">No runs yet. Run Check all now to start the record.</div>`}<p class="sub">Number: finds in that run. ${n(runs.runs.length)} of ${n(runs.page.total)} runs shown.</p></section>`, t.open_now || 0);
 }
@@ -81,5 +81,5 @@ export async function menuBar() {
   const item = rep?.state === "running" ? mark("running", `${n(rep.repositories_checked)}/${n(rep.repositories_total)}`) : lk === "yes" ? mark("leak_open", n(open)) : lk === "unknown" ? mark("not_checked", "None yet") : rep?.results?.some((x) => x.state === "unreadable") ? mark("unreadable", n(rep.results.filter((x) => x.state === "unreadable").length)) : mark("clear", n(open));
   const head = rep?.state === "running" ? mark("running", `Checking: ${n(rep.repositories_checked)} of ${n(rep.repositories_total)}`) : lk === "yes" ? mark("leak_open", `${n(open)} ${open === 1 ? "leak" : "leaks"} open now`) : lk === "unknown" ? mark("not_checked", "No record yet") : mark("clear", "All clear");
   const tiles = sorted(repos.repositories).map((r) => `<span class="tile" data-s="${r.state}" title="${esc(r.name)}" role="img" aria-label="${esc(r.name + ", " + W.state[r.state])}">${mark(r.state, "")}</span>`).join("");
-  document.getElementById("root").innerHTML = `<div class="menubar"><span>Spillproof</span><button class="mitem" aria-label="Spillproof status" aria-expanded="true">${item}</button><span>${APPEAR}Sat 9:30 AM</span></div><div class="stage"><div class="panel" role="dialog" aria-label="Spillproof"><div style="font-weight:600">${head}</div>${tiles ? `<div class="tiles" aria-label="One square per repository">${tiles}</div><div class="sub">One square per repository, worst first.</div>` : ""}<a class="btn primary" href="../check-all/?state=before-first">Check all now</a></div></div>`;
+  desktop(item, `<div style="font-weight:600">${head}</div>${tiles ? `<div class="tiles" aria-label="One square per repository">${tiles}</div><div class="sub">One square per repository, worst first.</div>` : ""}<a class="btn primary" href="../check-all/?state=before-first">Check all now</a>`);
 }

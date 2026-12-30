@@ -29,10 +29,14 @@ export const STATE = q.get("state") || "";
 document.documentElement.dataset.theme = STATE === "dark" ? "dark" : "light";
 
 const APPEAR = STATE === "light" || STATE === "dark" ? `<span>Appearance: ${STATE === "dark" ? "Dark" : "Light"}</span>` : "";
+/* The window of a Mac app: title bar with the three window buttons, then the content. */
+export const macFrame = (inner, center = "Spillproof") => { document.body.classList.add("has-mac"); return `<div class="mac"><div class="mac-title"><span class="wb" aria-hidden="true"><i data-c="r"></i><i data-c="y"></i><i data-c="g"></i></span><span class="mac-name">${esc(center)}</span></div>${inner}</div>`; };
+/* The menu bar item and its panel, drawn on a desktop. */
+export const desktop = (item, panel) => { document.body.classList.add("has-desk"); document.getElementById("root").innerHTML = `<div class="desk"><div class="menubar"><span class="ap" aria-hidden="true"></span><b>Spillproof</b><span class="mn">File</span><span class="mn">Edit</span><span class="mn">View</span><span class="sp"></span><button class="mitem" aria-label="Spillproof status" aria-expanded="true">${item}</button><span>${APPEAR}Sat 9:30 AM</span></div><div class="stage"><div class="panel" role="dialog" aria-label="Spillproof"><i class="arrow" aria-hidden="true"></i>${panel}</div></div></div>`; };
 export function shell(screen, title, badge, endHtml, body) {
   const nav = (id, label, href) => `<a href="${href}?state=${esc(STATE)}" ${screen === id ? 'aria-current="page"' : ""}>${label}${id === "home" && badge ? `<span class="badge" aria-label="${badge} open">${badge}</span>` : ""}</a>`;
-  document.getElementById("root").innerHTML = `<div class="app"><nav class="side" aria-label="Sections"><h3>Watch</h3>${nav("home", "Home", "../home/")}${nav("repositories", "Repositories", "../repositories/")}${nav("rules", "Rules", "../rules/")}<h3>Check</h3>${nav("check-all", "Check all now", "../check-all/")}</nav>
-  <div class="main"><header class="bar"><h1>${esc(title)}</h1><div class="end">${endHtml}${APPEAR}</div></header><main class="content">${body}</main></div></div>`;
+  document.getElementById("root").innerHTML = macFrame(`<div class="app"><nav class="side" aria-label="Sections"><h3>Watch</h3>${nav("home", "Home", "../home/")}${nav("repositories", "Repositories", "../repositories/")}${nav("rules", "Rules", "../rules/")}<h3>Check</h3>${nav("check-all", "Check all now", "../check-all/")}</nav>
+  <div class="main"><header class="bar"><h1>${esc(title)}</h1><div class="end">${endHtml}${APPEAR}</div></header><main class="content">${body}</main></div></div>`);
   installTips();
   document.querySelectorAll("table").forEach((t) => { const h = [...t.querySelectorAll("thead th")].map((x) => x.textContent); t.querySelectorAll("tbody tr").forEach((r) => [...r.children].forEach((c, i) => c.setAttribute("data-l", h[i] ?? ""))); });
 }
@@ -48,26 +52,26 @@ const fig = (label, v, note, o = {}) => `<div class="fig ${o.lead ? "lead" : ""}
 const leakRow = (l) => `<div class="leak" role="listitem"><span class="mono">${esc(l.repository)}</span><span>${esc(W.kind[l.kind] ?? l.kind)} <span class="age">open ${esc(age(l.age_ms))}</span></span><span class="step">${esc(W.step[l.next_step] ?? l.next_step)}</span></div>`;
 
 /* ---- the Tide chart: one time axis, one mark per run ---- */
-function chart(runs, range) {
+const y0n = () => Math.sign(0);
+function chart(runs) {
   if (!runs.length) return `<div class="empty">No runs in this range yet.</div>`;
-  const phone = innerWidth <= 720, W_ = phone ? 360 : 900, H = 220, L = 40, R = 16, T = 24, B = 36, NT = phone ? 4 : 8;
-  const t0 = Date.parse(range.from), t1 = Date.parse(range.to);
+  const phone = innerWidth <= 720, N = runs.length, W_ = phone ? 360 : 900, H = 240, L = 36, R = 12, T = 28, B = 48;
+  const base = Math.min(...runs.map((r) => r.finds.total ?? 0), y0n()), slot = (W_ - L - R) / N, bw = Math.min(56, slot * 0.6);
   const max = Math.max(1, ...runs.map((r) => r.finds.total ?? 0));
-  const x = (iso) => L + ((Date.parse(iso) - t0) / (t1 - t0)) * (W_ - L - R);
   const y = (v) => H - B - (v / max) * (H - B - T);
-  const ticks = Array.from({ length: NT }, (_, i) => new Date(t0 + ((t1 - t0) * i) / (NT - 1)).toISOString());
-  const marks = runs.map((r) => {
-    const cx = x(r.started_at), v = r.finds.total ?? 0, cy = y(v), o = r.outcome;
+  const every = Math.ceil(N / (phone ? 5 : 12));
+  const cols = runs.map((r, i) => {
+    const cx = L + slot * (i + 0.5), v = r.finds.total ?? 0, o = r.outcome, y0 = y(0);
     const tip = `<b>${esc(date(r.started_at))}</b><br>${esc(W.outcome[o])}, ${esc(W.scope[r.scope])}<br>Repositories: ${n(r.repositories_checked.value)}<br>Finds: ${n(r.finds.total)}`;
-    const shape = o === "leaks_found" ? `<line x1="${cx}" x2="${cx}" y1="${y(0)}" y2="${cy}" stroke="var(--leak)" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="5" fill="var(--leak)"/><text x="${cx}" y="${cy - 10}" text-anchor="middle">${n(r.finds.total)}</text>`
-      : o === "running" ? `<circle cx="${cx}" cy="${y(0)}" r="5" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3 2"/>`
-      : o === "failed" ? `<path d="M${cx - 4} ${y(0) - 4}l8 8M${cx + 4} ${y(0) - 4}l-8 8" stroke="var(--leak)" stroke-width="2"/>`
-      : o === "stopped" ? `<rect x="${cx - 4}" y="${y(0) - 4}" width="8" height="8" fill="none" stroke="var(--text-2)" stroke-width="2"/>`
-      : `<circle cx="${cx}" cy="${y(0)}" r="5" fill="var(--accent)"/>`;
-    return `<g tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(date(r.started_at) + ", " + W.outcome[o] + ", " + n(r.finds.total) + " finds")}">${shape}<circle class="halo" cx="${cx}" cy="${o === "leaks_found" ? cy : y(0)}" r="16" fill="transparent"/></g>`;
+    const bar = o === "leaks_found" ? `<rect x="${cx - bw / 2}" y="${y(v)}" width="${bw}" height="${y0 - y(v)}" rx="3" fill="var(--leak)"/><text x="${cx}" y="${y(v) - 6}" text-anchor="middle">${n(v)}</text>`
+      : o === "running" ? `<rect x="${cx - bw / 2}" y="${y0 - 28}" width="${bw}" height="28" rx="3" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 3"/>`
+      : o === "failed" ? `<rect x="${cx - bw / 2}" y="${y0 - 28}" width="${bw}" height="28" rx="3" fill="none" stroke="var(--leak)" stroke-width="2"/><path d="M${cx - 6} ${y0 - 20}l12 12M${cx + 6} ${y0 - 20}l-12 12" stroke="var(--leak)" stroke-width="2"/>`
+      : `<rect x="${cx - bw / 2}" y="${y0 - 6}" width="${bw}" height="6" rx="2" fill="var(--ok)"/><text x="${cx}" y="${y0 - 12}" text-anchor="middle">${n(v)}</text>`;
+    const lab = i % every === 0 || i === N - 1 ? `<text x="${cx}" y="${H - 28}" text-anchor="middle">${esc(day(r.started_at))}</text>` : "";
+    return `<g tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(date(r.started_at) + ", " + W.outcome[o] + ", " + n(r.finds.total) + " finds")}">${bar}${lab}<rect class="halo" x="${cx - slot / 2}" y="${T}" width="${slot}" height="${H - B - T}" fill="transparent"/></g>`;
   }).join("");
-  return `<div class="wrap"><svg class="chart" viewBox="0 0 ${W_} ${H}" role="img" aria-label="Runs over time; leak runs rise as a red stem with their count"><line class="grid" x1="${L}" x2="${W_ - R}" y1="${y(0)}" y2="${y(0)}"/><line class="grid" x1="${L}" x2="${W_ - R}" y1="${y(max)}" y2="${y(max)}"/><text x="${L - 8}" y="${y(0) + 4}" text-anchor="end">${n(y(0) - y(0))}</text><text x="${L - 8}" y="${y(max) + 4}" text-anchor="end">${max}</text>${ticks.map((t, i) => `<text x="${x(t)}" y="${H - 12}" text-anchor="${i === 0 ? "start" : i === NT - 1 ? "end" : "middle"}">${esc(day(t))}</text>`).join("")}${marks}</svg></div>
-  <div class="legend"><span>Finds per run (axis at left). Red stem: leaks found. Filled dot: clear. Dashed ring: running. Cross: failed. Square: stopped.</span></div>`;
+  return `<div class="wrap"><svg class="chart" viewBox="0 0 ${W_} ${H}" role="img" aria-label="One column per run, oldest at left; the height is the finds in that run"><line class="grid" x1="${L}" x2="${W_ - R}" y1="${y(0)}" y2="${y(0)}"/><line class="grid" x1="${L}" x2="${W_ - R}" y1="${y(max)}" y2="${y(max)}"/><text x="${L - 6}" y="${y(0) + 4}" text-anchor="end">${base}</text><text x="${L - 6}" y="${y(max) + 4}" text-anchor="end">${max}</text>${cols}<text x="${L}" y="${H - 6}">Oldest run</text><text x="${W_ - R}" y="${H - 6}" text-anchor="end">Newest run</text></svg></div>
+  <div class="legend"><span>One column per run, oldest to newest. Height: finds in that run. Red: leaks found. Green: clear. Dashed: running. Crossed: failed.</span></div>`;
 }
 
 const S_HOME = { full: ["full", "full"], thin: ["thin", "thin"], empty: ["empty", "empty"], "all-clear": ["all-clear", "all-clear"], "leak-open": ["leak-open", "leak-open"], "no-record": ["no-record", "empty"], "unread-repo": ["all-clear", "all-clear"], "check-running": ["full", "full"], light: ["full", "full"], dark: ["full", "full"] };
@@ -75,6 +79,7 @@ const S_HOME = { full: ["full", "full"], thin: ["thin", "thin"], empty: ["empty"
 export async function overview() {
   const [sn, rn] = S_HOME[STATE] ?? S_HOME.full;
   const [st, runs] = await Promise.all([sample("status", sn), sample("runs", rn)]);
+  const rp = await sample("repositories", S_REPO[STATE] ?? "full");
   const repos = STATE === "unread-repo" ? await sample("repositories", "unreadable-repo") : null;
   const prog = STATE === "check-running" ? await sample("report", "no-record") : null;
   const t = st.totals, open = st.open_leaks, lk = st.leaking_now.state;
@@ -88,14 +93,14 @@ export async function overview() {
   else banner = `<section class="banner"><div class="body"><div class="t">${mark("clear", "All clear")}</div><div class="sub">No leak is open in any repository you watch.</div></div></section>`;
   const progLine = prog ? `<div class="num">${n(prog.repositories_checked)} of ${n(prog.repositories_total)} repositories done</div><div class="bar-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${prog.repositories_total}" aria-valuenow="${prog.repositories_checked}"><i style="width:${(prog.repositories_checked / prog.repositories_total) * 100}%"></i></div>` : "";
   const runBanner = running ? `<section class="banner info"><div class="body"><div class="t">${mark("running", "A check is running")}</div><div class="sub">Started ${esc(date(runList.find((r) => r.outcome === "running").started_at))}.</div>${progLine}</div></section>` : "";
-  const figs = `<div class="figs">${fig("Open now", t.open_now, "Leaks still open", { lead: true, tone: t.open_now ? "leak" : "" })}${fig("Repositories checked", t.repositories_checked, "In this range")}${fig("Runs", t.runs, "In this range")}${fig("Leaks found", t.leaks_found, "In this range")}</div><div class="sub">${t.runs == null ? esc(W.why[t.unknown_reason] ?? "") : `Totals for ${esc(day(st.range.from))} to ${esc(day(st.range.to))}.`}</div>`;
+  const figs = `<div class="figs">${fig("Open now", t.open_now, "Leaks still open", { lead: true, tone: t.open_now ? "leak" : "" })}${fig("Repositories watched", rp.totals.repositories, "Spillproof reads each one")}${fig("Runs", t.runs, "In this range")}${fig("Leaks found", t.leaks_found, "In this range")}${fig("Fixed", t.fixed, "Leaks closed in this range")}</div><div class="sub">${t.runs == null ? esc(W.why[t.unknown_reason] ?? "") : `Totals for ${esc(day(st.range.from))} to ${esc(day(st.range.to))}.`}</div>`;
   const max = Math.max(1, ...t.by_kind.map((k) => k.count));
   const kinds = t.by_kind.length ? `<div class="kinds">${t.by_kind.map((k) => `<span>${esc(W.kind[k.kind] ?? k.kind)}</span><span class="tr"><div class="b" style="width:${(k.count / max) * 100}%"></div></span><span class="num">${n(k.count)}</span>`).join("")}</div>` : `<div class="empty">${t.leaks_found === 0 ? "Nothing was found in this range." : "No finds to show."}</div>`;
   const rows = [...runs.runs].map((r) => `<tr class="${r.outcome === "leaks_found" ? "lk" : ""}"><td>${esc(date(r.started_at))}</td><td>${esc(W.scope[r.scope])}</td><td>${mark(r.outcome === "leaks_found" ? "leak_open" : r.outcome === "clear" ? "clear" : r.outcome === "failed" ? "failed" : r.outcome === "running" ? "running" : "not_checked", W.outcome[r.outcome])}</td><td class="r num">${n(r.repositories_checked.value)}</td><td class="r num">${n(r.finds.total)}</td><td class="r num">${esc(r.duration_ms.value == null ? W.why[r.duration_ms.unknown_reason] : dur(r.duration_ms.value))}</td></tr>`).join("");
   const hist = runs.runs.length ? `<div class="wrap"><table><thead><tr><th>Started</th><th>Covered</th><th>Result</th><th class="r">Repositories</th><th class="r">Found</th><th class="r">Took</th></tr></thead><tbody>${rows}</tbody></table></div><div class="sub">Showing ${n(runs.runs.length)} of ${n(runs.page.total)} runs.</div>` : `<div class="empty">No runs yet. Run Check all now to start the record.</div>`;
   const btn = running ? `<span class="btn primary" aria-disabled="true">${mark("running", "Checking")}</span>` : `<a class="btn primary" href="../check-all/?state=before-first">Check all now</a>`;
   shell("home", "Home", t.open_now || 0, `<span>Updated ${esc(date(st.generated_at))}</span>${btn}`,
-    `${runBanner}${banner}<section aria-label="Totals">${figs}</section><section><div class="head"><h2>Runs and finds over time</h2></div>${chart(runList, st.range)}</section><section><div class="head"><h2>What was found</h2><span class="sub">By kind, same range</span></div>${kinds}</section><section><h2>Run history</h2>${hist}</section>`);
+    `${runBanner}${banner}<section aria-label="Totals">${figs}</section><section><div class="head"><h2>Runs and finds over time</h2></div>${chart(runList)}</section><section><div class="head"><h2>What was found</h2><span class="sub">By kind, same range</span></div>${kinds}</section><section><h2>Run history</h2>${hist}</section>`);
 }
 
 const S_REPO = { full: "full", thin: "thin", empty: "empty", "all-clear": "all-clear", "leak-open": "leak-open", "no-record": "no-record", "unread-repo": "unreadable-repo", "check-running": "full", light: "full", dark: "full" };
@@ -153,5 +158,5 @@ export async function menuBar() {
   else if (lk === "unknown") { item = mark("not_checked", "No record yet"); panel = `<div style="font-weight:600">${mark("not_checked", "No record yet")}</div><div>Run a check to start the record.</div><a class="btn primary" href="../check-all/?state=before-first">Check all now</a>`; }
   else if (unread.length) { item = mark("unreadable", n(unread.length)); panel = `<div style="font-weight:600">${mark("clear", "All clear")}</div><div class="banner warn" style="padding:8px"><span class="mono">${esc(unread.map((x) => x.repository).join(", "))}</span>&nbsp;was not read. Make it readable, then check again.</div><a class="btn primary" href="../check-all/?state=running">Check again</a>`; }
   else { item = mark("clear", n(open)); panel = `<div style="font-weight:600">${mark("clear", "All clear")}</div><div class="sub">Checked ${n(st.totals.repositories_checked)} repositories in this range.</div><a class="btn primary" href="../check-all/?state=before-first">Check all now</a>`; }
-  document.getElementById("root").innerHTML = `<div class="menubar"><span>Spillproof</span><button class="mitem" aria-label="Spillproof status" aria-expanded="true">${item}</button><span>${APPEAR}Sat 9:30 AM</span></div><div class="stage"><div class="panel" role="dialog" aria-label="Spillproof">${panel}</div></div>`;
+  desktop(item, panel);
 }

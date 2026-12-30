@@ -28,3 +28,13 @@ test("no number is typed into the page as data", () => {
   assert.equal(typed.length, 0, "a digit sits between tags");
   assert.ok(!/\b(open_now|leaks_found)\s*[:=]\s*\d/.test(body), "a total is assigned a number");
 });
+
+test('the fixed total is a contract field, null with a reason when there is no record', () => {
+  for (const f of ['all-clear', 'empty', 'full', 'leak-open', 'no-record', 'thin']) {
+    const d = JSON.parse(readFileSync(new URL(`../contract/samples/status/${f}.json`, import.meta.url), 'utf8'));
+    assert.ok('fixed' in d.totals, f);
+    assert.equal(d.totals.fixed === null, d.totals.unknown_reason !== null, f);
+  }
+  const ids = JSON.parse(readFileSync(new URL('../contract/facts.json', import.meta.url), 'utf8')).facts.map((x) => x.id);
+  assert.ok(ids.includes('home.status.totals.fixed') && ids.includes('home.repositories.totals.repositories'));
+});

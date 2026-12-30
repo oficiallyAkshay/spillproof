@@ -23,26 +23,28 @@
       "oneOf": [
         {
           "type": "object",
-          "required": ["runs", "repositories_checked", "leaks_found", "open_now", "by_kind", "unknown_reason"],
+          "required": ["runs", "repositories_checked", "leaks_found", "open_now", "fixed", "by_kind", "unknown_reason"],
           "additionalProperties": false,
           "properties": {
             "runs": { "$ref": "common.schema.json#/$defs/count" },
             "repositories_checked": { "$ref": "common.schema.json#/$defs/count" },
             "leaks_found": { "$ref": "common.schema.json#/$defs/count" },
             "open_now": { "$ref": "common.schema.json#/$defs/count" },
+            "fixed": { "$ref": "common.schema.json#/$defs/count" },
             "by_kind": { "$ref": "common.schema.json#/$defs/kind_counts" },
             "unknown_reason": { "const": null }
           }
         },
         {
           "type": "object",
-          "required": ["runs", "repositories_checked", "leaks_found", "open_now", "by_kind", "unknown_reason"],
+          "required": ["runs", "repositories_checked", "leaks_found", "open_now", "fixed", "by_kind", "unknown_reason"],
           "additionalProperties": false,
           "properties": {
             "runs": { "const": null },
             "repositories_checked": { "const": null },
             "leaks_found": { "const": null },
             "open_now": { "const": null },
+            "fixed": { "const": null },
             "by_kind": { "type": "array", "maxItems": 0 },
             "unknown_reason": { "$ref": "common.schema.json#/$defs/unknown_reason" }
           }

@@ -4,7 +4,7 @@
 .cv-tabs{display:flex;gap:0;padding:0 var(--sp-5);border-bottom:1px solid var(--line);overflow-x:auto}.cv-tabs a{display:inline-flex;align-items:center;gap:var(--sp-1);min-height:44px;padding:0 var(--sp-4);text-decoration:none;border-bottom:3px solid transparent;white-space:nowrap}
 .cv-tabs a[aria-current=page]{border-bottom-color:var(--accent);font-weight:600}
 .pip{min-width:20px;padding:0 6px;border-radius:10px;background:#a81d15;color:#fff;font-size:var(--fs-cap);line-height:20px;text-align:center}
-.cv-main{padding:var(--sp-6) var(--sp-5) var(--sp-10);display:flex;flex-direction:column;gap:var(--sp-6);max-width:1100px}
+.cv-main{padding:var(--sp-6) var(--sp-5) var(--sp-10);display:flex;flex-direction:column;gap:var(--sp-6);max-width:1240px;margin:0 auto;width:100%}
 .strip{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4);align-items:center;padding:var(--sp-3) var(--sp-4);border-left:4px solid var(--ok);background:var(--bg-raised)}
 .strip.leak{border-color:var(--leak);background:var(--leak-bg)}.strip.warn{border-color:var(--warn);background:var(--warn-bg)}.strip.info{border-color:var(--accent);background:var(--accent-bg)}
 .cfs{display:flex;flex-wrap:wrap;gap:var(--sp-3) var(--sp-8)}.cf{display:flex;flex-direction:column}.cf b{font-size:var(--fs-fig);line-height:1.15}.cf span{font-size:var(--fs-cap);color:var(--text-2)}.cf[data-t=leak] b{color:var(--leak)}
@@ -31,3 +31,6 @@
 .cov tbody th small,.cov tbody th small .mark{font-size:var(--fs-cap)}
 .cv-tabs{flex-wrap:wrap}
 @media(max-width:720px){.cov{display:table}.cov thead{display:table-header-group;position:static}.cov tbody{display:table-row-group}.cov tr{display:table-row;padding:0;border:0}.cov td,.cov th{display:table-cell}.cov td::before{content:none}.cov td{padding:0;text-align:center;border-top:1px solid var(--line)}.cov tr.leak_open,.cov tr.unreadable{border:0;padding:0}.cov tbody th{box-shadow:none;border-top:1px solid var(--line)}.cov tr.leak_open th{box-shadow:inset 4px 0 var(--leak)}.cov tr.unreadable th{box-shadow:inset 4px 0 var(--warn)}.cv-tabs a{padding:0 var(--sp-3)}}
+
+@media(min-width:900px){.gridwrap{width:100%}.cov{width:100%}.cov thead th{min-width:96px}.cov thead th.corner{min-width:220px}.tl{gap:var(--sp-1) var(--sp-8)}}
+.cv{min-width:0}

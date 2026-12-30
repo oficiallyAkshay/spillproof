@@ -1,5 +1,5 @@
 /* Roll call: tabs on top, one centred column, rows read like a register. Uses the colour tokens of the base style. */
-.rc-top{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-5);padding:var(--sp-3) var(--sp-5);border-bottom:2px solid var(--text);background:var(--bg)}
+.rc-top{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-5);padding:var(--sp-2) var(--sp-5);border-bottom:1px solid var(--line);background:var(--bg-side)}.rc-top nav{margin:0 auto}.rc-top>span{margin-left:0}
 .rc-top b{font-size:var(--fs-title)}.rc-top nav{display:flex;flex-wrap:wrap;gap:var(--sp-1)}.rc-top nav a{display:inline-flex;align-items:center;gap:var(--sp-1);min-height:var(--tap);padding:0 var(--sp-3);border-radius:var(--radius);text-decoration:none}
 .rc-top nav a[aria-current=page]{background:var(--text);color:var(--bg);font-weight:600}.rc-top>span{margin-left:auto;color:var(--text-2);font-size:var(--fs-cap)}
 .pip{min-width:20px;padding:0 6px;border-radius:10px;background:#a81d15;color:#fff;font-size:var(--fs-cap);line-height:20px;text-align:center}

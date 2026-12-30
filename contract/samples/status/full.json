@@ -14,6 +14,7 @@
     "repositories_checked": 56,
     "leaks_found": 5,
     "open_now": 2,
+    "fixed": 2,
     "by_kind": [
       {
         "kind": "key",

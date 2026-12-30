@@ -85,14 +85,14 @@ function status(rec, o, now) {
   const from = o.from === undefined ? to - 7 * DAY : time(o.from);
   if (from > to) throw new Refusal('range_invalid');
   const base = { contract_version: VERSION, generated_at: iso(now), skipped_lines: rec.skipped, range: { from: iso(from), to: iso(to) } };
-  if (!rec.entries.length) return { ...base, totals: { runs: null, repositories_checked: null, leaks_found: null, open_now: null, by_kind: [], unknown_reason: 'no_record' }, leaking_now: { state: 'unknown', unknown_reason: 'no_record' }, open_leaks: [] };
+  if (!rec.entries.length) return { ...base, totals: { runs: null, repositories_checked: null, leaks_found: null, open_now: null, fixed: null, by_kind: [], unknown_reason: 'no_record' }, leaking_now: { state: 'unknown', unknown_reason: 'no_record' }, open_leaks: [] };
   const inRange = rec.entries.filter((e) => e.t >= from && e.t <= to);
   const found = inRange.flatMap((e) => e.finds.filter((f) => f.state === 'new').map((f) => kindOf(f.rule)));
   const open = [...openFinds(rec.entries).values()].map((f) => ({ repository: repoName(f.repository), kind: kindOf(f.rule), age_ms: Math.max(0, now - Date.parse(f.since)) }))
     .sort((a, b) => b.age_ms - a.age_ms).map((f) => ({ ...f, next_step: nextStep(f.kind) }));
   return {
     ...base,
-    totals: { runs: inRange.length, repositories_checked: new Set(inRange.map((e) => repoName(e.repository))).size, leaks_found: found.length, open_now: open.length, by_kind: byKind(found), unknown_reason: null },
+    totals: { runs: inRange.length, repositories_checked: new Set(inRange.map((e) => repoName(e.repository))).size, leaks_found: found.length, open_now: open.length, fixed: inRange.reduce((s, e) => s + e.finds.filter((f) => f.state === 'fixed').length, 0), by_kind: byKind(found), unknown_reason: null },
     leaking_now: { state: open.length ? 'yes' : 'no', unknown_reason: null },
     open_leaks: open,
   };

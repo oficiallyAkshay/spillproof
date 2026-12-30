@@ -55,4 +55,21 @@ tr.lk td:first-child{box-shadow:inset 3px 0 var(--leak)}tr.un td:first-child{box
 .btn.primary .mark{color:inherit}
 .panel .leak{grid-template-columns:minmax(0,1fr)}
 
-@media(max-width:720px){table,tbody,tr,td{display:block}thead{position:absolute;left:-9999px}tr{padding:var(--sp-3) 0;border-bottom:1px solid var(--line)}td{border:0;padding:var(--sp-1) 0;display:flex;justify-content:space-between;gap:var(--sp-3);text-align:right}td::before{content:attr(data-l);color:var(--text-2);font-size:var(--fs-cap);text-align:left}td.r{text-align:right}tr.lk{border-left:3px solid var(--leak);padding-left:var(--sp-3)}tr.un{border-left:3px solid var(--warn);padding-left:var(--sp-3)}tr.lk td:first-child,tr.un td:first-child{box-shadow:none}}
+@media(max-width:720px){table,tbody,tr,td{display:block}thead{position:absolute;left:-9999px}tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-1) var(--sp-3);padding:var(--sp-3) 0;border-bottom:1px solid var(--line)}td{border:0;padding:0;display:flex;flex-direction:column;gap:2px;text-align:left}td::before{content:attr(data-l);color:var(--text-2);font-size:var(--fs-cap)}td:first-child{grid-column:1/-1;font-weight:600}td:first-child::before{content:none}td.r{text-align:left}tr.lk{border-left:3px solid var(--leak);padding-left:var(--sp-3)}tr.un{border-left:3px solid var(--warn);padding-left:var(--sp-3)}tr.lk td:first-child,tr.un td:first-child{box-shadow:none}}
+/* the window of a Mac app, and the desktop under the menu bar item */
+body.has-mac{background:linear-gradient(135deg,#5b7fc4,#9a86c9 55%,#d99a96)}
+.mac{max-width:1440px;margin:var(--sp-6) auto;border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.25),0 24px 60px rgba(0,0,0,.35)}
+.mac-title{position:relative;display:flex;align-items:center;justify-content:center;height:28px;background:var(--bg-side);border-bottom:1px solid var(--line);font-size:var(--fs-cap);color:var(--text-2)}
+.wb{position:absolute;left:12px;display:flex;gap:8px}.wb i{width:12px;height:12px;border-radius:50%;display:block}.wb i[data-c=r]{background:#ff5f57}.wb i[data-c=y]{background:#febc2e}.wb i[data-c=g]{background:#28c840}
+.mac .app{min-height:calc(100vh - var(--sp-6) * 2 - 28px)}.mac .side{padding-top:var(--sp-3)}
+.mac .btn{border-radius:6px;min-height:28px;font-size:13px}
+body.has-desk{background:#5b7fc4}.desk{min-height:100vh;background:linear-gradient(135deg,#5b7fc4,#9a86c9 55%,#d99a96)}
+.desk .menubar{background:rgba(255,255,255,.72);border-bottom:0;color:#1c1c1e;height:28px;gap:var(--sp-4);justify-content:flex-start;font-size:13px}
+.desk .menubar .sp{flex:1}.desk .menubar .ap{width:12px;height:14px;border-radius:50% 50% 45% 45%;background:#1c1c1e}.desk .menubar .mn{color:#1c1c1e}
+.desk .mitem{background:rgba(255,255,255,.9);color:#1c1c1e}.desk .menubar .mark{color:inherit}
+.desk .menubar .mark[data-s=leak_open],.desk .menubar .mark[data-s=failed]{color:var(--leak)}
+.desk .stage{padding:6px var(--sp-4) var(--sp-8);min-height:520px}
+.desk .panel{position:relative;margin:var(--sp-2) 120px 0 auto;font-size:13px}
+.desk .panel .arrow{position:absolute;top:-7px;right:36px;width:12px;height:12px;background:var(--bg-raised);border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
+.desk .panel .btn{border-radius:6px;min-height:28px;font-size:13px}
+@media(max-width:720px){.mac{margin:0;border-radius:0;box-shadow:none}.desk .panel{margin-right:0;width:auto}.desk .menubar .mn{display:none}.mac .app{min-height:calc(100vh - 28px)}}
