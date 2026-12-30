@@ -30,4 +30,4 @@ The job `app-alone` runs on macOS. Its steps, named for the card:
 - `app-alone-builds`: `swift build`.
 - `app-alone-tests`: `swift test`, on the samples.
 
-The job `app-meets-engine` runs on macOS too, with the engine in place: its step `app-meets-engine` runs `EngineMeetsEngineTests` against `bin/spillproof.mjs --engine` on a record seeded by `scripts/engine-record.mjs`, and its step `command-line` holds `contract/commands.json` to the engine.
+The job `app-meets-engine` runs on macOS too, with the engine in place: its step `app-meets-engine` runs `EngineMeetsEngineTests` against the real `spillproof --engine` command on a record seeded by `scripts/engine-record.mjs`, and its step `command-line` holds `contract/commands.json` to the engine.
