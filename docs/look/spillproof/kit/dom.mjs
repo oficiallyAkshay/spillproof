@@ -45,7 +45,7 @@ export const reasonText = (f) => w(REASON, f.reason);
 async function getJson(kind, file) {
   const bases = [new URL("../../../../contract/samples/", import.meta.url), new URL("../../contract/samples/", import.meta.url)];
   for (const b of bases) {
-    try { const r = await fetch(new URL(kind + "/" + file + ".json", b)); if (r.ok) return await r.json(); } catch (e) { /* next */ }
+    try { const x = new XMLHttpRequest(); x.open("GET", new URL(kind + "/" + file + ".json", b), false); x.send(); if (x.status === 200) return JSON.parse(x.responseText); } catch (e) { /* next */ }
   }
   return null;
 }
