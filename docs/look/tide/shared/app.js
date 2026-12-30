@@ -25,7 +25,8 @@ const unk = (o, fallback = "Not known") => (o?.value != null ? o.value : null) ?
 
 const q = new URLSearchParams(location.search);
 export const STATE = q.get("state") || "";
-if (STATE === "light" || STATE === "dark") document.documentElement.dataset.theme = STATE;
+/* every state is drawn in light unless its name is dark, so the system colour setting never makes two states the same */
+document.documentElement.dataset.theme = STATE === "dark" ? "dark" : "light";
 
 export function shell(screen, title, badge, endHtml, body) {
   const nav = (id, label, href) => `<a href="${href}?state=${esc(STATE)}" ${screen === id ? 'aria-current="page"' : ""}>${label}${id === "home" && badge ? `<span class="badge" aria-label="${badge} open">${badge}</span>` : ""}</a>`;
@@ -73,6 +74,7 @@ export async function overview() {
   const [sn, rn] = S_HOME[STATE] ?? S_HOME.full;
   const [st, runs] = await Promise.all([sample("status", sn), sample("runs", rn)]);
   const repos = STATE === "unread-repo" ? await sample("repositories", "unreadable-repo") : null;
+  const prog = STATE === "check-running" ? await sample("report", "no-record") : null;
   const t = st.totals, open = st.open_leaks, lk = st.leaking_now.state;
   const runList = [...runs.runs].sort((a, b) => a.started_at.localeCompare(b.started_at));
   const running = runList.some((r) => r.outcome === "running");
@@ -82,7 +84,8 @@ export async function overview() {
   else if (lk === "unknown") banner = `<section class="banner warn"><div class="body"><div class="t">${mark("not_checked", "Not known")}</div><div>${esc(W.why[st.leaking_now.unknown_reason] ?? "")}. Run Check all now to find out.</div></div><a class="btn primary" href="../check-all/?state=before-first">Check all now</a></section>`;
   else if (unread.length) banner = `<section class="banner warn"><div class="body"><div class="t">${mark("unreadable", `No leak in what was read, ${n(unread.length)} not read`)}</div><div class="mono">${esc(unread.map((r) => r.name).join(", "))} could not be read. Make it readable, then check again.</div></div></section>`;
   else banner = `<section class="banner"><div class="body"><div class="t">${mark("clear", "All clear")}</div><div class="sub">No leak is open in any repository you watch.</div></div></section>`;
-  const runBanner = running ? `<section class="banner info"><div class="body"><div class="t">${mark("running", "A check is running")}</div><div class="sub">Started ${esc(date(runList.find((r) => r.outcome === "running").started_at))}.</div></div></section>` : "";
+  const progLine = prog ? `<div class="num">${n(prog.repositories_checked)} of ${n(prog.repositories_total)} repositories done</div><div class="bar-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${prog.repositories_total}" aria-valuenow="${prog.repositories_checked}"><i style="width:${(prog.repositories_checked / prog.repositories_total) * 100}%"></i></div>` : "";
+  const runBanner = running ? `<section class="banner info"><div class="body"><div class="t">${mark("running", "A check is running")}</div><div class="sub">Started ${esc(date(runList.find((r) => r.outcome === "running").started_at))}.</div>${progLine}</div></section>` : "";
   const figs = `<div class="figs">${fig("Open now", t.open_now, "Leaks still open", { lead: true, tone: t.open_now ? "leak" : "" })}${fig("Repositories checked", t.repositories_checked, "In this range")}${fig("Runs", t.runs, "In this range")}${fig("Leaks found", t.leaks_found, "In this range")}</div><div class="sub">${t.runs == null ? esc(W.why[t.unknown_reason] ?? "") : `Totals for ${esc(day(st.range.from))} to ${esc(day(st.range.to))}.`}</div>`;
   const max = Math.max(1, ...t.by_kind.map((k) => k.count));
   const kinds = t.by_kind.length ? `<div class="kinds">${t.by_kind.map((k) => `<span>${esc(W.kind[k.kind] ?? k.kind)}</span><span class="tr"><div class="b" style="width:${(k.count / max) * 100}%"></div></span><span class="num">${n(k.count)}</span>`).join("")}</div>` : `<div class="empty">${t.leaks_found === 0 ? "Nothing was found in this range." : "No finds to show."}</div>`;
