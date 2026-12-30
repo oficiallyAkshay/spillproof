@@ -1,0 +1,76 @@
+/* Focus: one thing at a time. Own layout; tokens come from ../shared/base.css. */
+.body { padding: 24px 32px 40px; flex: 1; }
+.f-page { max-width: 760px; }
+.f-lead { font-size: 22px; line-height: 1.2; font-weight: 650; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.f-lead.plain { font-size: 20px; }
+.f-lead.leak { color: var(--leak); } .f-lead.clear { color: var(--ok); } .f-lead.partial { color: var(--warn); } .f-lead.unknown, .f-lead.empty { color: var(--ink2); }
+.f-big { font-size: 20px; color: var(--ink2); max-width: 40ch; margin-top: 26px; }
+.f-facts { display: flex; flex-wrap: wrap; gap: 4px 24px; color: var(--ink2); margin: 4px 0 0; }
+.f-facts b { color: var(--ink); font-weight: 600; }
+.f-block { margin-top: 28px; }
+.f-block h2 { font-size: 13px; font-weight: 600; color: var(--ink2); margin-bottom: 10px; }
+.zone { font-weight: 400; margin-left: 8px; }
+.link { background: none; border: 0; padding: 0; color: var(--focus); font-weight: 600; text-align: left; overflow-wrap: anywhere; min-height: 24px; }
+.link:hover { text-decoration: underline; }
+.next { color: var(--leak); font-weight: 600; }
+.f-cover, .f-report { margin-top: 10px; }
+.f-watch { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.f-watch li { display: flex; align-items: center; gap: 8px; }
+.lead-icon { display: inline-flex; width: 20px; height: 20px; flex: none; } .lead-icon svg { width: 100%; height: 100%; }
+.check { display: flex; align-items: center; gap: 10px; } .spacer { flex: 1; }
+@media (max-width: 760px) { .body { padding: 16px 14px 28px; } .window { max-height: none; } }
+
+/* now: one thing, large */
+.f-now { margin-top: 20px; padding: 18px 20px 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--raised); display: grid; gap: 8px; border-left: 5px solid var(--line2); }
+.f-now.leak { border-left-color: var(--leak); } .f-now.warn { border-left-color: var(--warn); } .f-now.calm { border-left-color: var(--ok); }
+.f-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+.f-k { font-size: 12px; font-weight: 600; color: var(--ink2); }
+.f-pick { display: flex; gap: 0; border: 1px solid var(--line2); border-radius: 7px; overflow: hidden; flex-wrap: wrap; }
+.f-pick button, .f-sw button { background: var(--win); border: 0; padding: 4px 12px; min-height: 28px; color: var(--ink); }
+.f-pick button + button, .f-sw button + button { border-left: 1px solid var(--line2); }
+.f-pick button[aria-pressed="true"], .f-sw button[aria-pressed="true"] { background: var(--btn); color: #fff; }
+.f-repo { font-size: 26px; line-height: 1.15; font-weight: 650; letter-spacing: -.02em; margin: 2px 0 0; } .f-repo .link { font-size: inherit; font-weight: inherit; color: var(--ink); }
+.f-what { color: var(--ink2); margin: 0; }
+.f-step { margin: 8px 0 0; font-size: 16px; } .f-step b { color: var(--leak); font-weight: 650; }
+.f-now.warn .f-step b { color: var(--warn); }
+.f-how { margin: 0; max-width: 56ch; }
+.f-calm { margin: 0; font-size: 18px; color: var(--ok); }
+/* the fleet as one bar */
+.f-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; background: var(--win); }
+.f-seg { display: block; min-width: 10px; }
+.f-seg.leak { background: var(--leak); } .f-seg.warn { background: var(--warn); } .f-seg.mute { background: var(--line2); } .f-seg.ok { background: var(--ok); }
+.f-leg { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; } .f-leg li { display: flex; align-items: center; gap: 8px; }
+.f-block.mini { margin-top: 12px; } .f-block.mini .f-leg { gap: 4px 10px; } .f-block.mini .tag { padding: 0 6px; font-size: 11px; }
+/* checks on a time line */
+.f-time { position: relative; margin: 6px 12px 0; border-bottom: 2px solid var(--line2); min-height: 52px; }
+.f-time ol { list-style: none; margin: 0; padding: 0; }
+.f-pt { position: absolute; transform: translateX(-50%); display: grid; justify-items: center; gap: 3px; font-size: 12px; }
+.f-pt b { font-size: 15px; }
+.f-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ink2); }
+.f-pt.leaks_found .f-dot { background: var(--leak); border-radius: 2px; transform: rotate(45deg); } .f-pt.clear .f-dot { background: var(--ok); }
+.f-pt.failed .f-dot { background: var(--warn); border-radius: 0; } .f-pt.running .f-dot, .f-pt.stopped .f-dot { background: var(--win); border: 2px solid var(--ink2); }
+.f-axis { display: flex; justify-content: space-between; margin: 6px 12px 0; color: var(--ink2); font-size: 12px; }
+.f-leg2 { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+/* repositories */
+.f-sw { display: inline-flex; border: 1px solid var(--line2); border-radius: 7px; overflow: hidden; margin-top: 14px; flex-wrap: wrap; }
+.f-doss { margin-top: 16px; display: grid; gap: 14px; }
+.f-dos { border-top: 2px solid var(--line2); padding-top: 10px; }
+.f-dos.sel { border-top-color: var(--focus); background: var(--side); padding: 10px 12px; border-radius: 0 0 8px 8px; }
+.f-dos h2 { font-size: 18px; font-weight: 650; margin-bottom: 6px; overflow-wrap: anywhere; }
+.f-dos dl { margin: 0; display: grid; gap: 4px; } .f-dos dl div { display: grid; grid-template-columns: 90px 1fr; gap: 12px; } .f-dos dt { color: var(--ink2); } .f-dos dd { margin: 0; }
+.f-dstep { margin-top: 10px; }
+/* rules: ranked bars */
+.f-rules { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 14px; }
+.f-rn { display: flex; justify-content: space-between; gap: 14px; align-items: center; }
+.f-rb { display: inline-flex; align-items: center; gap: 10px; flex: 0 1 240px; justify-content: flex-end; }
+.f-bar2 { display: block; flex: 1; height: 8px; background: var(--side); border-radius: 4px; overflow: hidden; } .f-bar2 i { display: block; height: 100%; background: var(--leak); }
+.f-rule p { margin: 3px 0 0; max-width: 62ch; }
+.f-pl { margin-top: 20px; }
+/* menu panel */
+.mp-head { display: flex; align-items: center; gap: 8px; font-size: 15px; } .mp-head.leak { color: var(--leak); } .mp-head.clear { color: var(--ok); }
+.mp-head .lead-icon { width: 18px; height: 18px; }
+.mp-last { margin-top: 10px; } .mp-actions { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.mp-next { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--leak-bg); display: grid; gap: 2px; } .mp-next b { color: var(--leak); font-size: 15px; }
+.mp-more { margin: 6px 0 0; padding-left: 16px; color: var(--ink2); }
+.f-dstep .howto-box, .f-now .howto-box { left: 0; right: auto; max-width: min(270px, calc(100vw - 32px)); }
+@media (max-width: 760px) { .f-dos dl div { grid-template-columns: 1fr; gap: 0; } .f-repo { font-size: 22px; } .f-rb { flex-basis: 150px; } }

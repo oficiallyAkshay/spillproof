@@ -9,6 +9,8 @@ const ui = {
   view: q.get("view") || "home",
   repo: q.get("repo") || null,
   menu: q.get("menu") === "1",
+  pick: null,
+  filter: null,
   checking: false,
   stopped: false,
 };
@@ -41,7 +43,7 @@ export function mount(view) {
       `<button class="chip" data-state="${k}" aria-pressed="${k === ui.state}">${esc(s.label)}</button>`).join("");
     const themes = THEMES.map((t) =>
       `<button class="chip" data-theme="${t}" aria-pressed="${t === ui.theme}">${t === "auto" ? "System" : t[0].toUpperCase() + t.slice(1)}</button>`).join("");
-    const key = document.activeElement && document.activeElement.closest ? (document.activeElement.closest("[data-state],.chip[data-theme],[data-go],[data-menu],[data-repo],[data-action]") || null) : null;
+    const key = document.activeElement && document.activeElement.closest ? (document.activeElement.closest("[data-state],.chip[data-theme],[data-go],[data-menu],[data-repo],[data-pick],[data-filter],[data-action]") || null) : null;
     const region = key && key.dataset.action && ["check", "stop"].includes(key.dataset.action) ? [".actionbar", ".mp-actions", ".titlebar", ".popover", ".window"].find((r) => key.closest(r)) : null;
     const sel = key && !region ? [...key.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `[${a.name}="${a.value}"]`).join("") : "";
     root.innerHTML = `
@@ -84,10 +86,12 @@ export function mount(view) {
   root.addEventListener("toggle", (e) => { if (e.target.matches && e.target.matches("details.step") && e.target.open) closeSteps(e.target); }, true);
   root.addEventListener("click", (e) => {
     if (!e.target.closest(".step")) closeSteps(null);
-    const t = e.target.closest("[data-state],.chip[data-theme],[data-go],[data-menu],[data-repo],[data-action]");
+    const t = e.target.closest("[data-state],.chip[data-theme],[data-go],[data-menu],[data-repo],[data-pick],[data-filter],[data-action]");
     if (!t || !root.contains(t)) return;
     if (t.dataset.state) { ui.state = t.dataset.state; ui.checking = false; ui.stopped = false; return load(); }
     if (t.dataset.theme) ui.theme = t.dataset.theme;
+    if (t.dataset.pick) ui.pick = t.dataset.pick;
+    if (t.dataset.filter) ui.filter = t.dataset.filter;
     if (t.dataset.go) { ui.view = t.dataset.go; ui.menu = false; }
     if ("menu" in t.dataset) ui.menu = !ui.menu;
     if (t.dataset.repo) { ui.repo = t.dataset.repo; ui.view = "repos"; ui.menu = false; }
