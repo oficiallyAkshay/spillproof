@@ -90,6 +90,8 @@ test('no record, no network: the answers read the folder only', () => {
   const s = ask(h, ['status']).doc;
   assert.equal(s.totals.unknown_reason, 'no_record'); assert.equal(s.leaking_now.state, 'unknown');
   assert.equal(ask(h, ['report']).doc.totals.unknown_reason, 'no_record');
+  assert.equal(ask(h, ['report']).doc.state, 'none');
+  assert.equal(ask(h, ['report']).doc.run_id, null);
   assert.equal(ask(h, ['repositories']).doc.totals.repositories, 0);
 });
 
