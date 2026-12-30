@@ -204,7 +204,7 @@ if (flags.config) {
 if (flags['allow-no-wordlist']) opts.allowNoWordlist = true;
 if (flags.package) opts.packageMode = true;
 // --audit-all runs the audit above on every public repository of an owner (the signed-in user with none), a few at a time, and writes
-// ~/.spillproof/report.json after each one. A list of names or folders works too. Exit 0 all clean, 1 a leak, 2 something not read.
+// ~/.spillproof/report.json after each one. A list of names or folders works too. Exit 0 when every repository was read, 1 when any was not, 2 for a wrong option.
 if (flags['audit-all']) {
   const n = flags['at-once'] === undefined ? DEFAULT_AT_ONCE : Number(flags['at-once']);
   if (!Number.isInteger(n) || n < 1 || n > 32) usageFail(NAME, '--at-once takes a number from 1 to 32', USAGE);
@@ -213,7 +213,7 @@ if (flags['audit-all']) {
   let names = positionals;
   if (!positionals.length || one) {
     const l = listRepositories({ owner: positionals[0], forks: Boolean(flags.forks), archived: Boolean(flags.archived), gh: (a) => spawnSync('gh', a, { encoding: 'utf8' }) });
-    if (l.fault) { console.error(`${NAME}: ${l.fault}`); process.exit(2); }
+    if (l.fault) { console.error(`${NAME}: ${l.fault}`); process.exit(1); }
     names = l.names;
   }
   if (!names.length) { console.log('no repositories to check'); process.exit(0); }

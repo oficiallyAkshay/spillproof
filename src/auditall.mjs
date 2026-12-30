@@ -120,5 +120,5 @@ export function childRunner({ cli, args = [], env = process.env, gh = (a) => spa
   });
 }
 
-// Lines for the terminal and the exit code: 0 all clean, 1 something leaks, 2 something not read.
-export const exitOf = (rep) => (rep.repositories.some((r) => r.state === 'leaking') ? 1 : rep.repositories.some((r) => r.state !== 'clean') ? 2 : 0);
+// Exit code: 0 when every repository was read (clean or leaking), 1 when any was not read. A wrong option exits 2 before this.
+export const exitOf = (rep) => (rep.repositories.some((r) => r.state !== 'clean' && r.state !== 'leaking') ? 1 : 0);
