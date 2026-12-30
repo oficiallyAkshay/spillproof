@@ -24,7 +24,7 @@ import { runAudit, auditLines, parseTarget, defaultGh, defaultClone, defaultFetc
 import { runPreCommit, runCommitMsg, stagedTexts } from '../src/precommit.mjs';
 import { recordActivity } from '../src/activity.mjs';
 import { runEngine } from '../src/engine.mjs';
-import { askAtSetup, setMetrics, blocked, reportFault, GUIDE_URL } from '../src/metrics.mjs';
+import { askAtSetup, setMetrics, sendLater, blocked, reportFault, GUIDE_URL } from '../src/metrics.mjs';
 
 const NAME = 'spillproof';
 const CLI = fileURLToPath(import.meta.url);
@@ -42,6 +42,7 @@ if (flags.metrics !== undefined) {
   if (!['on', 'off'].includes(flags.metrics)) usageFail(NAME, '--metrics takes on or off', USAGE);
   const on = flags.metrics === 'on';
   if (!setMetrics(on)) usageFail(NAME, 'no home folder: set SPILLPROOF_HOME or HOME', USAGE);
+  if (on) sendLater('installed'); // sent once ever: a second yes sends nothing
   console.log(`${NAME}: anonymous numbers are ${flags.metrics}${on && blocked() ? ', but nothing is sent while DO_NOT_TRACK or CI is set' : ''}. Every field: ${GUIDE_URL}`);
   process.exit(0);
 }

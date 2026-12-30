@@ -53,16 +53,19 @@ function cli() {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn) { for (let i = 0; i < 200 && !fn(); i += 1) await wait(50); return fn(); }
 
-test('--metrics on and off save the choice and nothing else is a value', () => {
+test('--metrics on and off save the choice, the first yes counts one install, and nothing else is a value', async () => {
   const c = cli();
-  for (const v of ['on', 'off']) {
+  for (const v of ['off', 'on']) {
     const r = c.run(['--metrics', v]);
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, new RegExp(`^spillproof: anonymous numbers are ${v}\\.`));
     assert.equal(choiceOf(c.env).metrics, v === 'on');
   }
   assert.equal(c.run(['--metrics', 'maybe']).status, 2);
-  assert.equal(c.events().length, 0);
+  assert.ok(await until(() => c.events().length === 1), 'one event');
+  c.run(['--metrics', 'on']);
+  await wait(300);
+  assert.deepEqual(c.events().map((e) => e.event), ['installed']);
 });
 
 test('setup with no terminal asks nothing, saves nothing and sends nothing', async () => {
@@ -84,8 +87,9 @@ test('a fault of a push is sent from a background process after a yes, and not b
   assert.equal(c.events().length, 0);
   c.run(['--metrics', 'on']);
   assert.equal(push().status, 1);
-  assert.ok(await until(() => c.events().length === 1), 'one event');
-  const [e] = c.events();
+  const faults = () => c.events().filter((x) => x.event !== 'installed');
+  assert.ok(await until(() => faults().length === 1), 'one event');
+  const [e] = faults();
   assert.deepEqual([e.event, e.properties.class, e.properties.place], ['fault', 'settings', 'push:settings']);
 });
 
@@ -95,6 +99,6 @@ test('the background record writer sends the daily counts after a yes', async ()
   const payload = JSON.stringify({ home: c.dir, dir: c.dir, step: 'push', result: 'passed', ms: 1, finds: [], places: [] });
   const r = spawnSync(process.execPath, [path.join(ROOT, 'src', 'activity-write.mjs')], { env: { ...c.env, SPILLPROOF_ACTIVITY_PAYLOAD: payload }, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  const [e] = c.events();
+  const [e] = c.events().filter((x) => x.event !== 'installed');
   assert.deepEqual([e.event, e.properties.runs, e.properties.repos_protected], ['daily', 1, 1]);
 });

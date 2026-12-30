@@ -64,7 +64,7 @@ There are three events, and these are all their fields:
 | `fault` | `class` | Why a check could not do its work: `settings`, `private-list`, `remote`, `gitleaks` or `internal`. |
 | `fault` | `place` | Where in the code: `push:settings`, `push:list`, `push:remote`, `push:gitleaks`, `push:check` or `cli:crash`. |
 
-`installed` has the shared fields only and is sent once, when you say yes at setup. `daily` is sent at most once a day, after a check. `fault` is sent at most once an hour for each cause.
+`installed` has the shared fields only and is sent once, at your first yes. `daily` is sent at most once a day, after a check. `fault` is sent at most once an hour for each cause.
 
 <!-- metrics:end -->
 
