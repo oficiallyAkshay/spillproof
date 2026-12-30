@@ -1,0 +1,210 @@
+/* Ledger: shared style for the Spillproof Mac window.
+   Idea: the app is a book of entries. Every watched thing is one ruled row,
+   a left gutter carries its state mark, a running total sits under each column.
+   One alert colour, used only for a leak that is open now. Evidence is ink. */
+
+:root {
+  color-scheme: light dark;
+  /* ink and paper */
+  --lg-paper: #fbfaf7;
+  --lg-paper-2: #f3f1ec;
+  --lg-ink: #1d1d1f;
+  --lg-ink-2: #55555a;
+  --lg-ink-3: #55555a;
+  --lg-rule: rgba(0, 0, 0, .12);
+  --lg-rule-strong: rgba(0, 0, 0, .28);
+  --lg-wash: rgba(0, 0, 0, .045);
+  /* the one alert colour: open leak only */
+  --lg-alert: #c4261d;
+  --lg-alert-wash: rgba(196, 38, 29, .09);
+  /* system accent: selection and focus only */
+  --lg-accent: #0a64d6;
+  /* native window layers */
+  --lg-sidebar: rgba(236, 233, 226, .72);
+  --lg-toolbar: rgba(251, 250, 247, .72);
+  --lg-window-shadow: 0 22px 60px rgba(0, 0, 0, .28), 0 0 0 .5px rgba(0, 0, 0, .3);
+  /* type: system stack, tabular numbers */
+  --lg-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --lg-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --lg-t-label: 12px;
+  --lg-t-body: 13px;
+  --lg-t-lead: 15px;
+  --lg-t-title: 22px;
+  --lg-t-figure: 44px;
+  /* space: 4 px grid */
+  --lg-s1: 4px; --lg-s2: 8px; --lg-s3: 12px; --lg-s4: 16px; --lg-s5: 24px; --lg-s6: 32px;
+  --lg-row: 36px;
+  --lg-radius: 10px;
+  --lg-radius-sm: 6px;
+}
+
+:root[data-theme="dark"] {
+  --lg-paper: #1c1c1e;
+  --lg-paper-2: #242426;
+  --lg-ink: #f5f5f7;
+  --lg-ink-2: #c1c1c6;
+  --lg-ink-3: #b0b0b8;
+  --lg-rule: rgba(255, 255, 255, .13);
+  --lg-rule-strong: rgba(255, 255, 255, .3);
+  --lg-wash: rgba(255, 255, 255, .06);
+  --lg-alert: #ff8a80;
+  --lg-alert-wash: rgba(255, 107, 97, .14);
+  --lg-accent: #4da3ff;
+  --lg-sidebar: rgba(44, 44, 46, .7);
+  --lg-toolbar: rgba(28, 28, 30, .7);
+  --lg-window-shadow: 0 22px 60px rgba(0, 0, 0, .6), 0 0 0 .5px rgba(255, 255, 255, .18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --lg-paper: #1c1c1e; --lg-paper-2: #242426; --lg-ink: #f5f5f7; --lg-ink-2: #c1c1c6;
+    --lg-ink-3: #b0b0b8; --lg-rule: rgba(255,255,255,.13); --lg-rule-strong: rgba(255,255,255,.3);
+    --lg-wash: rgba(255,255,255,.06); --lg-alert: #ff8a80; --lg-alert-wash: rgba(255,138,128,.14);
+    --lg-accent: #4da3ff; --lg-sidebar: rgba(44,44,46,.7); --lg-toolbar: rgba(28,28,30,.7);
+    --lg-window-shadow: 0 22px 60px rgba(0,0,0,.6), 0 0 0 .5px rgba(255,255,255,.18);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--lg-paper-2); color: var(--lg-ink); font: var(--lg-t-body)/1.45 var(--lg-font); -webkit-font-smoothing: antialiased; }
+.lg-num { font-variant-numeric: tabular-nums; }
+.lg-label { font-size: var(--lg-t-label); color: var(--lg-ink-3); letter-spacing: .01em; }
+:focus-visible { outline: 2px solid var(--lg-accent); outline-offset: 2px; }
+
+/* ---------- the window: system frame, never a drawn copy ---------- */
+.lg-stage { padding: var(--lg-s5); display: flex; justify-content: center; }
+.lg-window {
+  position: relative; display: grid; grid-template-columns: 208px 1fr;
+  width: 1040px; max-width: 100%; height: 680px; overflow: hidden;
+  background: var(--lg-paper); border-radius: 16px; box-shadow: var(--lg-window-shadow);
+}
+/* the system supplies the window controls: this space stays empty in the mock */
+.lg-window-controls-space { height: 52px; }
+.lg-sidebar { background: var(--lg-sidebar); backdrop-filter: blur(24px) saturate(1.4); border-right: .5px solid var(--lg-rule); padding: 0 var(--lg-s3) var(--lg-s3); display: flex; flex-direction: column; gap: var(--lg-s1); z-index: 2; }
+.lg-sidebar-group { margin: var(--lg-s3) var(--lg-s2) var(--lg-s1); font-size: 12px; font-weight: 600; color: var(--lg-ink-3); }
+.lg-side-item { display: flex; align-items: center; gap: var(--lg-s2); min-height: 28px; padding: 0 var(--lg-s2); border-radius: var(--lg-radius-sm); color: var(--lg-ink); text-decoration: none; }
+.lg-side-item[aria-current="page"] { background: var(--lg-wash); font-weight: 600; box-shadow: inset 0 0 0 .5px var(--lg-rule); }
+.lg-side-item .lg-count { margin-left: auto; color: var(--lg-ink-3); }
+.lg-side-item[data-alert="true"] .lg-count { color: var(--lg-alert); font-weight: 600; }
+.lg-side-foot { margin-top: auto; padding: var(--lg-s2); color: var(--lg-ink-3); font-size: var(--lg-t-label); }
+
+.lg-main { position: relative; overflow: hidden; display: flex; flex-direction: column; }
+.lg-toolbar { position: absolute; inset: 0 0 auto 0; height: 52px; z-index: 3; display: flex; align-items: center; gap: var(--lg-s3); padding: 0 var(--lg-s4); background: var(--lg-toolbar); backdrop-filter: blur(20px) saturate(1.4); border-bottom: .5px solid var(--lg-rule); }
+.lg-toolbar-title { font-weight: 600; font-size: var(--lg-t-lead); }
+.lg-toolbar-sub { color: var(--lg-ink-3); }
+.lg-toolbar-end { margin-left: auto; display: flex; align-items: center; gap: var(--lg-s3); }
+/* content runs under the toolbar (NW13) */
+.lg-content { flex: 1; overflow: auto; padding: 68px var(--lg-s5) var(--lg-s5); }
+
+/* ---------- buttons ---------- */
+.lg-button { font: inherit; display: inline-flex; align-items: center; gap: var(--lg-s2); min-height: 28px; padding: 0 var(--lg-s3); border-radius: var(--lg-radius-sm); border: .5px solid var(--lg-rule-strong); background: var(--lg-paper); color: var(--lg-ink); cursor: pointer; }
+.lg-button[data-primary="true"] { background: var(--lg-ink); color: var(--lg-paper); border-color: var(--lg-ink); font-weight: 600; }
+.lg-button[aria-busy="true"] { cursor: progress; }
+.lg-button[disabled] { opacity: .5; cursor: default; }
+
+/* ---------- the ledger: heading, figures, rows ---------- */
+.lg-page-head { display: flex; align-items: baseline; gap: var(--lg-s3); margin-bottom: var(--lg-s4); }
+.lg-page-title { margin: 0; font-size: var(--lg-t-title); font-weight: 700; letter-spacing: -.01em; }
+
+/* the first thing read: open leaks now */
+.lg-first { display: flex; align-items: flex-end; gap: var(--lg-s5); padding: var(--lg-s4) 0; border-top: 2px solid var(--lg-ink); border-bottom: .5px solid var(--lg-rule-strong); }
+.lg-first-figure { font-size: var(--lg-t-figure); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.lg-first[data-state="yes"] .lg-first-figure, .lg-first[data-state="yes"] .lg-first-word { color: var(--lg-alert); }
+.lg-first-word { font-size: var(--lg-t-lead); font-weight: 600; }
+.lg-first-note { color: var(--lg-ink-2); margin-left: auto; max-width: 320px; text-align: right; }
+
+/* column totals, the running line of the book */
+.lg-totals { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: .5px solid var(--lg-rule-strong); }
+.lg-total { padding: var(--lg-s3) var(--lg-s3) var(--lg-s3) 0; }
+.lg-total + .lg-total { padding-left: var(--lg-s3); border-left: .5px solid var(--lg-rule); }
+.lg-total-figure { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.lg-total-unknown { font-size: var(--lg-t-body); color: var(--lg-ink-3); }
+
+.lg-ledger { width: 100%; border-collapse: collapse; }
+.lg-ledger th { text-align: left; font-weight: 600; font-size: 12px; color: var(--lg-ink-3); padding: var(--lg-s2) var(--lg-s2); border-bottom: .5px solid var(--lg-rule-strong); }
+.lg-ledger td { height: var(--lg-row); padding: 0 var(--lg-s2); border-bottom: .5px solid var(--lg-rule); vertical-align: middle; }
+.lg-ledger .lg-right { text-align: right; font-variant-numeric: tabular-nums; }
+.lg-ledger tr:hover td { background: var(--lg-wash); }
+.lg-ledger tr[data-state="leaking"] td { background: var(--lg-alert-wash); }
+.lg-ledger tr[data-state="leaking"] td:first-child { box-shadow: inset 3px 0 0 var(--lg-alert); }
+.lg-ledger tfoot td { border-top: 1.5px solid var(--lg-ink); border-bottom: 0; font-weight: 600; background: none; }
+.lg-gutter { width: 28px; text-align: center; }
+
+/* state mark: shape plus word, never colour alone */
+.lg-mark { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; box-sizing: border-box; }
+.lg-mark[data-state="clear"] { border-radius: 50%; border: 1.5px solid var(--lg-ink); }
+.lg-mark[data-state="leaking"] { background: var(--lg-alert); transform: rotate(45deg); }
+.lg-mark[data-state="no_record"] { border-radius: 50%; border: 1.5px dashed var(--lg-ink-3); }
+.lg-mark[data-state="unreadable"] { width: 10px; height: 0; border-top: 2px solid var(--lg-ink-3); margin-bottom: 3px; }
+.lg-mark[data-state="running"] { border-radius: 50%; border: 1.5px solid var(--lg-ink); border-right-color: transparent; animation: lg-spin 1s linear infinite; }
+@keyframes lg-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lg-mark[data-state="running"] { animation: none; border-right-color: var(--lg-ink); } }
+
+.lg-state-word[data-state="leaking"] { color: var(--lg-alert); font-weight: 600; }
+
+/* next step: the action of an open leak */
+.lg-next { display: inline-flex; align-items: center; gap: var(--lg-s2); font-weight: 600; }
+.lg-next::before { content: "→"; color: var(--lg-ink-3); font-weight: 400; }
+
+/* kind chips are ink only */
+.lg-kind { display: inline-block; padding: 1px var(--lg-s2); border: .5px solid var(--lg-rule-strong); border-radius: 999px; font-size: 12px; color: var(--lg-ink-2); margin-right: var(--lg-s1); white-space: nowrap; }
+
+/* ---------- chart: the tape. One column per run, from runs[]. ---------- */
+.lg-tape { margin-top: var(--lg-s5); }
+.lg-tape-plot { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding: 0 0 0 var(--lg-s2); border-bottom: 1.5px solid var(--lg-ink); position: relative; }
+.lg-tape-col { flex: 1; max-width: 56px; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; height: 100%; }
+.lg-tape-bar { background: var(--lg-ink); min-height: 2px; border-radius: 2px 2px 0 0; }
+.lg-tape-bar[data-outcome="clear"] { background: none; border: 1.5px solid var(--lg-ink); border-bottom: 0; min-height: 6px; }
+.lg-tape-bar[data-outcome="running"] { background: repeating-linear-gradient(135deg, var(--lg-ink) 0 2px, transparent 2px 5px); min-height: 14px; }
+.lg-tape-bar[data-outcome="unknown"] { background: none; border-top: 2px dashed var(--lg-ink-3); min-height: 2px; }
+.lg-tape-labels { display: flex; gap: 6px; padding-left: var(--lg-s2); }
+.lg-tape-labels span { flex: 1; max-width: 56px; text-align: center; font-size: 12px; color: var(--lg-ink-3); font-variant-numeric: tabular-nums; }
+.lg-tape-value { text-align: center; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+.lg-legend { display: flex; gap: var(--lg-s4); margin-top: var(--lg-s2); color: var(--lg-ink-3); font-size: var(--lg-t-label); }
+
+/* ---------- states: empty, unknown, notice ---------- */
+.lg-empty { padding: var(--lg-s6) var(--lg-s4); border: .5px dashed var(--lg-rule-strong); border-radius: var(--lg-radius); text-align: center; color: var(--lg-ink-2); }
+.lg-empty-title { font-size: var(--lg-t-lead); font-weight: 600; color: var(--lg-ink); margin-bottom: var(--lg-s1); }
+.lg-notice { display: flex; gap: var(--lg-s3); align-items: center; padding: var(--lg-s3) var(--lg-s4); border: .5px solid var(--lg-rule-strong); border-radius: var(--lg-radius-sm); margin-bottom: var(--lg-s4); background: var(--lg-wash); }
+.lg-progress { height: 4px; border-radius: 2px; background: var(--lg-wash); overflow: hidden; box-shadow: inset 0 0 0 .5px var(--lg-rule); }
+.lg-progress > i { display: block; height: 100%; background: var(--lg-ink); }
+
+/* ---------- menu bar item and its popover ---------- */
+.lg-menubar { display: flex; align-items: center; justify-content: flex-end; gap: var(--lg-s4); height: 24px; padding: 0 var(--lg-s4); background: var(--lg-toolbar); backdrop-filter: blur(20px); font-size: var(--lg-t-label); }
+.lg-status-item { display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; border-radius: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lg-status-item[data-open="true"] { background: var(--lg-wash); }
+.lg-status-item[data-state="leaking"] { color: var(--lg-alert); }
+.lg-popover { width: 320px; margin: 6px var(--lg-s4) 0 auto; background: var(--lg-paper); border-radius: 12px; box-shadow: var(--lg-window-shadow); padding: var(--lg-s4); }
+.lg-popover .lg-first { padding: var(--lg-s3) 0; }
+.lg-popover .lg-first-figure { font-size: 32px; }
+.lg-pop-row { display: flex; align-items: center; gap: var(--lg-s2); min-height: 30px; border-bottom: .5px solid var(--lg-rule); }
+.lg-pop-row .lg-right { margin-left: auto; }
+.lg-popover .lg-button { width: 100%; justify-content: center; margin-top: var(--lg-s3); }
+
+/* ---------- Check all now sheet: a sheet on the window ---------- */
+.lg-sheet { width: 420px; margin: 0 auto; padding: var(--lg-s5); background: var(--lg-paper); border-radius: 14px; box-shadow: var(--lg-window-shadow); }
+.lg-sheet-title { font-size: var(--lg-t-lead); font-weight: 700; margin: 0 0 var(--lg-s1); }
+.lg-sheet-actions { display: flex; justify-content: flex-end; gap: var(--lg-s2); margin-top: var(--lg-s4); }
+.lg-step { display: flex; align-items: center; gap: var(--lg-s2); min-height: 28px; border-bottom: .5px solid var(--lg-rule); }
+
+/* ---------- rules: one line per check ---------- */
+.lg-rule-no { width: 28px; color: var(--lg-ink-3); font-variant-numeric: tabular-nums; }
+
+/* ---------- narrow window: the sidebar stays, columns drop ---------- */
+@media (max-width: 860px) {
+  .lg-window { grid-template-columns: 176px 1fr; }
+  .lg-totals { grid-template-columns: repeat(2, 1fr); }
+  .lg-first-note { display: none; }
+}
+
+/* tap targets and narrow window */
+.lg-status-item { min-height: 24px; min-width: 34px; display: inline-flex; align-items: center; }
+@media (max-width: 600px) {
+  .lg-stage { padding: var(--lg-s2); }
+  .lg-window { grid-template-columns: minmax(0,1fr); height: auto; overflow: visible; min-height: 560px; }
+  .lg-sidebar { display: none; }
+  .lg-toolbar { position: static; flex-wrap: wrap; height: auto; min-height: 44px; padding: var(--lg-s2) var(--lg-s3); }
+  .lg-toolbar-sub { display: none; }
+  .lg-main { overflow: visible; min-width: 0; }
+  .lg-content { padding: var(--lg-s3); overflow-x: auto; }
+}

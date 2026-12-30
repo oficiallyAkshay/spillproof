@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spillproof: Rules</title>
+<link rel="stylesheet" href="../shared/ledger.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="../shared/ledger.js"></script>
+<script>
+(async function () {
+  const L = window.Ledger;
+  const state = new URLSearchParams(location.search).get("state") || "full";
+  const known = ["full", "thin", "no-list", "light", "dark"];
+  const s = known.includes(state) ? state : "full";
+  if (s === "light" || s === "dark") document.documentElement.dataset.theme = s;
+  const variant = (s === "light" || s === "dark") ? "full" : s;
+
+  const d = await L.load(["rules"], variant);
+  Object.assign(d, await L.load(["status", "repositories"], variant === "no-list" ? "full" : variant));
+  const app = document.getElementById("app");
+  const rules = d.rules;
+  if (!rules) {
+    app.innerHTML = L.window({ page: "rules", title: "Rules", body: `<div class="lg-empty"><div class="lg-empty-title">Rules not available</div>The list of checks could not be read.</div>` });
+    return;
+  }
+
+  const open = d.status && d.status.totals ? d.status.totals.open_now : null;
+  const repos = d.repositories && d.repositories.totals ? d.repositories.totals.repositories : null;
+  const checks = rules.checks || [];
+  const pl = rules.private_list || {};
+
+  // The private list line: the first thing read on this page.
+  let word, note, mk;
+  if (pl.state === "in_use") { word = "Private list in use"; note = "Your own words and names are checked as well."; mk = "clear"; }
+  else if (pl.state === "not_in_use") { word = "No private list"; note = "Add a private list to check for your own words and names. Without it, those checks do not run."; mk = "no_record"; }
+  else { word = "Private list not known"; note = L.reason({ unknown_reason: pl.unknown_reason }) + ". Spillproof cannot say whether the list is in use."; mk = "unreadable"; }
+
+  const rows = checks.map((c, i) => `<tr>
+      <td class="lg-gutter">${L.mark("clear")}</td>
+      <td class="lg-rule-no">${i + 1}</td>
+      <td><strong>${L.words(c.id)}</strong></td>
+      <td>${c.text}</td></tr>`).join("");
+
+  const table = checks.length
+    ? `<table class="lg-ledger"><thead><tr><th class="lg-gutter"><span class="lg-label" style="position:absolute;left:-9999px">State</span></th><th>No.</th><th>Check</th><th>What it looks for</th></tr></thead>
+       <tbody>${rows}</tbody>
+       <tfoot><tr><td></td><td></td><td colspan="2"><span class="lg-num">${checks.length}</span> ${checks.length === 1 ? "check" : "checks"} run on every repository</td></tr></tfoot></table>`
+    : `<div class="lg-empty"><div class="lg-empty-title">No checks listed</div>Spillproof has no checks to show.</div>`;
+
+  const body = `
+    <div class="lg-page-head"><h1 class="lg-page-title">Rules</h1><span class="lg-label">What Spillproof checks, one line each</span></div>
+    <section class="lg-first" data-state="${pl.state === "in_use" ? "ok" : "no"}" aria-label="Private list">
+      <span>${L.mark(mk)}</span>
+      <span class="lg-first-word" style="font-size:var(--lg-t-title)">${word}</span>
+      <span class="lg-first-note">${note}</span>
+    </section>
+    <div style="margin-top:var(--lg-s4)">${table}</div>`;
+
+  const foot = repos != null ? `<span class="lg-num">${repos}</span> repositories watched` : "";
+  app.innerHTML = L.window({
+    page: "rules", title: "Rules",
+    sub: `${checks.length} ${checks.length === 1 ? "check" : "checks"}`,
+    openCount: open, repoCount: repos, foot,
+    toolbarEnd: L.checkButton(false), body
+  });
+})();
+</script>
+</body>
+</html>

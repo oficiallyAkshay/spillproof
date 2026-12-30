@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spillproof, Home</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../shared/ledger.css">
+<style>
+  .lg-totals.five { grid-template-columns: repeat(4, 1fr); }
+  .lg-total .lg-label { display: block; margin-bottom: 2px; }
+  .lg-section-title { margin: var(--lg-s5) 0 var(--lg-s2); font-size: var(--lg-t-lead); font-weight: 700; display: flex; align-items: baseline; gap: var(--lg-s3); }
+  .lg-section-title .lg-label { font-weight: 400; }
+  .lg-next-note { color: var(--lg-ink-2); font-weight: 400; }
+  .lg-first-word + .lg-label { margin-left: 0; }
+  .lg-total .lg-kind { margin-top: var(--lg-s1); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="../shared/ledger.js"></script>
+<script>
+(async function () {
+  const L = window.Ledger;
+  const q = new URLSearchParams(location.search);
+  const state = q.get("state") || "full";
+  if (state === "light" || state === "dark") document.documentElement.dataset.theme = state;
+
+  // Which contract sample file each state reads. A kind with no sample is left out, never made up.
+  const MAP = {
+    full:            { status: "full",      runs: "full",      repositories: "full" },
+    thin:            { status: "thin",      runs: "thin",      repositories: "thin" },
+    empty:           { status: "empty",     runs: "empty",     repositories: "empty" },
+    "all-clear":     { status: "all-clear", runs: "all-clear", repositories: "all-clear" },
+    "leak-open":     { status: "leak-open", runs: "leak-open", repositories: "leak-open" },
+    "no-record":     { status: "no-record", runs: null,        repositories: "no-record" },
+    "unread-repo":   { status: "all-clear", runs: "all-clear", repositories: "unreadable-repo" },
+    "check-running": { status: "full",      runs: "full",      repositories: "full" },
+    light:           { status: "full",      runs: "full",      repositories: "full" },
+    dark:            { status: "full",      runs: "full",      repositories: "full" },
+  };
+  const m = MAP[state] || MAP.full;
+  const base = new URL("../../../contract/samples/", location.href).href;
+  const get = async (k, v) => { if (!v) return null; const r = await fetch(base + k + "/" + v + ".json"); return r.ok ? r.json() : null; };
+  const [status, runs, repos] = await Promise.all([get("status", m.status), get("runs", m.runs), get("repositories", m.repositories)]);
+
+  const STEP = {
+    remove_from_tree: "Remove it from the files",
+    rewrite_history: "Rewrite the history",
+    rotate_secret: "Replace the secret",
+    rerun_check: "Check again",
+    grant_read_access: "Give Spillproof read access",
+  };
+  const running = state === "check-running" && runs && runs.runs.some((r) => r.outcome === "running");
+  const t = status ? status.totals : null;
+  const open = status ? status.open_leaks : [];
+  const leak = status ? status.leaking_now : { state: "unknown", unknown_reason: "no_record" };
+  const fig = (v) => (v == null ? `<span class="lg-total-unknown">Not known</span>` : `<span class="lg-total-figure lg-num">${v}</span>`);
+
+  // 1. The one thing read first: leaks open now
+  let first;
+  if (leak.state === "yes") {
+    const n = t.open_now;
+    first = `<section class="lg-first" data-state="yes" aria-label="Leaks open now"><div class="lg-first-figure">${n}</div>
+      <div><div class="lg-first-word">${n === 1 ? "leak open now" : "leaks open now"}</div></div>
+      <div class="lg-first-note">Each one has a next step below.</div></section>`;
+  } else if (leak.state === "no") {
+    first = `<section class="lg-first" data-state="no" aria-label="Leaks open now"><div class="lg-first-figure">0</div>
+      <div class="lg-first-word">leaks open now</div>
+      <div class="lg-first-note">${t.runs ? "The last check found nothing open." : "Nothing has been checked in this range yet."}</div></section>`;
+  } else {
+    first = `<section class="lg-first" data-state="unknown" aria-label="Leaks open now"><div class="lg-first-figure" aria-label="Not known">–</div>
+      <div class="lg-first-word">Not known</div>
+      <div class="lg-first-note">${L.reason(leak)}. Run a check to find out.</div></section>`;
+  }
+
+  // 2. Open leaks with next step
+  let leaks = "";
+  if (open.length) {
+    const rows = open.map((o) => `<tr data-state="leaking"><td class="lg-gutter">${L.mark("leaking")}</td>
+      <td><strong>${o.repository}</strong></td><td>${L.words(o.kind)}</td><td class="lg-right">Open ${L.age(o.age_ms)}</td>
+      <td><span class="lg-next">${STEP[o.next_step] || L.words(o.next_step)}</span></td></tr>`).join("");
+    leaks = `<h2 class="lg-section-title">Open leaks <span class="lg-label">Each row says what to do next</span></h2>
+      <table class="lg-ledger"><thead><tr><th class="lg-gutter"><span class="lg-label" hidden>State</span></th><th>Repository</th><th>Kind</th><th class="lg-right">Age</th><th>Next step</th></tr></thead><tbody>${rows}</tbody>
+      <tfoot><tr><td></td><td colspan="4">${open.length} open ${open.length === 1 ? "leak" : "leaks"}</td></tr></tfoot></table>`;
+  }
+
+  // notices
+  let notices = "";
+  const rs = repos ? repos.repositories : [];
+  const unread = rs.filter((r) => r.state === "unreadable");
+  const notChecked = rs.filter((r) => r.state === "not_checked");
+  if (running) notices += `<div class="lg-notice" role="status">${L.mark("running")}<div><strong>A check is running.</strong> Totals show the last finished checks. The running check is the hatched column below.</div></div>`;
+  if (unread.length) notices += `<div class="lg-notice" role="status">${L.mark("unreadable")}<div><strong>${unread.length === 1 ? "One repository is not read" : unread.length + " repositories are not read"}:</strong> ${unread.map((r) => r.name).join(", ")}. Spillproof cannot say if ${unread.length === 1 ? "it is" : "they are"} clean. Open Repositories to see why.</div></div>`;
+  if (notChecked.length && !unread.length) notices += `<div class="lg-notice" role="status">${L.mark("no_record")}<div>${notChecked.length} ${notChecked.length === 1 ? "repository has" : "repositories have"} not been checked yet: ${notChecked.map((r) => r.name).join(", ")}.</div></div>`;
+  if (t && t.runs === 0) notices += `<div class="lg-notice" role="status">${L.mark("no_record")}<div>No check has run in this range.</div></div>`;
+
+  // 3. Totals
+  const watched = repos && repos.totals ? repos.totals.repositories : null;
+  const range = status && status.range ? `${L.day(status.range.from)} to ${L.day(status.range.to)}` : "";
+  const totals = `<section class="lg-totals five" aria-label="Totals${range ? " for " + range : ""}">
+    <div class="lg-total"><span class="lg-label">Repositories watched</span>${fig(watched)}</div>
+    <div class="lg-total"><span class="lg-label">Leaks fixed</span>${fig(t ? t.fixed : null)}</div>
+    <div class="lg-total"><span class="lg-label">Checks run</span>${fig(t ? t.runs : null)}</div>
+    <div class="lg-total"><span class="lg-label">Leaks found</span>${fig(t ? t.leaks_found : null)}${t && t.by_kind.length ? `<div>${L.kinds(t.by_kind)}</div>` : ""}</div>
+  </section>`;
+  const totalsReason = t && t.unknown_reason ? `<p class="lg-label">${L.reason({ unknown_reason: t.unknown_reason })}. The totals stay blank until a check has run.</p>` : "";
+
+  // 4. History of runs
+  let history;
+  if (runs && runs.runs.length) {
+    const more = runs.page && runs.page.total > runs.runs.length ? ` Showing the latest ${runs.runs.length} of ${runs.page.total}.` : "";
+    const latest = runs.runs[0];
+    history = `<h2 class="lg-section-title">History of checks <span class="lg-label">${runs.runs.length} ${runs.runs.length === 1 ? "check" : "checks"} shown.${more}</span></h2>${L.tape(runs.runs)}
+      <p class="lg-label">Latest: ${L.day(latest.started_at)}, ${L.clock(latest.started_at)}${L.known(latest.duration_ms) != null ? ", " + L.dur(L.known(latest.duration_ms)) : ""}.</p>`;
+  } else {
+    history = `<h2 class="lg-section-title">History of checks</h2><div class="lg-empty"><div class="lg-empty-title">${state === "no-record" ? "No record yet" : "No checks yet"}</div>Press Check all now. Each check will appear here as one column.</div>`;
+  }
+
+  const sub = range ? "Last 7 days, " + range : "";
+  document.getElementById("app").innerHTML = L.window({
+    page: "home",
+    title: "Home",
+    sub,
+    openCount: t && t.open_now != null ? t.open_now : null,
+    repoCount: watched,
+    foot: status ? `Updated ${L.clock(status.generated_at)}` : "",
+    toolbarEnd: L.checkButton(running),
+    body: `<div class="lg-page-head"><h1 class="lg-page-title">Home</h1><span class="lg-label">What Spillproof watches, and what is open now</span></div>${notices}${first}${leaks}${totals}${totalsReason}${history}`,
+  });
+})();
+</script>
+</body>
+</html>

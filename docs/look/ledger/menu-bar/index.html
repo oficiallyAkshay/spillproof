@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spillproof menu bar item</title>
+<link rel="stylesheet" href="../shared/ledger.css">
+<style>
+  html, body { margin: 0; min-height: 100%; }
+  body { font: var(--lg-t-body)/1.4 var(--lg-font); color: var(--lg-ink); background: var(--lg-paper-2); }
+  .desk { min-height: 100vh; display: flex; flex-direction: column; background: linear-gradient(180deg, var(--lg-paper-2), var(--lg-wash)); }
+  .bar-other { color: var(--lg-ink-2); }
+  .bar-other.apple { font-weight: 700; margin-right: auto; }
+  .lg-menubar { gap: var(--lg-s3); border-bottom: .5px solid var(--lg-rule); }
+  .lg-status-item { cursor: default; }
+  .lg-status-item:focus-visible, .lg-button:focus-visible { outline: 2px solid var(--lg-accent); outline-offset: 2px; }
+  .lg-popover { width: 340px; margin-right: var(--lg-s4); position: relative; border: .5px solid var(--lg-rule); }
+  .lg-popover::before { content: ""; position: absolute; top: -6px; right: 22px; width: 12px; height: 12px; background: var(--lg-paper); transform: rotate(45deg); border-left: .5px solid var(--lg-rule); border-top: .5px solid var(--lg-rule); }
+  .head { display: flex; align-items: center; gap: var(--lg-s3); padding-bottom: var(--lg-s3); border-bottom: 1.5px solid var(--lg-ink); }
+  .head .fig { font-size: var(--lg-t-figure); font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; min-width: 28px; }
+  .head .fig[data-state="leaking"] { color: var(--lg-alert); }
+  .head .word { font-size: var(--lg-t-lead); font-weight: 600; line-height: 1.2; }
+  .head .sub { color: var(--lg-ink-2); font-size: var(--lg-t-label); }
+  .leaks { margin: 0; padding: 0; list-style: none; }
+  .leaks li { padding: var(--lg-s2) var(--lg-s2) var(--lg-s2) var(--lg-s3); border-bottom: .5px solid var(--lg-rule); background: var(--lg-alert-wash); box-shadow: inset 3px 0 0 var(--lg-alert); }
+  .leaks .top { display: flex; gap: var(--lg-s2); align-items: baseline; }
+  .leaks .repo { font-weight: 600; font-family: var(--lg-mono); font-size: var(--lg-t-label); }
+  .leaks .age { margin-left: auto; color: var(--lg-ink-3); font-size: var(--lg-t-label); font-variant-numeric: tabular-nums; }
+  .leaks .lg-next { margin-top: 2px; font-size: var(--lg-t-label); }
+  .lg-pop-row { font-size: var(--lg-t-body); }
+  .lg-pop-row .k { color: var(--lg-ink-2); }
+  .lg-pop-row .lg-right { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+  .prog { padding: var(--lg-s2) 0 0; }
+  .note { margin: var(--lg-s3) 0 0; padding: var(--lg-s2) var(--lg-s3); border: .5px solid var(--lg-rule-strong); border-radius: var(--lg-radius-sm); background: var(--lg-wash); font-size: var(--lg-t-label); color: var(--lg-ink-2); }
+  .open-link { display: block; padding: 6px 0; min-height: 24px; text-align: center; margin-top: var(--lg-s3); font-size: var(--lg-t-label); color: var(--lg-accent); text-decoration: none; }
+  .open-link:hover { text-decoration: underline; }
+  .zoom { display: flex; justify-content: flex-end; padding: var(--lg-s5) var(--lg-s4) 0; gap: var(--lg-s3); align-items: center; color: var(--lg-ink-3); font-size: var(--lg-t-label); }
+  .zoom .big { display: inline-flex; align-items: center; gap: var(--lg-s2); padding: var(--lg-s2) var(--lg-s3); border: .5px solid var(--lg-rule-strong); border-radius: var(--lg-radius-sm); background: var(--lg-toolbar); font-size: var(--lg-t-lead); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--lg-ink); }
+  .zoom .big[data-state="leaking"] { color: var(--lg-alert); }
+  .nofield { color: var(--lg-ink-3); }
+</style>
+</head>
+<body>
+<div class="desk" id="root"><p style="padding:24px">Loading</p></div>
+<script src="../shared/ledger.js"></script>
+<script>
+(async function () {
+  const L = window.Ledger;
+  const BASE = new URL("../../../contract/samples/", location.href).href;
+  const q = new URLSearchParams(location.search).get("state") || "leak-open";
+  // which sample each state reads
+  const MAP = {
+    "all-clear":     { status: "all-clear", report: "all-clear",       repos: "all-clear" },
+    "leak-open":     { status: "leak-open", report: "leak-open",       repos: "leak-open" },
+    "no-record":     { status: "no-record", report: null,              repos: "no-record" },
+    "unread-repo":   { status: "all-clear", report: "unreadable-repo", repos: "unreadable-repo" },
+    "check-running": { status: "full",      report: "no-record",       repos: "full" },
+    "light":         { status: "leak-open", report: "leak-open",       repos: "leak-open" },
+    "dark":          { status: "leak-open", report: "leak-open",       repos: "leak-open" }
+  };
+  const m = MAP[q] || MAP["leak-open"];
+  document.documentElement.dataset.theme = q === "dark" ? "dark" : "light";
+  const get = async (k, v) => { if (!v) return null; const r = await fetch(BASE + k + "/" + v + ".json"); return r.ok ? r.json() : null; };
+  const [status, report, repos] = await Promise.all([get("status", m.status), get("report", m.report), get("repositories", m.repos)]);
+
+  const STEP = { remove_from_tree: "Remove it from the tree", rewrite_history: "Rewrite history", rotate_secret: "Rotate the secret", rerun_check: "Run the check again", grant_read_access: "Grant read access" };
+  const running = report && report.state === "running";
+  const open = status.totals.open_now;                 // totals.open_now
+  const leaking = status.leaking_now.state;            // leaking_now.state
+  const unread = report ? report.repositories_unreadable : 0; // report.repositories_unreadable
+  const watched = repos ? repos.totals.repositories : null;   // repositories totals.repositories
+
+  // one state for the mark in the menu bar
+  let st = "clear";
+  if (running) st = leaking === "yes" ? "leaking" : "running";
+  else if (leaking === "yes") st = "leaking";
+  else if (leaking === "unknown") st = "no_record";
+  else if (unread > 0) st = "unreadable";
+  const markState = running ? "running" : st;
+
+  const openText = open == null ? "–" : String(open);
+  let word, sub;
+  if (leaking === "yes") { word = open === 1 ? "1 leak open" : open + " leaks open"; sub = "Each one has a next step below"; }
+  else if (leaking === "unknown") { word = "No check yet"; sub = "Spillproof has no record to show"; }
+  else if (unread > 0) { word = unread === 1 ? "1 repository not read" : unread + " repositories not read"; sub = "No leak open in the others"; }
+  else { word = "All clear"; sub = "No leak open now"; }
+  if (running && leaking === "yes") sub = "A check is running. These leaks stay open.";
+  else if (running) { word = "Checking"; sub = "A check is running"; }
+
+  const leakList = (status.open_leaks || []).slice(0, 3).map((o) =>
+    `<li><div class="top"><span class="repo">${o.repository}</span><span class="lg-kind">${L.words(o.kind)}</span><span class="age">${L.age(o.age_ms)}</span></div><div class="lg-next">${STEP[o.next_step] || L.words(o.next_step)}</div></li>`).join("");
+  const more = (status.open_leaks || []).length > 3 ? `<div class="note">${status.open_leaks.length - 3} more in the app</div>` : "";
+
+  // checked of total: report.repositories_checked / repositories_total
+  let checkedRow, progress = "";
+  if (report) {
+    const c = report.repositories_checked, t = report.repositories_total;
+    checkedRow = `<div class="lg-pop-row"><span class="k">${running ? "Checked so far" : "Checked"}</span><span class="lg-right lg-num">${c} of ${t}</span></div>`;
+    if (running) progress = `<div class="prog"><div class="lg-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${t}" aria-valuenow="${c}"><i style="width:${t ? (c / t) * 100 : 0}%"></i></div></div>`;
+  } else {
+    checkedRow = `<div class="lg-pop-row"><span class="k">Checked</span><span class="lg-right nofield">Nothing checked yet</span></div>`;
+  }
+  const watchRow = watched != null ? `<div class="lg-pop-row"><span class="k">Watching</span><span class="lg-right lg-num">${watched} ${watched === 1 ? "repository" : "repositories"}</span></div>` : "";
+  let lastRow = "";
+  if (report && !running) {
+    const f = L.known(report.finished_at);
+    lastRow = `<div class="lg-pop-row"><span class="k">Last check</span><span class="lg-right lg-num">${f ? L.day(f) + ", " + L.clock(f) : L.reason(report.finished_at)}</span></div>`;
+  } else if (running) {
+    lastRow = `<div class="lg-pop-row"><span class="k">Started</span><span class="lg-right lg-num">${L.clock(report.started_at)}</span></div>`;
+  }
+  const unreadNote = unread > 0 && !running ? `<div class="note"><strong>${(repos.repositories.find((r) => r.state === "unreadable") || {}).name || "A repository"}</strong> could not be read. Next step: ${STEP.grant_read_access.toLowerCase()}.</div>` : "";
+  const noRecordNote = leaking === "unknown" ? `<div class="note">${L.reason(status.totals)}. Run a check to get the first record.</div>` : "";
+
+  const bigMark = L.mark(markState);
+  document.getElementById("root").innerHTML = `
+    <div class="lg-menubar" role="menubar" aria-label="Menu bar">
+      <span class="bar-other apple">&#63743;&nbsp;&nbsp;Finder&nbsp;&nbsp;File&nbsp;&nbsp;Edit&nbsp;&nbsp;View</span>
+      <span class="bar-other">Wi-Fi</span><span class="bar-other">Battery</span>
+      <button class="lg-status-item" data-state="${st === "leaking" ? "leaking" : ""}" data-open="true" aria-haspopup="true" aria-expanded="true" aria-label="Spillproof: ${word}" style="font:inherit;border:0;background:var(--lg-wash);color:inherit">${bigMark}<span class="lg-num">${openText}</span></button>
+      <span class="bar-other">Tue 20 Dec</span>
+    </div>
+    <div class="zoom"><span>The item, enlarged</span><span class="big" data-state="${st === "leaking" ? "leaking" : ""}">${bigMark}<span>${openText}</span><span class="lg-label" style="font-weight:400">${leaking === "yes" ? "open" : leaking === "unknown" ? "no record" : "open"}</span></span></div>
+    <section class="lg-popover" aria-label="Spillproof status" role="dialog">
+      <div class="head"><span class="fig lg-num" data-state="${leaking === "yes" ? "leaking" : ""}">${openText}</span><div><div class="word">${word}</div><div class="sub">${sub}</div></div></div>
+      ${leakList ? `<ul class="leaks" aria-label="Open leaks">${leakList}</ul>` : ""}${more}
+      ${checkedRow}${progress}${watchRow}${lastRow}
+      ${unreadNote}${noRecordNote}
+      ${L.checkButton(running)}
+      <a class="open-link" href="../overview/index.html">Open Spillproof</a>
+    </section>`;
+})();
+</script>
+</body>
+</html>

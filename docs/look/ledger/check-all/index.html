@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Check all now</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../shared/ledger.css">
+<style>
+  .ca-wrap { display: grid; place-items: start center; padding: var(--lg-s4) 0; }
+  .ca-sheet { width: min(640px, 100%); }
+  .ca-head { display: flex; align-items: flex-end; gap: var(--lg-s4); padding: var(--lg-s3) 0 var(--lg-s4); border-top: 2px solid var(--lg-ink); }
+  .ca-figure { font-size: var(--lg-t-figure); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .ca-of { font-size: var(--lg-t-lead); color: var(--lg-ink-2); padding-bottom: 4px; }
+  .ca-side { margin-left: auto; text-align: right; color: var(--lg-ink-2); }
+  .ca-head[data-tone="alert"] .ca-figure { color: var(--lg-alert); }
+  .ca-tally { display: grid; grid-template-columns: repeat(4, 1fr); border-top: .5px solid var(--lg-rule-strong); border-bottom: .5px solid var(--lg-rule-strong); margin: var(--lg-s4) 0; }
+  .ca-tally .lg-total:first-child { padding-left: 0; }
+  .ca-actions { display: flex; gap: var(--lg-s2); justify-content: flex-end; margin-top: var(--lg-s4); align-items: center; }
+  .ca-actions .ca-note { margin-right: auto; color: var(--lg-ink-2); }
+  .ca-pending td { color: var(--lg-ink-3); }
+</style>
+</head>
+<body>
+<div id="app" aria-live="polite"></div>
+<script src="../shared/ledger.js"></script>
+<script>
+(async function () {
+  const L = window.Ledger;
+  const q = new URLSearchParams(location.search);
+  const state = q.get("state") || "done";
+  const theme = state === "light" ? "light" : state === "dark" ? "dark" : null;
+  if (theme) document.documentElement.dataset.theme = theme;
+
+  // which contract sample feeds each state
+  const SAMPLE = {
+    "before-first": null,
+    running: "no-record",
+    done: "full",
+    failed: "failed",
+    "unread-repo": "unreadable-repo",
+    light: "full",
+    dark: "full",
+  };
+  const variant = SAMPLE[state] === undefined ? "full" : SAMPLE[state];
+
+  const repos = await L.load(["repositories"], "no-record");
+  let rep = null;
+  if (variant) rep = (await L.load(["report"], variant)).report;
+
+  const total = rep ? rep.repositories_total : repos.repositories.totals.repositories;
+  const checked = rep ? rep.repositories_checked : 0;
+  const unread = rep ? rep.repositories_unreadable : 0;
+  const results = rep ? rep.results : [];
+  const found = rep && rep.totals.total != null ? rep.totals.total : null;
+  const running = rep && rep.state === "running";
+  const failed = rep && rep.state === "failed";
+  const notChecked = Math.max(0, total - checked);
+  const leakRows = results.filter((r) => r.state === "leak_open").length;
+
+  const mapState = (s) => (s === "leak_open" ? "leaking" : s);
+  const fig = (v) => (v == null ? `<span class="lg-total-unknown">Not known</span>` : `<span class="lg-total-figure lg-num">${v}</span>`);
+  const total4 = (label, v, alert) =>
+    `<div class="lg-total"><div class="lg-label">${label}</div><div style="${alert ? "color:var(--lg-alert)" : ""}">${fig(v)}</div></div>`;
+
+  // ---- headline: the one thing read first
+  let title, sub, head, tone = "", actions = "";
+  if (!rep) {
+    title = "Check all now";
+    sub = "No check has run yet";
+    head = `<div class="ca-figure lg-num">${total}</div><div class="ca-of">repositories will be read</div>
+      <div class="ca-side">Nothing has been checked yet,<br>so no leak count is known.</div>`;
+    actions = `<span class="ca-note">Checks every public repository, once.</span>${L.checkButton(false)}`;
+  } else if (running) {
+    title = "Checking";
+    sub = "Started " + L.clock(rep.started_at);
+    head = `<div class="ca-figure lg-num">${checked}</div><div class="ca-of">of ${total} repositories checked</div>
+      <div class="ca-side">${L.reason(rep.finished_at)}</div>`;
+    actions = `<span class="ca-note">You can close this window. The check keeps going.</span>${L.checkButton(true)}`;
+  } else if (failed) {
+    title = "Check stopped";
+    sub = "Started " + L.clock(rep.started_at);
+    head = `<div class="ca-figure lg-num">${checked}</div><div class="ca-of">of ${total} repositories checked</div>
+      <div class="ca-side"><strong>The check failed.</strong><br>${notChecked} repositories were not checked.</div>`;
+    tone = "";
+    actions = `<span class="ca-note">Results below cover only the ${checked} that finished.</span>${L.checkButton(false).replace("Check all now", "Check all again")}`;
+  } else {
+    title = "Check finished";
+    sub = "Finished " + L.clock(rep.finished_at.value);
+    const open = found || 0;
+    tone = open > 0 ? "alert" : "";
+    head = `<div class="ca-figure lg-num">${found == null ? "–" : found}</div><div class="ca-of">${found === 1 ? "leak found" : "leaks found"} in this check</div>
+      <div class="ca-side">${checked} of ${total} repositories checked${unread ? `<br>${unread} could not be read` : ""}</div>`;
+    actions = `<span class="ca-note">${unread ? "Unread repositories need access before they can be checked." : "Every repository was read."}</span>${L.checkButton(false).replace("Check all now", "Check all again")}`;
+  }
+
+  const pct = total ? Math.round((checked / total) * 100) : 0;
+  const bar = rep && (running || failed)
+    ? `<div class="lg-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${checked}" aria-label="Repositories checked"><i style="width:${pct}%"></i></div>` : "";
+
+  // ---- tally: the four counts of this check
+  const tally = rep
+    ? `<div class="ca-tally">${total4("Checked", checked)}${total4("Not yet checked", notChecked)}${total4("Not read", unread)}${total4("Leaks found", running ? null : found, found > 0)}</div>`
+    : "";
+
+  // ---- ledger of results
+  let table = "";
+  if (!rep) {
+    table = `<div class="lg-empty"><div class="lg-empty-title">Before the first check</div>Press Check all now. Each repository appears here as it is read.</div>`;
+  } else if (results.length === 0 && running) {
+    table = `<div class="lg-empty"><div class="lg-empty-title">Waiting for the first result</div>${total} repositories are queued.</div>`;
+  } else if (results.length === 0) {
+    table = `<div class="lg-empty"><div class="lg-empty-title">No repositories to check</div>Spillproof watches no repository yet.</div>`;
+  } else {
+    const rows = results.map((r) => {
+      const s = mapState(r.state);
+      const f = r.finds;
+      const cell = f.total == null ? L.reason(f) : f.total === 0 ? "None" : L.kinds(f.by_kind);
+      return `<tr data-state="${s}"><td class="lg-gutter">${L.mark(s)}</td><td>${r.repository}</td><td>${L.STATE_WORD[s]}</td><td class="lg-right">${cell}</td></tr>`;
+    }).join("");
+    const pend = notChecked && (running || failed)
+      ? `<tr class="ca-pending"><td class="lg-gutter">${L.mark(running ? "running" : "no_record")}</td><td colspan="3">${notChecked} more ${failed ? "not checked" : "waiting"}</td></tr>` : "";
+    table = `<table class="lg-ledger"><thead><tr><th class="lg-gutter"></th><th>Repository</th><th>State</th><th class="lg-right">Finds</th></tr></thead><tbody>${rows}${pend}</tbody></table>`;
+  }
+
+  const notice = unread
+    ? `<div class="lg-notice" role="status">${L.mark("unreadable")}<span>${unread} ${unread === 1 ? "repository was" : "repositories were"} not read, so ${unread === 1 ? "its" : "their"} state is not known. The count above does not include ${unread === 1 ? "it" : "them"}.</span></div>` : "";
+  const failNotice = failed
+    ? `<div class="lg-notice" role="alert">${L.mark("unreadable")}<span>The check stopped at ${checked} of ${total}. Spillproof did not say why. Check all again to read the rest.</span></div>` : "";
+
+  const body = `<div class="ca-wrap"><section class="ca-sheet" aria-label="Check all now">
+    <h1 class="lg-sheet-title">${title}</h1><div class="lg-label" style="margin-bottom:8px">${sub}</div>
+    <div class="ca-head" data-tone="${tone}">${head}</div>${bar}${tally}${failNotice}${notice}${table}
+    <div class="ca-actions">${actions}</div></section></div>`;
+
+  document.getElementById("app").innerHTML = L.window({
+    page: "home",
+    title: "Check all now",
+    sub: rep ? "Run " + rep.run_id.replace("run-", "") : "",
+    openCount: null,
+    repoCount: total,
+    toolbarEnd: "",
+    body,
+  });
+})();
+</script>
+</body>
+</html>

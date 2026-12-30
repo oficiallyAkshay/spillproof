@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repositories · Spillproof</title>
+<link rel="stylesheet" href="../shared/ledger.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="../shared/ledger.js"></script>
+<script>
+(async function () {
+  const L = window.Ledger;
+  const state = new URLSearchParams(location.search).get("state") || "full";
+  // Which sample file each named state reads. Light, dark and check running read the full sample.
+  const FILES = { "full": "full", "thin": "thin", "empty": "empty", "all-clear": "all-clear", "leak-open": "leak-open",
+    "no-record": "no-record", "unread-repo": "unreadable-repo", "check-running": "full", "light": "full", "dark": "full" };
+  const variant = FILES[state] || "full";
+  if (state === "dark") document.documentElement.dataset.theme = "dark";
+  if (state === "light") document.documentElement.dataset.theme = "light";
+  const running = state === "check-running";
+
+  const data = (await L.load(["repositories"], variant)).repositories;
+  const app = document.getElementById("app");
+  if (!data) { app.innerHTML = L.window({ page: "repositories", title: "Repositories", body: '<div class="lg-empty"><div class="lg-empty-title">The record could not be read</div>Spillproof could not load the list of repositories. Try Check all now again.</div>', toolbarEnd: L.checkButton(false) }); return; }
+
+  const STATE = { clear: "clear", leak_open: "leaking", not_checked: "no_record", unreadable: "unreadable" };
+  const ORDER = { leak_open: 0, unreadable: 1, not_checked: 2, clear: 3 };
+  // Plain words for the reason a value is not known (unknown_reason of last_check).
+  const WHY = { unreadable: "Could not be read. Check that the folder is there and open to Spillproof.",
+    not_checked: "Not checked yet. Run Check all now.", no_record: "No record yet. Run Check all now.",
+    engine_unavailable: "The check engine is not running.", check_running: "A check is running." };
+  const now = new Date(data.generated_at).getTime();
+  const repos = data.repositories.slice().sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.name.localeCompare(b.name));
+  const total = data.totals.repositories;
+  const open = (data.totals.by_state.find((s) => s.state === "leak_open") || {}).count || 0;
+  const unread = (data.totals.by_state.find((s) => s.state === "unreadable") || {}).count || 0;
+
+  const rows = repos.map((r) => {
+    const s = STATE[r.state];
+    const lc = r.last_check;
+    const last = lc.value
+      ? `<span class="lg-num" title="${L.day(lc.value)} ${L.clock(lc.value)}">${L.age(now - new Date(lc.value).getTime())} ago</span>`
+      : `<span class="lg-label">${L.words(lc.unknown_reason)}</span>`;
+    let finds, kinds;
+    if (r.finds.total === null) { finds = `<span class="lg-label">–</span>`; kinds = `<span class="lg-label">${WHY[r.finds.unknown_reason] || L.reason(r.finds)}</span>`; }
+    else { finds = `<span class="lg-num">${r.finds.total}</span>`; kinds = r.finds.by_kind.length ? L.kinds(r.finds.by_kind) : `<span class="lg-label">None found</span>`; }
+    return `<tr data-state="${s}"><td class="lg-gutter">${L.mark(s)}</td><th scope="row" style="font-weight:600;font-size:13px;color:var(--lg-ink)">${r.name}</th>
+      <td><span class="lg-state-word" data-state="${s}">${L.STATE_WORD[s]}</span></td><td>${last}</td><td class="lg-right">${finds}</td><td>${kinds}</td></tr>`;
+  }).join("");
+
+  const head = `<tr><th class="lg-gutter"><span class="lg-label" style="position:absolute;left:-9999px">State mark</span></th><th>Repository</th><th>State</th><th>Last check</th><th class="lg-right">Finds</th><th>Kinds found</th></tr>`;
+  const unreadNote = unread > 0 ? `<div class="lg-notice" role="status">${L.mark("unreadable")}<span><strong>${unread} ${unread === 1 ? "repository was" : "repositories were"} not read.</strong> The reason is in the last column of its row. Finds there are not known, not zero.</span></div>` : "";
+  const runNote = running ? `<div class="lg-notice" role="status">${L.mark("running")}<span><strong>A check is running.</strong> Rows keep the record of the last finished check until it ends.</span></div>` : "";
+
+  let body;
+  if (total === 0) {
+    body = `<div class="lg-page-head"><h1 class="lg-page-title">Repositories</h1></div>
+      <div class="lg-empty"><div class="lg-empty-title">No repositories watched yet</div>Add a repository folder to Spillproof, then choose Check all now.</div>`;
+  } else {
+    const foot = data.totals.by_state.map((s) => `${L.words(s.state === "leak_open" ? "leak open" : s.state === "not_checked" ? "not checked" : s.state)} ${s.count}`).join(" · ");
+    body = `<div class="lg-page-head"><h1 class="lg-page-title">Repositories</h1><span class="lg-label">${total} watched${data.skipped_lines ? " · " + data.skipped_lines + " line of the record skipped" : ""}</span></div>
+      ${runNote}${unreadNote}
+      <table class="lg-ledger"><caption style="position:absolute;left:-9999px">Watched repositories, with state, last check and finds by kind</caption><thead>${head}</thead><tbody>${rows}</tbody>
+      <tfoot><tr><td></td><td>${total} ${total === 1 ? "repository" : "repositories"}</td><td colspan="4" class="lg-label" style="font-weight:400">${foot}</td></tr></tfoot></table>`;
+  }
+
+  app.innerHTML = L.window({
+    page: "repositories", title: "Repositories",
+    sub: total ? `${total} watched` : "",
+    openCount: open, repoCount: total,
+    foot: running ? "Checking now" : `Record read ${L.day(data.generated_at)}, ${L.clock(data.generated_at)}`,
+    toolbarEnd: L.checkButton(running), body
+  });
+})();
+</script>
+</body>
+</html>
