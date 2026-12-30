@@ -24,7 +24,7 @@ function models(screen, a) {
   if (screen === "home") return [homeModel(a, flags), reposModel(a, flags)];
   if (screen === "repositories") return [reposModel(a, flags), homeModel({ ...a, runs: null }, flags)];
   if (screen === "rules") return [rulesModel(a)];
-  if (screen === "menu-bar") return [homeModel({ ...a, runs: null, repositories: null }, flags)].concat(a.report ? [checkModel(a)] : []);
+  if (screen === "menu-bar") return [homeModel({ ...a, runs: null }, flags)].concat(a.report ? [checkModel(a)] : []);
   return [checkModel(a)];
 }
 

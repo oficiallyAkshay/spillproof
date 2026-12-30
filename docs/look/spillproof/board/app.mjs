@@ -63,13 +63,14 @@ function menuBar(root, a, state) {
   pop.append(el("div", "pop__title", el("strong", "", ...P.verdictText(v))), chips);
   if (c && v.tone === "running") pop.append(el("p", "ink2 pop__line", ...P.runningLine(c)));
   for (const l of m.leaks) pop.append(el("div", "pop__item", el("span", "", l.repository), el("span", "ink2", P.stepLabel(l.step))));
+  if (m.unreadable && m.unreadable.count.value) pop.append(el("p", "ink2 pop__line", n(m.unreadable.count), m.unreadable.count.value === 1 ? " repository not read, so not known to be clear" : " repositories not read, so not known to be clear"));
   pop.append(el("hr"), el("div", "pop__item", "Open Spillproof"), attr(el("div", "pop__item", v.tone === "running" ? "Check running…" : "Check all now"), v.tone === "running" ? { "aria-disabled": "true" } : {}), el("div", "pop__item", "Quit Spillproof"));
   root.append(el("div", "desk", bar, pop));
 }
 function checkAll(root, a, state) {
   const c = checkModel(a);
   const tone = c.running ? "running" : c.state === "failed" ? "unknown" : c.finds.value ? "leak" : "clear";
-  const head = el("section", "strip strip--" + tone, P.mark(tone, "Check"), el("h2", "strip__line", c.running ? (a.action && a.action.result === "joined" ? "You joined the running check" : "Checking now") : c.state === "failed" ? "The check did not finish" : c.finds.value ? [n(c.finds, "big"), c.finds.value === 1 ? " leak found" : " leaks found"] : "Nothing leaks"), el("span", "strip__f", el("span", "strip__v", ...P.runningLine(c))));
+  const head = el("section", "strip strip--" + tone, P.mark(tone, "Check"), el("h2", "strip__line", c.running ? (a.action && a.action.result === "joined" ? "You joined the running check" : "Checking now") : a.src.first ? "No check has run yet" : c.state === "failed" ? "The check did not finish" : c.finds.value ? [n(c.finds, "big"), c.finds.value === 1 ? " leak found" : " leaks found"] : "Nothing leaks"), el("span", "strip__f", el("span", "strip__v", ...P.runningLine(c))));
   const tiles = el("ul", "tiles tiles--wide");
   if (c.results.length) c.results.forEach((r) => tiles.append(el("li", "tile tile--" + P.toneOf(r.state), el("div", "tile__top", P.mark(P.toneOf(r.state), w(STATE, r.state)), el("strong", "tile__name", r.repository)), el("div", "tile__foot", el("span", "ink2", w(STATE, r.state)), r.finds.value == null ? el("span", "chip", reasonText(r.finds)) : el("span", "", n(r.finds), r.finds.value === 1 ? " find" : " finds")))));
   else tiles.append(el("li", "tile tile--none ink2", "Waiting for the first repository to be read."));

@@ -3,31 +3,33 @@
    Unknown is value null with a reason, never 0 and never clean. */
 
 export const STATES = {
-  home: ["full", "thin", "empty", "all-clear", "leak-open", "no-record", "unreadable-repo", "check-running", "light", "dark"],
-  repositories: ["full", "thin", "empty", "all-clear", "leak-open", "no-record", "unreadable-repo", "check-running", "light", "dark"],
+  home: ["full", "thin", "empty", "all-clear", "leak-open", "no-record", "unread-repo", "check-running", "light", "dark"],
+  repositories: ["full", "thin", "empty", "all-clear", "leak-open", "no-record", "unread-repo", "check-running", "light", "dark"],
   rules: ["full", "thin", "no-list", "light", "dark"],
-  "menu-bar": ["leak-open", "all-clear", "no-record", "empty", "check-running", "light", "dark"],
-  "check-all": ["idle", "running", "already-running", "done", "failed", "light", "dark"],
+  "menu-bar": ["leak-open", "all-clear", "no-record", "unread-repo", "check-running", "light", "dark"],
+  "check-all": ["before-first", "running", "already-running", "done", "failed", "unread-repo", "light", "dark"],
 };
 
 /* which contract sample files answer a state of a screen */
 export function sources(screen, state) {
-  const s = state || (screen === "rules" ? "full" : screen === "check-all" ? "idle" : screen === "menu-bar" ? "leak-open" : "full");
+  const first = state === "before-first";
+  const s0 = state === "before-first" ? "idle" : state === "unread-repo" ? (screen === "check-all" ? "unread-repo" : "unreadable-repo") : state;
+  const s = s0 || (screen === "rules" ? "full" : screen === "check-all" ? "idle" : screen === "menu-bar" ? "leak-open" : "full");
   const appearance = s === "light" || s === "dark" ? s : null;
   const running = s === "check-running" || s === "running" || s === "already-running";
   const base = appearance ? (screen === "menu-bar" ? "leak-open" : screen === "check-all" ? "done" : "full") : s === "check-running" ? "full" : s;
   if (screen === "rules") return { rules: ["rules", base === "no-list" ? "no-list" : base === "thin" ? "thin" : "full"], appearance, running: false };
   if (screen === "check-all") {
-    const map = { idle: ["report", "full"], running: ["report", "no-record"], "already-running": ["report", "no-record"], done: ["report", "full"], failed: ["report", "failed"] };
+    const map = { idle: ["report", first ? "empty" : "full"], "unread-repo": ["report", "unreadable-repo"], running: ["report", "no-record"], "already-running": ["report", "no-record"], done: ["report", "full"], failed: ["report", "failed"] };
     const extra = s === "running" ? ["actions", "start-response"] : s === "already-running" ? ["actions", "start-again-response"] : null;
-    return { report: map[base] || ["report", "full"], action: extra, status: ["status", "full"], appearance, running, state: s };
+    return { report: map[base] || ["report", "full"], action: extra, status: ["status", "full"], appearance, running, state: s, first };
   }
   const pick = base === "no-record" ? { status: "no-record", runs: "empty", repositories: "no-record" }
     : base === "unreadable-repo" ? { status: "all-clear", runs: "all-clear", repositories: "unreadable-repo" }
     : { status: base, runs: base, repositories: base };
   const out = { status: ["status", pick.status], appearance, running };
   if (screen === "home" || screen === "repositories") { out.runs = ["runs", pick.runs]; out.repositories = ["repositories", pick.repositories]; }
-  if (screen === "menu-bar") { out.report = running ? ["report", "no-record"] : null; }
+  if (screen === "menu-bar") { out.report = running ? ["report", "no-record"] : null; if (base === "unreadable-repo") out.repositories = ["repositories", "unreadable-repo"]; }
   if (screen === "home" && running) out.report = ["report", "no-record"];
   return out;
 }

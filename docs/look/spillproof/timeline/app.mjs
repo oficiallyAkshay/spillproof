@@ -61,6 +61,7 @@ function menuBar(root, a, state) {
   pop.append(el("div", "pop__title", el("strong", "", ...P.verdictText(v)), el("div", "ink2", m.range.to ? "Read " + P.stamp(a.status.generated_at) : "")));
   if (c && v.tone === "running") pop.append(el("p", "ink2 pop__line", ...P.runningLine(c)));
   for (const l of m.leaks) pop.append(el("div", "pop__item", el("span", "", l.repository), el("span", "ink2", "Open for " + P.ago(l.age.value))));
+  if (m.unreadable && m.unreadable.count.value) pop.append(el("p", "ink2 pop__line", n(m.unreadable.count), m.unreadable.count.value === 1 ? " repository not read, so not known to be clear" : " repositories not read, so not known to be clear"));
   pop.append(el("hr"), el("div", "pop__item", "Open Spillproof"), attr(el("div", "pop__item", v.tone === "running" ? "Check running…" : "Check all now"), v.tone === "running" ? { "aria-disabled": "true" } : {}), el("div", "pop__item", "Quit Spillproof"));
   root.append(el("div", "desk", bar, pop));
 }
@@ -70,7 +71,7 @@ function checkAll(root, a, state) {
   log.append(entry("ev--running", P.stamp(c.started), el("strong", "", "Started"), el("p", "ink2", w(SCOPE, c.scope), c.action ? ", run " + c.action.runId : "")));
   if (c.running) log.append(entry("ev--running", "Now", el("strong", "", "Reading repositories"), el("p", "", ...P.runningLine(c)), el("div", "", el("span", "btn", icon("stop"), "Stop check"), " ", P.link("Keep watching", "home", "check-running"))));
   for (const r of c.results) log.append(entry("ev--" + P.toneOf(r.state), "", el("strong", "", r.repository), " ", el("span", "ink2", w(STATE, r.state)), " ", r.finds.value == null ? el("span", "chip", reasonText(r.finds)) : el("span", "", n(r.finds), r.finds.value === 1 ? " find" : " finds")));
-  if (!c.running) log.append(entry(c.state === "failed" ? "ev--unknown" : c.finds.value ? "ev--leak" : "ev--clear", c.finished.value ? P.stamp(c.finished.value) : reasonText(c.finished), el("strong", "", c.state === "failed" ? "The check did not finish" : "Finished"), el("p", "", c.state === "failed" ? [n(c.checked), " of ", n(c.total), " repositories were read."] : c.finds.value ? [n(c.finds), c.finds.value === 1 ? " leak found." : " leaks found."] : "Nothing leaks."), el("div", "", el("span", "btn btn--primary", icon("run"), c.state === "failed" ? "Check again" : "Check all now"), " ", P.link("Open Repositories", "repositories", "full"))));
+  if (!c.running) log.append(entry(c.state === "failed" ? "ev--unknown" : c.finds.value ? "ev--leak" : "ev--clear", c.finished.value ? P.stamp(c.finished.value) : reasonText(c.finished), el("strong", "", c.state === "failed" ? "The check did not finish" : a.src.first ? "No check has run yet" : "Finished"), el("p", "", c.state === "failed" ? [n(c.checked), " of ", n(c.total), " repositories were read."] : c.finds.value ? [n(c.finds), c.finds.value === 1 ? " leak found." : " leaks found."] : "Nothing leaks."), el("div", "", el("span", "btn btn--primary", icon("run"), c.state === "failed" ? "Check again" : "Check all now"), " ", P.link("Open Repositories", "repositories", "full"))));
   root.append(shell("check", state, [el("h1", "h2", "Check all now"), log]));
 }
 export async function boot({ screen }) {

@@ -81,6 +81,7 @@ function menuBar(root, a, st, state) {
   const pop = el("div", "pop");
   pop.append(el("div", "pop__head", P.mark(v.tone, v.words), el("div", "", el("strong", "", ...P.verdictText(v)), el("div", "ink2", v.tone === "leak" ? "Open Spillproof to fix it." : P.verdictSub(v)))));
   if (c && v.tone === "running") pop.append(el("p", "ink2 pop__line", ...P.runningLine(c)));
+  if (m.unreadable && m.unreadable.count.value) pop.append(el("p", "ink2 pop__line", n(m.unreadable.count), m.unreadable.count.value === 1 ? " repository not read, so not known to be clear" : " repositories not read, so not known to be clear"));
   pop.append(el("hr"), el("div", "pop__item", "Open Spillproof"), attr(el("div", "pop__item", v.tone === "running" ? "Check running…" : "Check all now"), v.tone === "running" ? { "aria-disabled": "true" } : {}), el("hr"), el("div", "pop__item", "Quit Spillproof"));
   root.append(el("div", "desk", bar, pop));
 }
@@ -89,7 +90,7 @@ function checkAll(root, a, st, state) {
   const c = checkModel(a);
   const body = [];
   const tone = c.running ? "running" : c.state === "failed" ? "unknown" : c.state === "finished" ? (c.finds.value ? "leak" : "clear") : "unknown";
-  const title = c.running ? (a.action && a.action.result === "joined" ? "A check is already running. You joined it." : "Checking now") : c.state === "failed" ? "The check did not finish" : c.finds.value ? [n(c.finds, "big"), c.finds.value === 1 ? " leak found" : " leaks found"] : "Nothing leaks";
+  const title = c.running ? (a.action && a.action.result === "joined" ? "A check is already running. You joined it." : "Checking now") : a.src.first ? "No check has run yet" : c.state === "failed" ? "The check did not finish" : c.finds.value ? [n(c.finds, "big"), c.finds.value === 1 ? " leak found" : " leaks found"] : "Nothing leaks";
   body.push(el("section", "verdict verdict--" + tone, P.mark(tone, "Check"), el("div", "", el("h2", "verdict__line", ...[].concat(title)), el("p", "verdict__sub ink2", c.running ? P.runningLine(c) : ["Finished ", c.finished.value ? P.stamp(c.finished.value) : reasonText(c.finished), "."]))));
   if (c.running || c.state === "failed") {
     const prog = el("div", "prog" + (c.checked.value ? "" : " prog--none")); attr(prog, { role: "progressbar", "aria-label": "Repositories read" });
