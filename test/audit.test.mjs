@@ -323,3 +323,26 @@ test('an audit with more finds than a call can take as arguments ends with its c
   assert.equal(read({ resume: true }), N);
   const list = []; addAll(list, findings); assert.equal(list.length, N);
 });
+
+test('release files are read several at a time with the same finds as one after the other, and each read file is kept', () => {
+  const leak = Buffer.from(`file ${ADDR}\n`); const plain = Buffer.from('plain\n');
+  const files = { 501: leak, 502: plain, 503: plain, 504: leak, 505: plain, 506: plain };
+  const bin = mk('audit-bin-'); const store = mk('audit-store-');
+  for (const [id, b] of Object.entries(files)) fs.writeFileSync(path.join(store, id), b);
+  // A fake gh program for the helper processes: it prints the file whose id ends the endpoint, or fails for an unknown one.
+  fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\nfor a; do last=$a; done\nid=\${last##*/}\n[ -f "${store}/$id" ] || exit 1\ncat "${store}/$id"\n`, { mode: 0o755 });
+  const releases = Object.keys(files).map((id, i) => [i + 1, `v${i + 1}`, 'one', 'notes', [[Number(id), 'notes.txt', digestOf(files[id])]]]);
+  releases.push([9, 'v9', 'one', 'notes', [[999, 'gone.txt', digestOf(plain)]]]);
+  const run = (parallel, dir) => { const gh = fakeGh({ lists: { releases }, assets: files }); gh.parallel = parallel; const res = audit(cleanRepo(), gh, { findingsDir: dir, env: { ...env, PATH: `${bin}:${process.env.PATH}` } }); return { res, read: gh.calls.filter((c) => c.startsWith('file ')) }; };
+  const one = run(false, mk('audit-state-'));
+  const dir = mk('audit-state-');
+  const many = run(true, dir);
+  assert.deepEqual(many.read, [], 'the helper processes download, not the injected reader');
+  assert.deepEqual(many.res.findings, one.res.findings);
+  assert.deepEqual(many.res.unreadable.map((u) => u.why), one.res.unreadable.map((u) => u.why));
+  assert.equal(many.res.findings.length, 2);
+  // The files read are kept: the next run (even in one process) downloads only the one that could not be read.
+  const again = run(false, dir);
+  assert.deepEqual(again.read, ['file 999']);
+  assert.deepEqual(again.res.findings, one.res.findings);
+});
