@@ -38,7 +38,9 @@ export function entryOf(res) {
   if (res.fault) return { state: 'not-read', finds: 0, reason: clip(res.fault) };
   const finds = (res.findings || []).reduce((s, f) => s + (f.count || 1), 0);
   const rules = [...new Set((res.findings || []).map((f) => f.rule))].sort();
-  if (finds) return { state: 'leaking', finds, rules, ...(res.unreadable?.length ? { reason: `${res.unreadable.length} part(s) not read: ${clip(res.unreadable[0].why)}` } : {}) };
+  // A part not read means not read in full: never clean, and never read-in-full either, but the finds so far stay counted.
+  if (finds && res.unreadable?.length) return { state: 'not-read', finds, rules, reason: `${res.unreadable.length} part(s) not read: ${clip(res.unreadable[0].why)}` };
+  if (finds) return { state: 'leaking', finds, rules };
   if (res.unreadable?.length) return { state: 'not-read', finds: 0, reason: clip(res.unreadable[0].why) };
   return { state: 'clean', finds: 0 };
 }
@@ -109,8 +111,9 @@ export function childRunner({ cli, args = [], env = process.env, gh = (a) => spa
     c.on('error', (e) => resolve({ fault: `could not start: ${e.code || e.message}` }));
     c.on('close', () => {
       let j; try { j = JSON.parse(out); } catch { /* no answer */ }
-      if (j && Array.isArray(j.findings)) return resolve({ findings: j.findings, unreadable: j.unreadable || [] });
-      if (/rate limit/i.test(err)) {
+      const limited = j && (j.unreadable || []).some((u) => /rate limit/i.test(String(u.why)));
+      if ((j && Array.isArray(j.findings) && !limited) ) return resolve({ findings: j.findings, unreadable: j.unreadable || [] });
+      if (limited || /rate limit/i.test(err)) {
         const r = gh(['api', 'rate_limit', '--jq', '.resources.core.reset']);
         const at = Number(String(r.stdout).trim()) * 1000;
         return resolve({ rateLimit: Number.isFinite(at) && at > Date.now() ? at + 2000 : Date.now() + 60000 });
