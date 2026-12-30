@@ -70,6 +70,8 @@ public enum RunsScreen: Equatable, Sendable {
 }
 
 public enum ReportScreen: Equatable, Sendable {
+    /// No full check has run yet.
+    case noReportYet(Report)
     case running(Report)
     case failed(Report)
     case stopped(Report)
@@ -97,7 +99,7 @@ public enum ActionOutcome: Equatable, Sendable {
 /// opens a file of the engine or counts anything.
 public struct SpillproofClient: Sendable {
     private let source: EngineSource
-    private static let version = Version(major: 1, minor: 0)
+    private static let version = Version(major: 1, minor: 1)
     /// The major version of the contract this app reads.
     private static let major = 1
 
@@ -141,6 +143,7 @@ public struct SpillproofClient: Sendable {
     public func report() async -> Screen<ReportScreen> {
         await read(Report.self, .report) { r in
             switch r.state {
+            case .none: return .noReportYet(r)
             case .running: return .running(r)
             case .failed: return .failed(r)
             case .stopped: return .stopped(r)

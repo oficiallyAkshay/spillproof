@@ -1324,6 +1324,7 @@ public enum ReportState: String, Codable, Equatable, Sendable, CaseIterable {
     case finished = "finished"
     case failed = "failed"
     case stopped = "stopped"
+    case none = "none"
 }
 
 public enum ReportResultsItemState: String, Codable, Equatable, Sendable, CaseIterable {
@@ -1367,7 +1368,7 @@ public struct ReportResultsItem: Codable, Equatable, Sendable {
 public struct Report: Codable, Equatable, Sendable {
     public let contractVersion: Version
     public let generatedAt: Time
-    public let runId: RunId
+    public let runId: RunId?
     public let scope: String
     public let state: ReportState
     public let startedAt: Time
@@ -1378,7 +1379,7 @@ public struct Report: Codable, Equatable, Sendable {
     public let totals: Finds
     public let results: [ReportResultsItem]
 
-    public init(contractVersion: Version, generatedAt: Time, runId: RunId, scope: String, state: ReportState, startedAt: Time, finishedAt: TimeOrUnknown, repositoriesTotal: Count, repositoriesChecked: Count, repositoriesUnreadable: Count, totals: Finds, results: [ReportResultsItem]) {
+    public init(contractVersion: Version, generatedAt: Time, runId: RunId?, scope: String, state: ReportState, startedAt: Time, finishedAt: TimeOrUnknown, repositoriesTotal: Count, repositoriesChecked: Count, repositoriesUnreadable: Count, totals: Finds, results: [ReportResultsItem]) {
         self.contractVersion = contractVersion
         self.generatedAt = generatedAt
         self.runId = runId
@@ -1412,7 +1413,7 @@ public struct Report: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         contractVersion = try c.decode(Version.self, forKey: .contractVersion)
         generatedAt = try c.decode(Time.self, forKey: .generatedAt)
-        runId = try c.decode(RunId.self, forKey: .runId)
+        runId = try c.decode(RunId?.self, forKey: .runId)
         let scopeFixed = try c.decode(String.self, forKey: .scope)
         guard scopeFixed == "all_public" else { throw DecodingError.dataCorruptedError(forKey: .scope, in: c, debugDescription: "scope is not the fixed value all_public") }
         scope = scopeFixed
