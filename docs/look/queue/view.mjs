@@ -8,6 +8,11 @@ export const name = "Queue";
 const noRepos = (d) => d.repositories && d.repositories.totals.repositories === 0;
 const said = (x) => x.state === "not_checked" || x.state === "unreadable";
 const plural = (n, one, many) => (n === 1 ? one : many);
+// The step that clears a repository that was not confirmed: read access when it could not be read, a new check when it was never checked.
+const stateOf = (d, name) => { const r = d.repositories && d.repositories.repositories.find((x) => x.name === name); return r ? r.state : null; };
+const stepFor = (d, l) => (stateOf(d, l.repository) === "not_checked" ? "rerun_check" : openSplit(d).unconfirmed.includes(l) ? "grant_read_access" : l.next_step);
+// The last-check sentence is printed only when the loaded checks hold that check; a report of a check the list does not hold would give two times for one thing.
+const reportHeld = (d) => !!(d.report && d.runs && d.runs.runs.some((r) => r.started_at === d.report.started_at));
 const OUT = { clear: "Clear", leaks_found: "Leaks found", failed: "Failed", stopped: "Stopped", running: "Checking" };
 
 function say(d) {
@@ -32,13 +37,13 @@ function board(d) {
   for (const l of open) {
     named.add(l.repository);
     const un = unconfirmed.includes(l);
-    put(un ? "grant_read_access" : l.next_step, `<li class="q-card${un ? " unconf" : ""}"><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button><span>${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span>${un ? `<span class="quiet">Not confirmed: the last check could not read it.</span>` : ""}</li>`);
+    put(stepFor(d, l), `<li class="q-card${un ? " unconf" : ""}"><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button><span>${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span>${un ? `<span class="quiet">Not confirmed: the last check could not read it.</span>` : ""}</li>`);
   }
   const reps = d.repositories ? d.repositories.repositories : [];
   const clear = [];
   for (const x of reps) {
     if (named.has(x.name)) continue;
-    if (said(x)) put("grant_read_access", `<li class="q-card"><button class="link" data-repo="${esc(x.name)}">${esc(x.name)}</button><span class="quiet">${esc(REPO_STATE[x.state])}</span></li>`);
+    if (said(x)) put(x.state === "not_checked" ? "rerun_check" : "grant_read_access", `<li class="q-card"><button class="link" data-repo="${esc(x.name)}">${esc(x.name)}</button><span class="quiet">${esc(REPO_STATE[x.state])}</span></li>`);
     else clear.push(`<li class="q-card"><button class="link" data-repo="${esc(x.name)}">${esc(x.name)}</button><span class="quiet">${esc(REPO_STATE[x.state])}</span></li>`);
   }
   const todo = [...cols.entries()].map(([st, rows]) => `<section class="q-col todo"><div class="q-ch">${nextControl(st)}</div><ul class="q-cards">${rows.join("")}</ul></section>`).join("");
@@ -54,7 +59,9 @@ function runs(d, ui = {}) {
     const n = r.finds.total;
     const t = `${fmtDay(r.started_at)} ${fmtClock(r.started_at)}. ${OUT[r.outcome] || "Unknown"}${n == null ? "" : ", " + n + " " + plural(n, "find", "finds")}. ${SCOPE[r.scope]}${r.duration_ms.value != null ? ". Took " + fmtDuration(r.duration_ms.value) : ""}`;
     const what = n != null ? `<b class="num">${n}</b> <span class="quiet">${plural(n, "find", "finds")}</span>` : `<span class="quiet">${esc(r.outcome === "running" ? "Checking now" : unknownText(r.finds.unknown_reason))}</span>`;
-    return `<li class="q-step-run ${r.outcome}" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}"><span class="q-dot"></span><span class="q-when2 num">${esc(fmtDay(r.started_at))}, ${esc(fmtClock(r.started_at))}</span>${outcomeTag(r.outcome)}<span class="q-n">${what}</span></li>`;
+    const un = d.report && d.report.state !== "running" && d.report.started_at === r.started_at ? d.report.repositories_unreadable : 0;
+    const what2 = what + (un ? ` <span class="quiet">${un} not read</span>` : "");
+    return `<li class="q-step-run ${r.outcome}" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}"><span class="q-dot"></span><span class="q-when2 num">${esc(fmtDay(r.started_at))}, ${esc(fmtClock(r.started_at))}</span>${outcomeTag(r.outcome)}<span class="q-n">${what2}</span></li>`;
   };
   const all = Math.max(d.runs.page.total, d.status && d.status.totals.unknown_reason == null ? d.status.totals.runs : 0);
   const cut = all > list.length ? `Newest <span class="num">${list.length}</span> of <span class="num">${all}</span> checks, oldest first.` : `All <span class="num">${list.length}</span> ${plural(list.length, "check", "checks")}, oldest first.`;
@@ -67,7 +74,7 @@ function facts(d) {
 }
 function reportLine(d) {
   const r = d.report;
-  if (!r || r.state === "running" || r.repositories_total === 0) return "";
+  if (!r || r.state === "running" || r.repositories_total === 0 || !reportHeld(d)) return "";
   const found = r.totals.total == null ? "" : r.totals.total > 0 ? ` It found <span class="num">${r.totals.total}</span> ${plural(r.totals.total, "leak", "leaks")}.` : r.repositories_unreadable ? "" : " It found nothing.";
   return `<p class="quiet q-report">${r.state === "failed" ? "The last check failed" : "Last check"} ${lastCheckAgo(d)}.${found}</p>`;
 }
@@ -96,7 +103,7 @@ function repos(d, ui) {
     const l = openBy.get(x.name);
     const when = said(x) && !x.last_check.value ? "" : inLast(x) ? "In the last check" : x.last_check.value ? "Checked " + fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value) : unknownText(x.last_check.unknown_reason);
     const finds = x.finds.total == null ? (said(x) ? "" : esc(unknownText(x.finds.unknown_reason))) : x.finds.total === 0 ? "No finds" : x.finds.by_kind.map((k) => `${esc(KIND[k.kind])} <span class="num">${k.count}</span>`).join(", ");
-    const step = l ? nextControl(said(x) ? "grant_read_access" : l.next_step) : x.state === "unreadable" ? `<span class="quiet">Give Spillproof read access, then check again.</span>` : "";
+    const step = l ? nextControl(stepFor(d, l)) : x.state === "not_checked" ? nextControl("rerun_check") : x.state === "unreadable" ? `<span class="quiet">Give Spillproof read access, then check again.</span>` : "";
     const open = l ? `${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span>${said(x) ? " (not confirmed)" : ""}` : "";
     const sel = x.name === ui.repo;
     return `<li class="q-rr${sel ? " sel" : ""}" ${sel ? 'data-sel aria-current="true"' : ""}><b>${esc(x.name)}</b><span class="q-rt">${[open, finds, when].filter(Boolean).map((t) => `<span>${t}</span>`).join("")}</span>${step ? `<span class="q-ra">${step}</span>` : ""}</li>`;
@@ -134,11 +141,10 @@ export function menuPanel(d, ui) {
   const open = d.status ? d.status.open_leaks : [];
   const first = open[0];
   const more = open.length > 1 ? open.slice(1).map((l) => `<li>${esc(l.repository)}, ${esc(KIND[l.kind])}</li>`).join("") : "";
-  const next = first ? `<div class="mp-next"><span class="quiet">Do next</span><b>${esc(NEXT_STEP[unconfirmedOf(d, first) ? "grant_read_access" : first.next_step])}</b><span>${esc(first.repository)}, ${esc(KIND[first.kind])}, open <span class="num">${esc(fmtAge(first.age_ms))}</span></span>${more ? `<ul class="mp-more">${more}</ul>` : ""}</div>` : "";
-  const ago = noRepos(d) ? "" : lastCheckAgo(d);
+  const next = first ? `<div class="mp-next"><span class="quiet">Do next</span><b>${esc(NEXT_STEP[stepFor(d, first)])}</b><span>${esc(first.repository)}, ${esc(KIND[first.kind])}, open <span class="num">${esc(fmtAge(first.age_ms))}</span></span>${more ? `<ul class="mp-more">${more}</ul>` : ""}</div>` : "";
+  const ago = noRepos(d) || !reportHeld(d) ? "" : lastCheckAgo(d);
   return `<div class="mp"><div class="mp-head ${s.tone}"><span class="lead-icon">${menuIcon(d, ui)}</span><b>${esc(s.text)}</b></div>
     ${offlineNote(d)}${next}
     ${ago ? `<p class="quiet mp-last">Last check ${ago}</p>` : ""}
     <div class="mp-actions">${noRepos(d) ? `<span class="quiet">Put the pre-push hook in a repository.</span>` : checkControl(d, ui)}<button class="btn" data-go="home" data-menu>Open Spillproof</button></div></div>`;
 }
-const unconfirmedOf = (d, l) => openSplit(d).unconfirmed.includes(l);
