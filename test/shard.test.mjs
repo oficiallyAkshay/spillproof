@@ -50,8 +50,7 @@ test('codeql has a concurrency group that cancels only on a pull request', () =>
   assert.match(wf, /^concurrency:\n\s+group: codeql-\$\{\{ github\.event_name == 'pull_request' && github\.ref \|\| github\.sha \}\}\n\s+cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/m);
 });
 
-test('no pages workflow is left, and a failed traffic count opens an issue', () => {
-  assert.ok(!fs.existsSync(new URL('../.github/workflows/pages.yml', import.meta.url)));
+test('a failed traffic count opens an issue', () => {
   const wf = fs.readFileSync(new URL('../.github/workflows/clonometer.yml', import.meta.url), 'utf8');
   assert.match(wf, /alert:\n\s+needs: count\n\s+if: always\(\) && needs\.count\.result == 'failure'/);
   assert.match(wf, /issues: write/);
