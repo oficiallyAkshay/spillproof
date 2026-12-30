@@ -4,7 +4,7 @@ import { readFileSync, existsSync, readdirSync } from "node:fs";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
-const files = ["docs/look/data/load.js", "docs/look/rollcall/shared/app.js", "docs/look/coverage/shared/app.js"];
+const files = ["docs/look/data/load.js", "docs/look/rollcall/shared/app.js", "docs/look/coverage/shared/app.js", "docs/look/sentry/shared/app.js", "docs/look/atlas/shared/app.js", "docs/look/journal/shared/app.js"];
 const parts = ["status", "runs", "repositories", "rules", "report", "actions"];
 const names = new Set(parts.flatMap((p) => readdirSync(new URL(`contract/samples/${p}/`, root)).map((f) => f.replace(".json", ""))));
 
@@ -33,7 +33,7 @@ test("no number is typed into the new pages as data", () => {
 });
 
 test("every page of each direction loads its screen function", () => {
-  for (const d of ["rollcall", "coverage"]) for (const [dir, fn] of [["overview", "overview"], ["repositories", "repositories"], ["rules", "rules"], ["check-all", "checkAll"], ["menu-bar", "menuBar"]]) {
+  for (const d of ["rollcall", "coverage", "sentry", "atlas", "journal"]) for (const [dir, fn] of [["overview", "overview"], ["repositories", "repositories"], ["rules", "rules"], ["check-all", "checkAll"], ["menu-bar", "menuBar"]]) {
     assert.ok(read(`docs/look/${d}/${dir}/index.html`).includes(`{ ${fn} }`), `${d}/${dir}`);
     assert.ok(read(`docs/look/${d}/shared/app.js`).includes(`export async function ${fn}(`), `${d} ${fn}`);
   }

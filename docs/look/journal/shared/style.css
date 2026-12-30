@@ -1,0 +1,14 @@
+/* Journal: serif page, a contents column on the left, dated entries. Colour tokens come from the base style. */
+.jr{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100%;font-family:ui-serif,Georgia,"Times New Roman",serif}
+.jr-toc{border-right:1px solid var(--line);padding:var(--sp-8) var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-5);background:var(--bg-side)}.jr-name{font-size:var(--fs-head)}
+.jr-toc nav{display:flex;flex-direction:column;gap:var(--sp-1);font-family:var(--font)}.jr-toc nav a{display:flex;align-items:center;gap:var(--sp-2);min-height:var(--tap);padding:0 var(--sp-2);text-decoration:none;border-left:3px solid transparent}
+.jr-toc nav a[aria-current=page]{border-left-color:var(--text);font-weight:700}.pip{min-width:20px;padding:0 6px;border-radius:10px;background:#a81d15;color:#fff;font-size:var(--fs-cap);line-height:20px;text-align:center}
+.jr-page{max-width:720px;padding:var(--sp-8) var(--sp-8) var(--sp-10);display:flex;flex-direction:column;gap:var(--sp-6)}
+.jr-page h1{margin:0;font-size:34px;line-height:1.15;font-weight:600}.jr-page h1 .mark{font-size:inherit;gap:.3em;align-items:center}.jr-page h1 .mark svg{width:.6em;height:.6em}
+.lede{margin:0;font-size:18px;line-height:1.5;color:var(--text-2)}.jr-page h2{margin:0 0 var(--sp-3);font-size:var(--fs-cap);text-transform:uppercase;letter-spacing:.08em;font-family:var(--font);color:var(--text-2)}
+.entry{margin:0 0 var(--sp-3);font-size:16px;line-height:1.55}.entry.leak{padding-left:var(--sp-4);border-left:4px solid var(--leak)}.entry.run{color:var(--accent)}
+.day{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--sp-4);padding:var(--sp-3) 0;border-top:1px solid var(--line)}.day time{font-size:var(--fs-cap);color:var(--text-2);padding-top:3px}.day p{margin:0;font-size:16px;line-height:1.55}
+.day.leak_open{box-shadow:inset 4px 0 var(--leak);padding-left:var(--sp-4)}.day.unreadable{box-shadow:inset 4px 0 var(--warn);padding-left:var(--sp-4)}
+.bar-prog{height:6px;border-radius:3px;background:var(--bg-hover);overflow:hidden}.bar-prog i{display:block;height:100%;background:var(--accent)}
+.sub{color:var(--text-2);font-size:var(--fs-cap);font-family:var(--font);margin:0}.jr-pop{display:flex;flex-direction:column;gap:var(--sp-2);font-family:ui-serif,Georgia,serif}.jr-pop .pv{font-size:var(--fs-title);font-weight:700}.jr-pop p{margin:0}
+@media(max-width:720px){.jr{grid-template-columns:minmax(0,1fr)}.jr-toc{padding:var(--sp-3)}.jr-toc nav{flex-direction:row;flex-wrap:wrap}.jr-page{padding:var(--sp-5) var(--sp-4)}.jr-page h1{font-size:26px}.day{grid-template-columns:minmax(0,1fr);gap:var(--sp-1)}}

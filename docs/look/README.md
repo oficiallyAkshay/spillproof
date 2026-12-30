@@ -31,3 +31,15 @@ Sample fault, not of the look: `report/thin` describes a check of Dec 20 while `
 Round 35: at 860 px and narrower the Roster window grows with its content (no clip, no hidden scroll), and the repositories with their actions (Replace the secret, Give read access, Rewrite the history) come before the chart and the log. Not yet re-reviewed.
 
 Round 36: Roster is dropped (three failed reviews: the checks chart was one bar in a mostly empty plot). Its files are removed. Queue is a new idea, drawn on an empty page: it shares only `shared/` and the contract. No FULL run of Queue is on record yet; `design-review.json` says so.
+
+## Round 3: Sentry, Atlas, Journal
+
+Three more directions, each a different idea of what the first thing on the screen is. They read the same contract samples through `docs/look/data/load.js` and draw no window controls; the real window supplies them.
+
+| Direction | Idea | Information design | Data visualization | Actionability |
+|---|---|---|---|---|
+| `sentry/` | The answer comes first: a tinted band says what to do, the page below is the proof | One verdict, then the steps, then the figures | Figures and a list of checks, no chart | The next step of each open leak is the largest line under the verdict |
+| `atlas/` | The portfolio is a map: one tile for each repository, wider with more finds | Key on the rail, tiles worst first | Tile width, column height of finds per run, bars by kind, one segment for each repository while a check runs | The next step sits under the tiles, the check button is on the rail |
+| `journal/` | The record is told in dated sentences, newest first | Reads like a notebook, one entry for each check or repository | A thin bar for check progress, otherwise words | The open leak is the first entry, with its next step in bold |
+
+Capture a direction with `node docs/look/sync-design.mjs <name>` and then the capture command on `.report/design/<name>`.
