@@ -14,7 +14,7 @@ import { installHook } from '../src/hookinstall.mjs';
 import { settingsFault } from '../src/settings.mjs';
 import { packsMarkdown, messageOf } from '../src/packs.mjs';
 import { setDeadline, DEADLINE_MS } from '../src/env.mjs';
-import { homeOf, remoteUrl } from '../src/where.mjs';
+import { homeOf, HOME_VAR, remoteUrl } from '../src/where.mjs';
 import { runPush, startAskRemote, pushReport, loadPushConfig } from '../src/push.mjs';
 import { setup } from '../src/setup.mjs';
 import { parseSourceSpec } from '../src/privatesources.mjs';
@@ -114,7 +114,7 @@ if (flags['pre-commit'] || flags['commit-msg'] !== undefined) {
 // Exit 0 clean, 1 finds (the run fails), 2 a part could not be read.
 if (flags['on-public']) {
   const given = ['config', 'wordlist', 'hashes'].filter((o) => flags[o] !== undefined).map((o) => `--${o}`);
-  const envGiven = ['SPILLPROOF_WORDLIST', 'SPILLPROOF_HOME', 'SPILLPROOF_PRIVATE_LIST', 'SPILLPROOF_PRIVATE_LIST_COMMAND', 'SPILLPROOF_CONFIG'].filter((v) => process.env[v]);
+  const envGiven = ['SPILLPROOF_WORDLIST', HOME_VAR, 'SPILLPROOF_PRIVATE_LIST', 'SPILLPROOF_PRIVATE_LIST_COMMAND', 'SPILLPROOF_CONFIG'].filter((v) => process.env[v]);
   if (given.length || envGiven.length) usageFail(NAME, '--on-public uses the general rules only and takes no private list, hashes or settings file', USAGE);
   const t = parseTarget(positionals[0] || '');
   if (t.kind !== 'github') usageFail(NAME, t.fault || '--on-public takes a GitHub repository (owner/name)', USAGE);
@@ -133,7 +133,7 @@ if (flags['on-public']) {
 }
 if (flags.ci) {
   const given = ['config', 'wordlist', 'hashes'].filter((o) => flags[o] !== undefined).map((o) => `--${o}`);
-  const envGiven = ['SPILLPROOF_WORDLIST', 'SPILLPROOF_HOME', 'SPILLPROOF_PRIVATE_LIST', 'SPILLPROOF_CONFIG'].filter((v) => process.env[v]);
+  const envGiven = ['SPILLPROOF_WORDLIST', HOME_VAR, 'SPILLPROOF_PRIVATE_LIST', 'SPILLPROOF_CONFIG'].filter((v) => process.env[v]);
   if (given.length || envGiven.length) usageFail(NAME, '--ci uses the general rules only and takes no private list, hashes or settings file', USAGE);
   const sha = OID; const zero = /^0+$/;
   const base = flags.base && !zero.test(flags.base) ? flags.base : '';

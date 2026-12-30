@@ -4,8 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
+// The name of the variable that sets the home folder, for a host that must tell whether it is set.
+export const HOME_VAR = 'SPILLPROOF_HOME';
+
 // The private home folder: SPILLPROOF_HOME, else ~/.spillproof, else none.
-export const homeOf = (env = process.env) => env.SPILLPROOF_HOME || (env.HOME ? path.join(env.HOME, '.spillproof') : null);
+export const homeOf = (env = process.env) => env[HOME_VAR] || (env.HOME ? path.join(env.HOME, '.spillproof') : null);
 
 // The settings file, in one load order: the file named by a flag, else SPILLPROOF_CONFIG, else <home>/config.json when it exists.
 // { file, named } with file null when there is none; a named file is never skipped for being absent.
