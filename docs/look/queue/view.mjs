@@ -1,6 +1,6 @@
 // Queue: what to do is the spine. Home is the work in order: each open leak under the step that clears it,
 // then the checks laid out by day, then what is watched. Repositories and Rules answer the next question.
-import { KIND, SCOPE, REPO_STATE, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, headline, openSplit, zoneLabel, dayList, dayId } from "../shared/data.mjs";
+import { KIND, NEXT_STEP, SCOPE, REPO_STATE, esc, fmtAge, fmtDay, fmtClock, fmtAgo, fmtRange, fmtDuration, unknownText, headline, openSplit, zoneLabel, dayList, dayId } from "../shared/data.mjs";
 import { lastCheckAgo, sayHeadline, outcomeTag, repoTag, checkControl, shape, menuIcon, nextControl, hasUnread } from "../shared/parts.mjs";
 
 export const name = "Queue";
@@ -21,55 +21,44 @@ function lead(d) {
 }
 const offlineNote = (d) => (d.error ? `<p class="note warn" role="alert">${esc(d.error.error.next_step)}</p>` : "");
 
-// The work: every open leak, and every repository that was not read, under the step that clears it.
-function work(d) {
+// The board: one column for each step that clears a problem, and one for what is clear.
+// Every repository is in exactly one column.
+function board(d) {
   const open = d.status.open_leaks;
   const { unconfirmed } = openSplit(d);
-  const items = open.map((l) => ({ step: unconfirmed.includes(l) ? "grant_read_access" : l.next_step, l, un: unconfirmed.includes(l) }));
-  const named = new Set(open.map((l) => l.repository));
-  const unread = d.repositories ? d.repositories.repositories.filter((x) => said(x) && !named.has(x.name)) : [];
-  for (const x of unread) items.push({ step: "grant_read_access", repo: x });
-  if (!items.length) return "";
-  const steps = [...new Set(items.map((i) => i.step))];
-  const groups = steps.map((st) => {
-    const rows = items.filter((i) => i.step === st).map((i) => {
-      if (i.l) return `<li class="q-item${i.un ? " unconf" : ""}"><button class="link" data-repo="${esc(i.l.repository)}">${esc(i.l.repository)}</button><span class="q-what">${esc(KIND[i.l.kind])}, open <span class="num">${esc(fmtAge(i.l.age_ms))}</span>${i.un ? ` <span class="quiet">Not confirmed: the last check could not read it.</span>` : ""}</span></li>`;
-      const r = i.repo;
-      return `<li class="q-item"><button class="link" data-repo="${esc(r.name)}">${esc(r.name)}</button><span class="q-what quiet">${esc(REPO_STATE[r.state])}</span></li>`;
-    }).join("");
-    return `<section class="q-group"><div class="q-step">${nextControl(st)}</div><ul class="q-items">${rows}</ul></section>`;
-  }).join("");
-  return `<section class="q-block"><h2>To do</h2>${groups}</section>`;
+  const cols = new Map();
+  const put = (step, html) => { if (!cols.has(step)) cols.set(step, []); cols.get(step).push(html); };
+  const named = new Set();
+  for (const l of open) {
+    named.add(l.repository);
+    const un = unconfirmed.includes(l);
+    put(un ? "grant_read_access" : l.next_step, `<li class="q-card${un ? " unconf" : ""}"><button class="link" data-repo="${esc(l.repository)}">${esc(l.repository)}</button><span>${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span></span>${un ? `<span class="quiet">Not confirmed: the last check could not read it.</span>` : ""}</li>`);
+  }
+  const reps = d.repositories ? d.repositories.repositories : [];
+  const clear = [];
+  for (const x of reps) {
+    if (named.has(x.name)) continue;
+    if (said(x)) put("grant_read_access", `<li class="q-card"><button class="link" data-repo="${esc(x.name)}">${esc(x.name)}</button><span class="quiet">${esc(REPO_STATE[x.state])}</span></li>`);
+    else clear.push(`<li class="q-card"><button class="link" data-repo="${esc(x.name)}">${esc(x.name)}</button><span class="quiet">${esc(REPO_STATE[x.state])}</span></li>`);
+  }
+  const todo = [...cols.entries()].map(([st, rows]) => `<section class="q-col todo"><div class="q-ch">${nextControl(st)}</div><ul class="q-cards">${rows.join("")}</ul></section>`).join("");
+  const ok = clear.length ? `<section class="q-col ok"><div class="q-ch"><span class="q-okh">${shape("ok")}Clear</span></div><ul class="q-cards">${clear.join("")}</ul></section>` : "";
+  return `<section class="q-block"><h2>Repositories by what they need</h2><div class="q-board">${todo}${ok}</div></section>`;
 }
 
-function watched(d) {
-  const r = d.repositories;
-  if (!r || !r.repositories.length) return "";
-  const rows = r.repositories.map((x) => `<li><button class="link" data-repo="${esc(x.name)}">${esc(x.name)}</button>${repoTag(x.state)}</li>`).join("");
-  return `<section class="q-block"><h2>Watched</h2><ul class="q-watch">${rows}</ul></section>`;
-}
-
-// The checks by day: every day of the range is a column; each check is one mark in its day.
-function days(d, ui = {}) {
-  const runs = d.runs.runs.filter((r) => !(ui.stopped && r.outcome === "running"));
-  if (!runs.length) return `<section class="q-block"><h2>Checks by day</h2><p class="quiet">No checks yet. Check all now runs the first one.</p></section>`;
-  // The days of the range the figures count come first, so a week with one check shows its idle days as idle.
-  const list = dayList([...runs.map((r) => r.started_at), ...(d.status ? [d.status.range.from, d.status.range.to] : [])]);
-  const by = new Map(list.map((day) => [dayId(day), []]));
-  for (const r of runs.slice().reverse()) by.get(dayId(r.started_at)).push(r);
+// The last checks as one sequence, oldest to newest, joined by a line. Only checks the page holds are drawn.
+function runs(d, ui = {}) {
+  const list = d.runs.runs.filter((r) => !(ui.stopped && r.outcome === "running")).slice().reverse();
+  if (!list.length) return `<section class="q-block"><h2>Checks</h2><p class="quiet">No checks yet. Check all now runs the first one.</p></section>`;
   const mark = (r) => {
     const n = r.finds.total;
     const t = `${fmtDay(r.started_at)} ${fmtClock(r.started_at)}. ${OUT[r.outcome] || "Unknown"}${n == null ? "" : ", " + n + " " + plural(n, "find", "finds")}. ${SCOPE[r.scope]}${r.duration_ms.value != null ? ". Took " + fmtDuration(r.duration_ms.value) : ""}`;
     const what = n != null ? `<b class="num">${n}</b> <span class="quiet">${plural(n, "find", "finds")}</span>` : `<span class="quiet">${esc(r.outcome === "running" ? "Checking now" : unknownText(r.finds.unknown_reason))}</span>`;
-    return `<li class="q-mark ${r.outcome}" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}"><span class="q-clock num">${esc(fmtClock(r.started_at))}</span>${outcomeTag(r.outcome)}<span class="q-n">${what}</span></li>`;
+    return `<li class="q-step-run ${r.outcome}" tabindex="0" title="${esc(t)}" aria-label="${esc(t)}"><span class="q-dot"></span><span class="q-when2 num">${esc(fmtDay(r.started_at))}, ${esc(fmtClock(r.started_at))}</span>${outcomeTag(r.outcome)}<span class="q-n">${what}</span></li>`;
   };
-  const cols = list.map((day) => {
-    const rs = by.get(dayId(day));
-    return `<li class="q-day${rs.length ? "" : " idle"}"><span class="q-date num">${esc(fmtDay(day))}</span>${rs.length ? `<ul class="q-marks">${rs.map(mark).join("")}</ul>` : `<span class="q-none quiet">No check</span>`}</li>`;
-  }).join("");
   const all = Math.max(d.runs.page.total, d.status && d.status.totals.unknown_reason == null ? d.status.totals.runs : 0);
-  const cut = all > runs.length ? `<p class="quiet q-cover">Newest <span class="num">${runs.length}</span> of <span class="num">${all}</span> checks.</p>` : "";
-  return `<section class="q-block"><h2>Checks by day <span class="quiet zone">Times in ${esc(zoneLabel(runs[0].started_at))}</span></h2><ol class="q-days" aria-label="Checks, one column for each day">${cols}</ol>${cut}</section>`;
+  const cut = all > list.length ? `Newest <span class="num">${list.length}</span> of <span class="num">${all}</span> checks, oldest first.` : `All <span class="num">${list.length}</span> ${plural(list.length, "check", "checks")}, oldest first.`;
+  return `<section class="q-block"><h2>Checks <span class="quiet zone">Times in ${esc(zoneLabel(list[0].started_at))}</span></h2><ol class="q-run" aria-label="Checks in order">${list.map(mark).join("")}</ol><p class="quiet q-cover">${cut}</p></section>`;
 }
 
 function facts(d) {
@@ -88,14 +77,14 @@ function home(d, ui) {
   if (d.error && !st) return `<div class="q-page">${lead(d)}${offlineNote(d)}</div>`;
   if (!st || !["yes", "no"].includes(st.leaking_now.state)) {
     const first = !st || (st.leaking_now.unknown_reason || "no_record") === "no_record";
-    return `<div class="q-page">${lead(d)}${first ? `<p class="q-big">Check all now writes the first record.</p>` : ""}</div>`;
+    return `<div class="q-page">${lead(d)}${first ? `<p class="q-big">Check all now writes the first record.</p>` : ""}${d.repositories && d.repositories.repositories.length ? `<section class="q-block"><h2>Watched</h2><ul class="q-watch">${d.repositories.repositories.map((x) => `<li><button class="link" data-repo="${esc(x.name)}">${esc(x.name)}</button>${repoTag(x.state)}</li>`).join("")}</ul></section>` : ""}</div>`;
   }
   if (noRepos(d)) return `<div class="q-page">${lead(d)}<p class="q-big">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const clear = !st.open_leaks.length && headline(d).tone === "clear";
-  return `<div class="q-page">${lead(d)}${facts(d)}${work(d)}${clear ? `<p class="quiet q-nothing">Nothing to do.</p>` : ""}${days(d, ui)}${reportLine(d)}${watched(d)}</div>`;
+  return `<div class="q-page">${lead(d)}${facts(d)}${board(d)}${runs(d, ui)}${reportLine(d)}</div>`;
 }
 
-// Repositories: each repository is a card with its own state, its finds and its step.
+// Repositories: grouped by state, one sentence for each repository that says what happened and what to do.
 function repos(d, ui) {
   const r = d.repositories;
   if (!r && d.error) return `<div class="q-page">${lead(d)}${offlineNote(d)}</div>`;
@@ -103,27 +92,31 @@ function repos(d, ui) {
   const rep = d.report && d.report.state !== "running" ? d.report : null;
   const inLast = (x) => rep && x.last_check.value && new Date(x.last_check.value) >= new Date(rep.started_at);
   const openBy = new Map(((d.status && d.status.open_leaks) || []).map((l) => [l.repository, l]));
-  const cards = r.repositories.map((x) => {
+  const row = (x) => {
     const l = openBy.get(x.name);
-    const when = said(x) && !x.last_check.value ? "" : inLast(x) ? "In the last check" : x.last_check.value ? fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value) : unknownText(x.last_check.unknown_reason);
-    const finds = x.finds.total == null ? (said(x) ? "" : `<span class="quiet">${esc(unknownText(x.finds.unknown_reason))}</span>`) : x.finds.total === 0 ? `<span class="quiet">No finds</span>` : x.finds.by_kind.map((k) => `${esc(KIND[k.kind])} <span class="num">${k.count}</span>`).join(", ");
+    const when = said(x) && !x.last_check.value ? "" : inLast(x) ? "In the last check" : x.last_check.value ? "Checked " + fmtAgo(d.status ? d.status.generated_at : x.last_check.value, x.last_check.value) : unknownText(x.last_check.unknown_reason);
+    const finds = x.finds.total == null ? (said(x) ? "" : esc(unknownText(x.finds.unknown_reason))) : x.finds.total === 0 ? "No finds" : x.finds.by_kind.map((k) => `${esc(KIND[k.kind])} <span class="num">${k.count}</span>`).join(", ");
     const step = l ? nextControl(said(x) ? "grant_read_access" : l.next_step) : x.state === "unreadable" ? `<span class="quiet">Give Spillproof read access, then check again.</span>` : "";
-    const open = l ? `<span>${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span>${said(x) ? ` <span class="quiet">Not confirmed</span>` : ""}</span>` : "";
-    return `<li class="q-repo${x.name === ui.repo ? " sel" : ""}" ${x.name === ui.repo ? 'data-sel aria-current="true"' : ""}><div class="q-rh"><b>${esc(x.name)}</b>${repoTag(x.state)}<span class="quiet num q-when">${esc(when)}</span></div><div class="q-rb">${open}<span>${finds}</span></div>${step ? `<div class="q-rs">${step}</div>` : ""}</li>`;
-  }).join("");
-  const sum = r.totals.by_state.map((s) => `<span class="num">${s.count}</span> ${esc(({ clear: "clear", leak_open: "with a leak", not_checked: "not checked yet", unreadable: "not readable" })[s.state] || "unknown")}`).join(" · ");
-  return `<div class="q-page"><h1 class="q-lead plain">Repositories</h1><p class="quiet">${sum}</p><ul class="q-repos">${cards}</ul></div>`;
+    const open = l ? `${esc(KIND[l.kind])}, open <span class="num">${esc(fmtAge(l.age_ms))}</span>${said(x) ? " (not confirmed)" : ""}` : "";
+    const sel = x.name === ui.repo;
+    return `<li class="q-rr${sel ? " sel" : ""}" ${sel ? 'data-sel aria-current="true"' : ""}><b>${esc(x.name)}</b><span class="q-rt">${[open, finds, when].filter(Boolean).map((t) => `<span>${t}</span>`).join("")}</span>${step ? `<span class="q-ra">${step}</span>` : ""}</li>`;
+  };
+  const order = ["leak_open", "unreadable", "not_checked", "clear"];
+  const groups = order.map((st) => ({ st, list: r.repositories.filter((x) => x.state === st) })).concat([{ st: "other", list: r.repositories.filter((x) => !order.includes(x.state)) }]).filter((g) => g.list.length)
+    .map((g) => `<section class="q-rg"><h2>${g.st === "other" ? `<span class="tag mute">${esc(REPO_STATE.odd)}</span>` : repoTag(g.st)}</h2><ul class="q-rrs">${g.list.map(row).join("")}</ul></section>`).join("");
+  return `<div class="q-page"><h1 class="q-lead plain">Repositories</h1>${groups}</div>`;
 }
 
+// Rules: what Spillproof looks for, as a grid of plain sentences; the count it found sits on its card.
 function rules(d) {
   const found = new Map((d.status && d.status.totals.by_kind || []).map((k) => [k.kind, k.count]));
   const known = d.status && d.status.totals.unknown_reason == null;
   const never = known && d.status.totals.runs === 0;
-  const items = d.rules.checks.map((c) => `<li class="q-rule"><div><b>${esc(KIND[c.id])}</b><div class="quiet">${esc(c.text)}</div></div><div class="q-rn">${!known ? "" : never ? `<span class="quiet">Not checked yet</span>` : found.has(c.id) ? `<span class="num">${found.get(c.id)}</span> found` : `<span class="quiet">None found</span>`}</div></li>`).join("");
+  const items = d.rules.checks.map((c) => `<li class="q-look"><div class="q-lh"><b>${esc(KIND[c.id])}</b>${!known ? "" : never ? `<span class="quiet">Not checked yet</span>` : found.has(c.id) ? `<span class="tag leak"><span class="num">${found.get(c.id)}</span> found</span>` : `<span class="quiet">None found</span>`}</div><p class="quiet">${esc(c.text)}</p></li>`).join("");
   const pl = d.rules.private_list;
   const plText = pl.state === "in_use" ? "Your private list is in use." : pl.state === "not_in_use" ? "No private list is in use. Private words and names are not checked." : `Private list: ${unknownText(pl.unknown_reason).toLowerCase()}.`;
   const readNote = known && hasUnread(d) ? " Counts are for the repositories read." : "";
-  return `<div class="q-page"><h1 class="q-lead plain">Rules</h1><p class="quiet">${esc(plText)}${readNote}${known ? "" : ` Found counts: ${esc(unknownText(d.status ? d.status.totals.unknown_reason : "engine_unavailable")).toLowerCase()}.`}</p><ul class="q-rules">${items}</ul></div>`;
+  return `<div class="q-page wide"><h1 class="q-lead plain">What Spillproof looks for</h1><ul class="q-looks">${items}</ul><p class="q-pl ${pl.state === "in_use" ? "" : "quiet"}">${esc(plText)}${readNote}${known ? "" : ` Found counts: ${esc(unknownText(d.status ? d.status.totals.unknown_reason : "engine_unavailable")).toLowerCase()}.`}</p></div>`;
 }
 
 export function window(d, ui) {
@@ -135,13 +128,17 @@ export function window(d, ui) {
     <main class="body scroll">${body}</main>`;
 }
 
+// The menu bar panel: the one thing to do next, then the action. Nothing else.
 export function menuPanel(d, ui) {
   const s = say(d);
   const open = d.status ? d.status.open_leaks : [];
-  const list = open.map((l) => `<li><button class="mp-row" data-repo="${esc(l.repository)}"><span>${esc(l.repository)}</span><span class="quiet">${esc(KIND[l.kind])}, ${esc(fmtAge(l.age_ms))}</span></button></li>`).join("");
+  const first = open[0];
+  const more = open.length > 1 ? open.slice(1).map((l) => `<li>${esc(l.repository)}, ${esc(KIND[l.kind])}</li>`).join("") : "";
+  const next = first ? `<div class="mp-next"><span class="quiet">Do next</span><b>${esc(NEXT_STEP[unconfirmedOf(d, first) ? "grant_read_access" : first.next_step])}</b><span>${esc(first.repository)}, ${esc(KIND[first.kind])}, open <span class="num">${esc(fmtAge(first.age_ms))}</span></span>${more ? `<ul class="mp-more">${more}</ul>` : ""}</div>` : "";
   const ago = noRepos(d) ? "" : lastCheckAgo(d);
   return `<div class="mp"><div class="mp-head ${s.tone}"><span class="lead-icon">${menuIcon(d, ui)}</span><b>${esc(s.text)}</b></div>
-    ${offlineNote(d)}${list ? `<ul class="mp-list">${list}</ul>` : ""}
+    ${offlineNote(d)}${next}
     ${ago ? `<p class="quiet mp-last">Last check ${ago}</p>` : ""}
-    <div class="mp-actions">${noRepos(d) ? `<span class="quiet">Put the pre-push hook in a repository.</span>` : checkControl(d, ui)}<button class="btn" data-menu>Close</button></div></div>`;
+    <div class="mp-actions">${noRepos(d) ? `<span class="quiet">Put the pre-push hook in a repository.</span>` : checkControl(d, ui)}<button class="btn" data-go="home" data-menu>Open Spillproof</button></div></div>`;
 }
+const unconfirmedOf = (d, l) => openSplit(d).unconfirmed.includes(l);
