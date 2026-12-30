@@ -15,6 +15,16 @@ Settings (all optional) go in one JSON file passed with `--config`, or in `~/.sp
 - `allowedEmails` and `allowedNames`: the commit identities your history may hold. With neither set, every commit email must hide the person (a GitHub no-reply address, a no-reply mailbox or an example domain); a personal email in your history is an `identity` finding.
 - `patternFile`: a file of your own regular expressions, one for each line. A relative path starts at the settings file's folder.
 
+## A fresh report of all your repositories
+
+`spillproof --audit-all` checks every public repository of the GitHub account you are signed in to, 3 at a time, and writes `~/.spillproof/report.json` as it goes. Use `--at-once 2` to read fewer at a time. To run it every hour, give the scheduler of your own this one line (a crontab line):
+
+```
+0 * * * * spillproof --audit-all
+```
+
+Release files that did not change are not downloaded again. See the [reference](reference.md) for the report and the exit codes.
+
 ## Before each commit and each push
 
 Run this once on the machine; it covers every repository (`--install-hook` still installs the pre-push hook in one):
