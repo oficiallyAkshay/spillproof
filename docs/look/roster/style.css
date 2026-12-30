@@ -131,3 +131,9 @@
 .uw { overflow-wrap: normal; white-space: nowrap; } .ds.nodata .dbars li { min-width: 64px; }
 .tl-h { color: var(--ink2); }
 .strip-wrap { overflow-x: auto; }
+/* round 35: on a narrow screen the window grows with its content (nothing is clipped, nothing hides behind a scroll), and the repositories with their actions come before the chart and the log */
+@media (max-width: 860px) {
+  .window { max-height: none; overflow: visible; }
+  .scroll { overflow: visible; }
+  .cols2 > .colB { order: 0; }
+}

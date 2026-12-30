@@ -27,3 +27,5 @@ Rounds 16 to 30 fixed the findings of runs 13 to 17. The last FULL runs, all wit
 Round 32: Roster Home counts the checks once (under the log), tallies every result above the chart (a stopped or failed check is a count and a word, not an empty box), tells each leak once (no repeated not-confirmed or not-checked sentence, no fourth tile), and puts the chart before the list on a narrow screen.
 
 Sample fault, not of the look: `report/thin` describes a check of Dec 20 while `runs/thin` lists one check, of Dec 19. Roster draws each sample as it is. Round 34: the line "No checks ..." under the Roster chart is cut (the break in the chart says it), so the page no longer states a gap its own report contradicts.
+
+Round 35: at 860 px and narrower the Roster window grows with its content (no clip, no hidden scroll), and the repositories with their actions (Replace the secret, Give read access, Rewrite the history) come before the chart and the log. Not yet re-reviewed.
