@@ -101,7 +101,8 @@ export const script = `(function(){
   fetch(sec.dataset.file,{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(d){
     if(!d||typeof d!=='object'||d.status!=='ok')return;
     var g=function(k){return d[k]||{}},im=g('impact');
-    var at={found:im.found,fixed:im.fixed,open:im.open,repos:g('adoption').repos,checks:g('usage').checks,installs:d.installs_sending};
+    var ad=g('adoption');
+    var at={found:im.finds,fixed:im.fixed,open:im.open_leaks,repos:ad.repos_protected,checks:g('usage').runs,installs:ad.installs};
     [].forEach.call(sec.querySelectorAll('[data-k]'),function(n){
       var v=at[n.dataset.k];if(!whole(v))return;
       n.textContent=short(v);n.title=v.toLocaleString('en-US');
