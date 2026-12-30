@@ -21,6 +21,7 @@ import { parseSourceSpec } from '../src/privatesources.mjs';
 import { setupConfigRepo, readConfigRepo, withDefaultList, ghRunner, tailnetName, startConfigRead } from '../src/configrepo.mjs';
 import { fileURLToPath } from 'node:url';
 import { onPublic, adminGh, makePrivate } from '../src/onpublic.mjs';
+import { runAll, listRepositories, childRunner, reportPath, exitOf, DEFAULT_AT_ONCE } from '../src/auditall.mjs';
 import { runAudit, auditLines, parseTarget, defaultGh, defaultClone, defaultFetchBytes } from '../src/audit.mjs';
 import { runPreCommit, runCommitMsg, stagedTexts } from '../src/precommit.mjs';
 import { recordActivity } from '../src/activity.mjs';
@@ -32,10 +33,10 @@ const CLI = fileURLToPath(import.meta.url);
 const VAR = NAME.toUpperCase();
 // A crash is reported as a cause class and a place only, and only after a yes to anonymous numbers.
 process.on('uncaughtExceptionMonitor', () => reportFault('internal', 'cli:crash'));
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --on-public <owner/name> | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path|owner/name|url] [--resume] [--json] | --before-public [path|owner/name|url] | --packs | --selfcheck | --engine <status|repositories|runs|rules|report|actions> [--from t] [--to t] [--page-size n] [--cursor c] [--action start|stop|join --key k] | --metrics on|off`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --on-public <owner/name> | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path|owner/name|url] [--resume] [--json] | --audit-all [owner | names or folders...] [--at-once n] [--forks] [--archived] | --before-public [path|owner/name|url] | --packs | --selfcheck | --engine <status|repositories|runs|rules|report|actions> [--from t] [--to t] [--page-size n] [--cursor c] [--action start|stop|join --key k] | --metrics on|off`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, resume: { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' }, 'on-public': { type: 'boolean' }, engine: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' }, 'page-size': { type: 'string' }, cursor: { type: 'string' }, action: { type: 'string' }, key: { type: 'string' }, metrics: { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'audit-all': { type: 'boolean' }, 'at-once': { type: 'string' }, forks: { type: 'boolean' }, archived: { type: 'boolean' }, 'before-public': { type: 'boolean' }, resume: { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' }, 'on-public': { type: 'boolean' }, engine: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' }, 'page-size': { type: 'string' }, cursor: { type: 'string' }, action: { type: 'string' }, key: { type: 'string' }, metrics: { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
 // --metrics on|off saves the choice about anonymous numbers. Off is the default.
@@ -202,6 +203,27 @@ if (flags.config) {
 }
 if (flags['allow-no-wordlist']) opts.allowNoWordlist = true;
 if (flags.package) opts.packageMode = true;
+// --audit-all runs the audit above on every public repository of an owner (the signed-in user with none), a few at a time, and writes
+// ~/.spillproof/report.json after each one. A list of names or folders works too. Exit 0 all clean, 1 a leak, 2 something not read.
+if (flags['audit-all']) {
+  const n = flags['at-once'] === undefined ? DEFAULT_AT_ONCE : Number(flags['at-once']);
+  if (!Number.isInteger(n) || n < 1 || n > 32) usageFail(NAME, '--at-once takes a number from 1 to 32', USAGE);
+  const file = reportPath(); if (!file) usageFail(NAME, 'no home folder: set SPILLPROOF_HOME or HOME', USAGE);
+  const one = positionals.length === 1 && /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(positionals[0]) && !fs.existsSync(positionals[0]);
+  let names = positionals;
+  if (!positionals.length || one) {
+    const l = listRepositories({ owner: positionals[0], forks: Boolean(flags.forks), archived: Boolean(flags.archived), gh: (a) => spawnSync('gh', a, { encoding: 'utf8' }) });
+    if (l.fault) { console.error(`${NAME}: ${l.fault}`); process.exit(2); }
+    names = l.names;
+  }
+  if (!names.length) { console.log('no repositories to check'); process.exit(0); }
+  const cfg = flags.config ? ['--config', flags.config] : [];
+  const out = await runAll({ names, atOnce: n, file, say: (l) => console.log(l), run: childRunner({ cli: CLI, args: cfg, log: (l) => console.log(l) }) });
+  const rep = out.report || { repositories: [] };
+  const c = (s) => rep.repositories.filter((r) => r.state === s).length;
+  console.log(`${rep.repositories.length} repositories: ${c('clean')} clean, ${c('leaking')} leaking, ${c('not-read')} not read. Report: ${file}`);
+  process.exit(exitOf(rep));
+}
 // --audit reads a whole repository at any time: a folder, or a GitHub repository (owner/name or its address), with all its history and its text on GitHub.
 // --before-public is the same audit and refuses to run without a private list. Run it before a repository goes public (GitHub has no hook for that switch).
 // Exit 0 clean, 1 finds, 2 a part could not be read (or a usage fault). --resume goes on from the parts an earlier stopped run finished.
