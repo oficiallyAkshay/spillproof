@@ -37,7 +37,7 @@ const KIND = {old_history:'Old history',private_word:'Private word',repo_name:'R
 const STEP = {remove_from_tree:'Remove it from the files',rewrite_history:'Rewrite the history',rotate_secret:'Replace the secret',rerun_check:'Check again',grant_read_access:'Allow read access'};
 const WHY = {no_record:'No record yet',not_checked:'Not checked yet',unreadable:'Could not read this repository',engine_unavailable:'The checker is not running',check_running:'A check is running'};
 const dt = v => { const d = new Date(v); return d.toISOString().slice(0,10)+' '+d.toISOString().slice(11,16)+' UTC'; };
-const age = ms => { const h = Math.floor(ms/3600000); return h >= 24 ? Math.floor(h/24)+' d '+(h%24)+' h' : h+' h'; };
+const age = ms => { if (ms < 3600000) return Math.max(1, Math.round(ms/60000))+' min'; const h = Math.floor(ms/3600000); return h >= 24 ? Math.floor(h/24)+' d '+(h%24)+' h' : h+' h'; };
 const leakOf = {}; (status.open_leaks||[]).forEach(l => (leakOf[l.repository] = leakOf[l.repository]||[]).push(l));
 const cols = [['leak_open','Leak open now','open'],['clear','Clear',''],['not_checked','Not checked',''],['unreadable','Not read','']];
 const stateOf = r => r.state;
