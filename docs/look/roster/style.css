@@ -117,3 +117,14 @@
 
 .rr-n { min-width: 0; } .rr-n .link { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .rr-n .tag { flex: none; }
 .list .tbl td:first-child .rowlink { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; } .list .tbl td:first-child { padding-right: 12px; }
+
+/* Round 32: a check with no count says its result in a word; a tally of results sits above the chart; fewer repeats on Home. */
+.sb.unk { display: none; }
+.uw { display: block; width: 100%; text-align: center; font-size: 12px; color: var(--ink2); align-self: center; padding-bottom: 6px; overflow-wrap: anywhere; }
+.ds.nodata { flex: 0 0 76px; min-width: 76px; } .strip.few .ds.nodata { flex: 0 0 76px; min-width: 76px; }
+.ds.nodata .dbars li { max-width: none; } .ds.nodata .sbw { border-bottom-style: dashed; }
+.tally { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 10px; font-size: 13px; }
+.tl { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .tl .so { width: 12px; height: 12px; margin: 0; } .tl b { font-weight: 650; font-size: 14px; }
+.tl.leaks_found b { color: var(--leak); }
+.tiles { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 860px) { .tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; } .tile { padding: 10px; min-width: 0; } .tile b { font-size: 24px; } .tile span { font-size: 12px; } .cols2 > .colB { order: -1; } }

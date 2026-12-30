@@ -27,6 +27,13 @@ function reportLine(d) {
 
 const reposText = (r) => r.repositories_checked.value == null ? unknownText(r.repositories_checked.unknown_reason) : `${r.repositories_checked.value} ${r.repositories_checked.value === 1 ? "repository" : "repositories"}`;
 
+// One line of counts above the chart: every check drawn, by result, so a stopped or failed check is a number and not an empty slot.
+function tally(runs) {
+  const n = (o) => runs.filter((r) => r.outcome === o).length;
+  const part = (o, cls) => n(o) ? `<span class="tl ${cls}"><span class="so">${shape(({ failed: "fail", stopped: "stop", running: "run", clear: "ok", leaks_found: "leak" })[o])}</span><b class="num">${n(o)}</b> ${esc(OUTCOME[o])}</span>` : "";
+  return `<p class="tally">${["leaks_found", "clear", "stopped", "failed", "running"].map((o) => part(o, o)).join("")}</p>`;
+}
+
 function strip(d) {
   const runs = d.runs.runs.slice().reverse();
   const max = Math.max(1, ...runs.map((r) => r.finds.total || 0));
@@ -51,15 +58,14 @@ function strip(d) {
       const known = r.finds.total != null;
       const tip = `${fmtDay(r.started_at)} ${fmtClock(r.started_at)}. ${OUTCOME[r.outcome]}. ${SCOPE[r.scope]}, ${reposText(r)}. ${known ? `${r.finds.total} found` : unknownText(r.finds.unknown_reason)}${r.duration_ms.value != null ? `. Took ${fmtDuration(r.duration_ms.value)}` : ""}`;
       const h = known ? (r.finds.total === 0 ? 2 : Math.max(8, Math.round((r.finds.total / max) * 100))) : 0;
-      return `<li tabindex="0" title="${esc(tip)}" aria-label="${esc(tip)}"><span class="sv">${known && showNum ? `<span class="num">${r.finds.total}</span>` : ""}</span><span class="sbw">${known ? `<i class="sb ${r.finds.total ? "leak" : ""}" style="height:${h}%"></i>` : `<i class="sb unk"></i>`}</span><span class="so">${shape(({ failed: "fail", stopped: "stop", running: "run", clear: "ok", leaks_found: "leak" })[r.outcome] || "mute")}</span></li>`;
+      return `<li tabindex="0" title="${esc(tip)}" aria-label="${esc(tip)}"><span class="sv">${known && showNum ? `<span class="num">${r.finds.total}</span>` : ""}</span><span class="sbw">${known ? `<i class="sb ${r.finds.total ? "leak" : ""}" style="height:${h}%"></i>` : `<i class="sb unk"></i><span class="uw">${esc(OUTCOME[r.outcome])}</span>`}</span><span class="so">${shape(({ failed: "fail", stopped: "stop", running: "run", clear: "ok", leaks_found: "leak" })[r.outcome] || "mute")}</span></li>`;
     }).join("");
     // A run of days with no check is a narrow break in the chart; its dates are said once under the chart, never inside the plot.
     if (!here.length && !older) { gaps.push(label); return `<li class="ds brk" role="img" title="No checks ${esc(label)}" aria-label="No checks ${esc(label)}"></li>`; }
-    return `<li class="ds ${here.length ? "" : "idle older"}" ${older ? 'title="Older checks are not loaded" aria-label="Older checks are not loaded"' : ""}><ol class="dbars">${bars}</ol><span class="dl num">${esc(label)}${older ? `<span class="dl2">not loaded</span>` : ""}</span></li>`;
+    return `<li class="ds ${here.length ? (here.every((r) => r.finds.total == null) ? "nodata" : "") : "idle older"}" ${older ? 'title="Older checks are not loaded" aria-label="Older checks are not loaded"' : ""}><ol class="dbars">${bars}</ol><span class="dl num">${esc(label)}${older ? `<span class="dl2">not loaded</span>` : ""}</span></li>`;
   }).join("");
   const gapNote = gaps.length ? `<p class="quiet cover">No checks ${gaps.map(esc).join("; ")}.</p>` : "";
-  const cov = cut ? `<p class="quiet cover"><span class="num">${d.runs.page.size}</span> of <span class="num">${d.runs.page.total}</span> checks on record. Older ones are not loaded.</p>` : "";
-  return `${cov}<div class="strip-wrap"><ol class="strip${runs.length < 3 ? " few" : ""}" aria-label="Leaks found by each check, one slot for each day, oldest first">${slots}</ol></div>${gapNote}`;
+  return `${tally(runs)}<div class="strip-wrap"><ol class="strip${runs.length < 3 ? " few" : ""}" aria-label="Leaks found by each check, one slot for each day, oldest first">${slots}</ol></div>${gapNote}`;
 }
 
 function openCards(d) {
@@ -85,14 +91,14 @@ function home(d) {
   if (none) return `<div class="pane">${h1}<p class="lede-big">Put the pre-push hook in a repository and Spillproof starts watching it.</p></div>`;
   const reps = d.repositories.repositories;
   const tile = (n, label) => `<div class="tile"><b class="num">${n}</b><span>${esc(label)}</span></div>`;
-  const tiles = `<div class="tiles">${tile(d.repositories.totals.repositories, d.repositories.totals.repositories === 1 ? "repository watched" : "repositories watched")}${tile(t.runs, t.runs === 1 ? "check run" : "checks run")}${tile(t.leaks_found, t.leaks_found === 1 ? "leak found" : "leaks found")}${tile(openSplit(d).confirmed.length, openSplit(d).confirmed.length === 1 ? "leak open now" : "leaks open now")}</div>`;
+  const tiles = `<div class="tiles">${tile(d.repositories.totals.repositories, d.repositories.totals.repositories === 1 ? "repository watched" : "repositories watched")}${tile(t.runs, t.runs === 1 ? "check run" : "checks run")}${tile(t.leaks_found, t.leaks_found === 1 ? "leak found" : "leaks found")}</div>`;
   const un = new Set(openSplit(d).unconfirmed.map((l) => l.repository));
   const row = (r) => {
     const leaks = openLeaksOf(d, r.name);
-    const what = leaks.length ? leaks.map((l) => `<span class="rr-leak">${esc(KIND[l.kind])}</span>, open <span class="num">${esc(fmtAge(l.age_ms))}</span>`).join("; ") + (un.has(r.name) ? `. <span class="rr-unc">Not confirmed: the last check could not read it.</span>` : "")
-      : r.state === "unreadable" ? "Cannot be read, so nothing is known." : r.state === "not_checked" ? "Check all now includes it." : "Nothing open.";
+    const what = leaks.length ? leaks.map((l) => `<span class="rr-leak">${esc(KIND[l.kind])}</span>, open <span class="num">${esc(fmtAge(l.age_ms))}</span>`).join("; ")
+      : r.state === "unreadable" || r.state === "not_checked" ? "" : "Nothing open.";
     const act = leaks.length ? (un.has(r.name) ? nextControl("grant_read_access") : leaks.map((l) => nextControl(l.next_step)).join("")) : r.state === "unreadable" ? nextControl("grant_read_access") : "";
-    return `<li class="rr"><span class="rr-n"><button class="link" data-repo="${esc(r.name)}">${esc(r.name)}</button>${repoTag(r.state)}</span><span class="rr-d">${what}</span><span class="rr-a">${act}</span></li>`;
+    return `<li class="rr"><span class="rr-n"><button class="link" data-repo="${esc(r.name)}">${esc(r.name)}</button>${repoTag(r.state)}</span>${what ? `<span class="rr-d">${what}</span>` : ""}<span class="rr-a">${act}</span></li>`;
   };
   const ordered = reps.slice().sort((x, y) => (y.state === "leak_open") - (x.state === "leak_open") || (y.state === "unreadable") - (x.state === "unreadable"));
   return `${h1}${tiles}<div class="cols2">

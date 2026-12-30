@@ -23,3 +23,5 @@ Round 15: an open leak in a repository the last check could not read is counted 
 Sample fault, not of the look: `status/leak-open` counts 3 checks and `runs/leak-open` holds 1; `status/all-clear` counts 9 and `runs/all-clear` holds 2. Roster says "1 of 3 checks shown" and "2 of 9" from those numbers. No sample has a second page of checks, so no direction can draw older checks.
 
 Rounds 16 to 30 fixed the findings of runs 13 to 17. The last FULL runs, all with no blocker, high or medium open: Grid run 18, Roster run 19, Ledger run 19 (`review/`). Counts: `design-review.json`.
+
+Round 32: Roster Home counts the checks once (under the log), tallies every result above the chart (a stopped or failed check is a count and a word, not an empty box), tells each leak once (no repeated not-confirmed or not-checked sentence, no fourth tile), and puts the chart before the list on a narrow screen.
