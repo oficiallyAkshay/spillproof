@@ -37,21 +37,19 @@ jobs:
         run: docker run --rm -v "${PWD}:/repo:ro" -w /repo "$(sh .github/repo-checks/image.sh actionlint)" -color
       # The action itself, on the new commits of this pull request: general rules only (--ci), no private list.
       # The scanner and its settings come from the base of the pull request, never from the pull request: a change cannot
-      # loosen the scan that checks it. The base copy sits in a folder of its own, outside the commits that are screened.
+      # loosen the scan that checks it. The base copy sits in the runner's temp folder, outside the checkout, so the other checks never read it.
       - name: fetch the scanner from the base
         if: ${{ !cancelled() }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: .base-scanner
-          persist-credentials: false
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git worktree add --detach "${RUNNER_TEMP}/base-scanner" "${BASE_SHA}"
       - name: spillproof
         if: ${{ !cancelled() }}
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-          ACTION_PATH: ${{ github.workspace }}/.base-scanner
+          ACTION_PATH: ${{ runner.temp }}/base-scanner
         run: sh "${ACTION_PATH}/action/run.sh"
       - name: osv-scanner
         if: ${{ !cancelled() }}
