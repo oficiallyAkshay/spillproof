@@ -96,7 +96,7 @@ function timeline(d) {
     const lane = pos === null
       ? `<div class="rp-tl__lane rp-tl__lane--none"><span class="rp-tl__lane-text">${esc(WHY[r.last_check.unknown_reason] || "Not known")}</span></div>`
       : `<div class="rp-tl__lane" role="img" aria-label="Last check ${esc(ago(r.last_check.value, d.generated_at))}"><span class="rp-tl__dot${leak ? " rp-tl__dot--leak" : ""}" style="left:${pos}%"></span><span class="rp-tl__tick" style="left:${Math.max(pos, 18)}%;top:-2px;transform:none;margin-left:14px">${esc(ago(r.last_check.value, d.generated_at))}</span></div>`;
-    return `<div class="rp-tl__row${leak ? " rp-tl__row--leak" : ""}"><div><div class="sp-row__name">${esc(r.name)}</div>${mark(r.state)}</div>${lane}<div>${kinds(r)}</div></div>`;
+    return `<div class="rp-tl__row${leak ? " rp-tl__row--leak" : ""}"><div><div class="sp-row__name">${esc(r.name)}</div>${mark(r.state)}</div>${lane}<div>${pos === null && r.finds.total === null && r.finds.unknown_reason === r.last_check.unknown_reason ? "" : kinds(r)}</div></div>`;
   }).join("");
   return `<section class="sp-section"><div class="sp-section__head"><h2 class="sp-h2">Last check of each repository</h2><span class="sp-label">Left: oldest check. Right: when this list was made.</span></div><div class="rp-tl">${rows}<div class="rp-tl__axis"><span>${times.length ? esc(when(new Date(start).toISOString())) : "No check yet"}</span><span>${esc(when(d.generated_at))}</span></div></div></section>`;
 }
