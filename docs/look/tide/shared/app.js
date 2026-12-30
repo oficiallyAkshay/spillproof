@@ -34,6 +34,7 @@ export function shell(screen, title, badge, endHtml, body) {
   document.getElementById("root").innerHTML = `<div class="app"><nav class="side" aria-label="Sections"><h3>Watch</h3>${nav("home", "Home", "../home/")}${nav("repositories", "Repositories", "../repositories/")}${nav("rules", "Rules", "../rules/")}<h3>Check</h3>${nav("check-all", "Check all now", "../check-all/")}</nav>
   <div class="main"><header class="bar"><h1>${esc(title)}</h1><div class="end">${endHtml}${APPEAR}</div></header><main class="content">${body}</main></div></div>`;
   installTips();
+  document.querySelectorAll("table").forEach((t) => { const h = [...t.querySelectorAll("thead th")].map((x) => x.textContent); t.querySelectorAll("tbody tr").forEach((r) => [...r.children].forEach((c, i) => c.setAttribute("data-l", h[i] ?? ""))); });
 }
 export function installTips() {
   let tip;
@@ -49,12 +50,12 @@ const leakRow = (l) => `<div class="leak" role="listitem"><span class="mono">${e
 /* ---- the Tide chart: one time axis, one mark per run ---- */
 function chart(runs, range) {
   if (!runs.length) return `<div class="empty">No runs in this range yet.</div>`;
-  const W_ = 900, H = 220, L = 40, R = 16, T = 24, B = 36;
+  const phone = innerWidth <= 720, W_ = phone ? 360 : 900, H = 220, L = 40, R = 16, T = 24, B = 36, NT = phone ? 4 : 8;
   const t0 = Date.parse(range.from), t1 = Date.parse(range.to);
   const max = Math.max(1, ...runs.map((r) => r.finds.total ?? 0));
   const x = (iso) => L + ((Date.parse(iso) - t0) / (t1 - t0)) * (W_ - L - R);
   const y = (v) => H - B - (v / max) * (H - B - T);
-  const ticks = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new Date(t0 + ((t1 - t0) * i) / 7).toISOString());
+  const ticks = Array.from({ length: NT }, (_, i) => new Date(t0 + ((t1 - t0) * i) / (NT - 1)).toISOString());
   const marks = runs.map((r) => {
     const cx = x(r.started_at), v = r.finds.total ?? 0, cy = y(v), o = r.outcome;
     const tip = `<b>${esc(date(r.started_at))}</b><br>${esc(W.outcome[o])}, ${esc(W.scope[r.scope])}<br>Repositories: ${n(r.repositories_checked.value)}<br>Finds: ${n(r.finds.total)}`;
@@ -65,7 +66,7 @@ function chart(runs, range) {
       : `<circle cx="${cx}" cy="${y(0)}" r="5" fill="var(--accent)"/>`;
     return `<g tabindex="0" data-tip="${esc(tip)}" aria-label="${esc(date(r.started_at) + ", " + W.outcome[o] + ", " + n(r.finds.total) + " finds")}">${shape}<circle class="halo" cx="${cx}" cy="${o === "leaks_found" ? cy : y(0)}" r="16" fill="transparent"/></g>`;
   }).join("");
-  return `<div class="wrap"><svg class="chart" style="min-width:820px" viewBox="0 0 ${W_} ${H}" role="img" aria-label="Runs over time; leak runs rise as a red stem with their count"><line class="grid" x1="${L}" x2="${W_ - R}" y1="${y(0)}" y2="${y(0)}"/><line class="grid" x1="${L}" x2="${W_ - R}" y1="${y(max)}" y2="${y(max)}"/><text x="${L - 8}" y="${y(0) + 4}" text-anchor="end">${n(y(0) - y(0))}</text><text x="${L - 8}" y="${y(max) + 4}" text-anchor="end">${max}</text>${ticks.map((t, i) => `<text x="${x(t)}" y="${H - 12}" text-anchor="${i === 0 ? "start" : i === 7 ? "end" : "middle"}">${esc(day(t))}</text>`).join("")}${marks}</svg></div>
+  return `<div class="wrap"><svg class="chart" viewBox="0 0 ${W_} ${H}" role="img" aria-label="Runs over time; leak runs rise as a red stem with their count"><line class="grid" x1="${L}" x2="${W_ - R}" y1="${y(0)}" y2="${y(0)}"/><line class="grid" x1="${L}" x2="${W_ - R}" y1="${y(max)}" y2="${y(max)}"/><text x="${L - 8}" y="${y(0) + 4}" text-anchor="end">${n(y(0) - y(0))}</text><text x="${L - 8}" y="${y(max) + 4}" text-anchor="end">${max}</text>${ticks.map((t, i) => `<text x="${x(t)}" y="${H - 12}" text-anchor="${i === 0 ? "start" : i === NT - 1 ? "end" : "middle"}">${esc(day(t))}</text>`).join("")}${marks}</svg></div>
   <div class="legend"><span>Finds per run (axis at left). Red stem: leaks found. Filled dot: clear. Dashed ring: running. Cross: failed. Square: stopped.</span></div>`;
 }
 

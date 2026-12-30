@@ -54,3 +54,5 @@ tr.lk td:first-child{box-shadow:inset 3px 0 var(--leak)}tr.un td:first-child{box
 .chart g[tabindex]:focus{outline:2px solid var(--accent);outline-offset:2px}
 .btn.primary .mark{color:inherit}
 .panel .leak{grid-template-columns:minmax(0,1fr)}
+
+@media(max-width:720px){table,tbody,tr,td{display:block}thead{position:absolute;left:-9999px}tr{padding:var(--sp-3) 0;border-bottom:1px solid var(--line)}td{border:0;padding:var(--sp-1) 0;display:flex;justify-content:space-between;gap:var(--sp-3);text-align:right}td::before{content:attr(data-l);color:var(--text-2);font-size:var(--fs-cap);text-align:left}td.r{text-align:right}tr.lk{border-left:3px solid var(--leak);padding-left:var(--sp-3)}tr.un{border-left:3px solid var(--warn);padding-left:var(--sp-3)}tr.lk td:first-child,tr.un td:first-child{box-shadow:none}}
