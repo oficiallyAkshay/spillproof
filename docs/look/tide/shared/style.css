@@ -59,9 +59,7 @@ tr.lk td:first-child{box-shadow:inset 3px 0 var(--leak)}tr.un td:first-child{box
 /* the window of a Mac app, and the desktop under the menu bar item */
 body.has-mac{background:linear-gradient(135deg,#5b7fc4,#9a86c9 55%,#d99a96)}
 .mac{max-width:1440px;margin:var(--sp-6) auto;border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 1px rgba(0,0,0,.25),0 24px 60px rgba(0,0,0,.35)}
-.mac-title{position:relative;display:flex;align-items:center;justify-content:center;height:28px;background:var(--bg-side);border-bottom:1px solid var(--line);font-size:var(--fs-cap);color:var(--text-2)}
-.wb{position:absolute;left:12px;display:flex;gap:8px}.wb i{width:12px;height:12px;border-radius:50%;display:block}.wb i[data-c=r]{background:#ff5f57}.wb i[data-c=y]{background:#febc2e}.wb i[data-c=g]{background:#28c840}
-.mac .app{min-height:calc(100vh - var(--sp-6) * 2 - 28px)}.mac .side{padding-top:var(--sp-3)}
+.mac .app{min-height:calc(100vh - var(--sp-6) * 2)}.mac .side{padding-top:var(--sp-3)}
 .mac .btn{border-radius:6px;min-height:28px;font-size:13px}
 body.has-desk{background:#5b7fc4}.desk{min-height:100vh;background:linear-gradient(135deg,#5b7fc4,#9a86c9 55%,#d99a96)}
 .desk .menubar{background:rgba(255,255,255,.72);border-bottom:0;color:#1c1c1e;height:28px;gap:var(--sp-4);justify-content:flex-start;font-size:13px}

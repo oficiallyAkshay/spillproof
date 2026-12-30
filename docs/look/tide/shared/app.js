@@ -30,7 +30,7 @@ document.documentElement.dataset.theme = STATE === "dark" ? "dark" : "light";
 
 const APPEAR = STATE === "light" || STATE === "dark" ? `<span>Appearance: ${STATE === "dark" ? "Dark" : "Light"}</span>` : "";
 /* The window of a Mac app: title bar with the three window buttons, then the content. */
-export const macFrame = (inner, center = "Spillproof") => { document.body.classList.add("has-mac"); return `<div class="mac"><div class="mac-title"><span class="wb" aria-hidden="true"><i data-c="r"></i><i data-c="y"></i><i data-c="g"></i></span><span class="mac-name">${esc(center)}</span></div>${inner}</div>`; };
+export const macFrame = (inner) => { document.body.classList.add("has-mac"); return `<div class="mac">${inner}</div>`; };
 /* The menu bar item and its panel, drawn on a desktop. */
 export const desktop = (item, panel) => { document.body.classList.add("has-desk"); document.getElementById("root").innerHTML = `<div class="desk"><div class="menubar"><span class="ap" aria-hidden="true"></span><b>Spillproof</b><span class="mn">File</span><span class="mn">Edit</span><span class="mn">View</span><span class="sp"></span><button class="mitem" aria-label="Spillproof status" aria-expanded="true">${item}</button><span>${APPEAR}Sat 9:30 AM</span></div><div class="stage"><div class="panel" role="dialog" aria-label="Spillproof"><i class="arrow" aria-hidden="true"></i>${panel}</div></div></div>`; };
 export function shell(screen, title, badge, endHtml, body) {
