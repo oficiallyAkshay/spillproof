@@ -114,9 +114,11 @@ export function childRunner({ cli, args = [], env = process.env, gh = (a) => spa
       const limited = j && (j.unreadable || []).some((u) => /rate limit/i.test(String(u.why)));
       if ((j && Array.isArray(j.findings) && !limited) ) return resolve({ findings: j.findings, unreadable: j.unreadable || [] });
       if (limited || /rate limit/i.test(err)) {
-        const r = gh(['api', 'rate_limit', '--jq', '.resources.core.reset']);
-        const at = Number(String(r.stdout).trim()) * 1000;
-        return resolve({ rateLimit: Number.isFinite(at) && at > Date.now() ? at + 2000 : Date.now() + 60000 });
+        // Wait for the reset only when the limit is really spent; a short refusal (GitHub's secondary limit) waits a minute.
+        const r = gh(['api', 'rate_limit', '--jq', '[.resources.core.remaining, .resources.core.reset] | join(" ")']);
+        const [left, reset] = String(r.stdout).trim().split(' ').map(Number);
+        const at = reset * 1000;
+        return resolve({ rateLimit: left === 0 && Number.isFinite(at) && at > Date.now() ? at + 2000 : Date.now() + 60000 });
       }
       resolve({ fault: clip(err) || 'the audit ended without an answer' });
     });
