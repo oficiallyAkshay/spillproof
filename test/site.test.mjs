@@ -198,3 +198,10 @@ test('the footer says no first-count words while the clones badge shows a count'
   const foot = /<p id="footfall"[^>]*>([^<]*)</.exec(html)[1];
   assert.doesNotMatch(foot, /first count|no count|after the repository is public|not yet/i);
 });
+
+test('the pages workflow publishes on a push to main that changes site/** and by hand, and on nothing else', () => {
+  const y = text('.github/workflows/pages.yml');
+  assert.match(y, /^on:\n {2}workflow_dispatch:\n {2}push:\n {4}branches: \[main\]\n {4}paths: \["site\/\*\*"\]\n/m);
+  assert.ok(!/pull_request|schedule:/.test(y));
+  assert.ok(y.includes('node site/build.mjs'));
+});
