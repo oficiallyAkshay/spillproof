@@ -138,8 +138,8 @@ public struct SpillproofClient: Sendable {
         }
     }
 
-    public func report(runId: String? = nil) async -> Screen<ReportScreen> {
-        await read(Report.self, .report(runId: runId)) { r in
+    public func report() async -> Screen<ReportScreen> {
+        await read(Report.self, .report) { r in
             switch r.state {
             case .running: return .running(r)
             case .failed: return .failed(r)

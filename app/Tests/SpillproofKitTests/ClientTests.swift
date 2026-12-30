@@ -197,7 +197,7 @@ final class ClientTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
         let screen = await SpillproofClient(source: CommandSource(executable: script)).rules()
         guard case .ready(.privateListInUse) = screen else { return XCTFail("\(screen)") }
-        XCTAssertEqual(try String(contentsOfFile: log).trimmingCharacters(in: .whitespacesAndNewlines), "contract rules")
+        XCTAssertEqual(try String(contentsOfFile: log).trimmingCharacters(in: .whitespacesAndNewlines), "--engine rules")
         let none = await SpillproofClient(source: CommandSource(executable: dir.appendingPathComponent("missing"))).rules()
         XCTAssertEqual(none, .failed(.engineNeedsUpdate))
     }

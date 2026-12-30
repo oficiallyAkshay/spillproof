@@ -11,7 +11,7 @@ public enum Query: Equatable, Sendable {
     case repositories
     case runs(pageSize: Int, cursor: String?)
     case rules
-    case report(runId: String?)
+    case report
     case action(ActionsRequest)
 }
 
@@ -63,7 +63,26 @@ public struct SampleSource: EngineSource {
     }
 }
 
-/// The real command of the engine. It prints the answer of the contract on its output.
+/// Where the engine program is: SPILLPROOF_COMMAND when set, else the first `spillproof` on PATH, else the usual places an install puts it
+/// (npm on an Apple Silicon Mac, the npm prefix of a user, the system folders). Nil when none is there.
+public enum EngineLocator {
+    public static func find(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        home: String = NSHomeDirectory(),
+        isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) -> URL? {
+        if let set = environment["SPILLPROOF_COMMAND"], !set.isEmpty { return URL(fileURLWithPath: set) }
+        let onPath = (environment["PATH"] ?? "").split(separator: ":").map(String.init).filter { !$0.isEmpty }
+        let usual = ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.npm-global/bin", "\(home)/.local/bin", "/usr/bin"]
+        for folder in onPath + usual {
+            let path = "\(folder)/\(EngineCommand.program)"
+            if isExecutable(path) { return URL(fileURLWithPath: path) }
+        }
+        return nil
+    }
+}
+
+/// The real command of the engine. It prints the answer of the contract on its output. A missing program is `noEngine`.
 public struct CommandSource: EngineSource {
     public let executable: URL
 
@@ -71,20 +90,29 @@ public struct CommandSource: EngineSource {
         self.executable = executable
     }
 
+    /// The words and flags come from the contract (EngineCommand): the app adds none of its own.
     public func arguments(for query: Query) -> [String] {
+        func line(_ part: Part, _ values: [(String, String?)]) -> [String] {
+            let flags = EngineCommand.flags[part.rawValue] ?? [:]
+            var out = EngineCommand.prefix + [EngineCommand.words[part.rawValue] ?? part.rawValue]
+            for (name, value) in values {
+                if let value, let flag = flags[name] { out += [flag, value] }
+            }
+            return out
+        }
         switch query {
         case .status(let from, let to):
-            return ["contract", "status"] + (from.map { ["--from", $0] } ?? []) + (to.map { ["--to", $0] } ?? [])
+            return line(.status, [("from", from), ("to", to)])
         case .repositories:
-            return ["contract", "repositories"]
+            return line(.repositories, [])
         case .runs(let size, let cursor):
-            return ["contract", "runs", "--page-size", String(size)] + (cursor.map { ["--cursor", $0] } ?? [])
+            return line(.runs, [("page_size", String(size)), ("cursor", cursor)])
         case .rules:
-            return ["contract", "rules"]
-        case .report(let runId):
-            return ["contract", "report"] + (runId.map { ["--run", $0] } ?? [])
+            return line(.rules, [])
+        case .report:
+            return line(.report, [])
         case .action(let request):
-            return ["contract", "action", request.action.rawValue, "--key", request.key]
+            return line(.actions, [("action", request.action.rawValue), ("key", request.key)])
         }
     }
 

@@ -57,3 +57,11 @@ export function writeBig(home, days, perDay, repos, now = Date.now()) {
   fs.writeFileSync(path.join(home, 'activity.jsonl'), `${out.join('\n')}\n`);
   return out.length;
 }
+
+// node scripts/engine-record.mjs <home folder> [state]: seeds a record for the checks that run the real command (default state: full).
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+  const [home, state = 'full'] = process.argv.slice(2);
+  if (!home || !RECORD_STATES.includes(state)) { console.error('usage: node scripts/engine-record.mjs <home folder> [' + RECORD_STATES.join('|') + ']'); process.exit(2); }
+  writeState(home, state);
+  console.log('seeded ' + state + ' in ' + home);
+}
