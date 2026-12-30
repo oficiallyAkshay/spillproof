@@ -16,7 +16,7 @@ import { readCommits, checkIdentities, readTagChain } from './identity.mjs';
 import { makeTextScanner, loadPatterns } from './content.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { historyDiff } from './gate.mjs';
-import { runGitleaksRange, gitleaksFault, textFindings } from './gitleaks.mjs';
+import { runGitleaksRange, gitleaksFault, textFindings, GITLEAKS } from './gitleaks.mjs';
 import { readConfigured, privateToml, ownerOf } from './privaterules.mjs';
 import { sourceInRepo } from './privatesources.mjs';
 import { loadPolicy } from './policy.mjs';
@@ -227,13 +227,14 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   const parts = {}; // the time of each part in ms, for the activity record: numbers only
   const placesRead = new Set(); // the places this push read, for the activity record: file names, the messages, tags and branch names
   const refs = parseLines(lines).filter((e) => !ZERO.test(e.lsha));
+  let faultClass = null; // the cause of a fault, from a fixed list, for the anonymous fault count
   const result = (extra = {}) => {
     // read: the rest of the run (reading commits, files and tags, and matching them), what no other part holds.
     parts.read = Math.max(0, Date.now() - started - (parts.list || 0) - (parts.remote || 0) - (parts.gitleaks || 0));
-    return { pass: !faults.length && !findings.length, faults, findings, scanned: 0, notes, parts, ...extra };
+    return { pass: !faults.length && !findings.length, faults, findings, scanned: 0, notes, parts, ...(faultClass ? { faultClass } : {}), ...extra };
   };
   if (!refs.length) return result();
-  const fail = (m) => { faults.push(m); return result(); };
+  const fail = (m, cause) => { faults.push(m); faultClass = cause; return result(); };
 
   // 1. What must work before anything is read.
   // CI mode (opts.ci = { base }): general rules only, no private list, the range is the pull request's or push's new commits.
@@ -243,16 +244,16 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   const sources = ci ? [] : opts.privateSources || [];
   const plain = timed(parts, 'list', () => readConfigured({ command, sources, lines: ci ? undefined : opts.privateLines }, env));
   for (const k of ['list', 'tries', 'retryMs', 'waits']) if (opts.listStats?.[k]) parts[k] = (parts[k] || 0) + opts.listStats[k];
-  if (plain?.fault) return fail(plain.fault);
+  if (plain?.fault) return fail(plain.fault, 'private-list');
   const inside = sourceInRepo(sources, dir);
-  if (inside) return fail(inside);
+  if (inside) return fail(inside, 'private-list');
   const extraToml = plain ? privateToml(plain.lines, opts.owner || ownerOf(url)) : undefined;
-  if (!ci && !plain) return fail('no private list is set, so the push cannot be screened for your private words: set privateListCommand or privateSources in the settings file, or SPILLPROOF_PRIVATE_LIST_COMMAND');
+  if (!ci && !plain) return fail('no private list is set, so the push cannot be screened for your private words: set privateListCommand or privateSources in the settings file, or SPILLPROOF_PRIVATE_LIST_COMMAND', 'private-list');
   const pat = loadPatterns(opts.patternFile, opts.patternText);
-  if (pat.problems.length) return fail('the pattern file in your settings cannot be used: fix it, then push again');
+  if (pat.problems.length) return fail('the pattern file in your settings cannot be used: fix it, then push again', 'settings');
   const tool = gitleaksFault();
-  if (tool) return fail(tool);
-  const policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile);
+  if (tool) return fail(tool, 'gitleaks');
+  let policy; try { policy = opts.policy !== undefined ? opts.policy : loadPolicy(opts.policyFile); } catch (e) { if (e.configFault) return fail(e.message, 'settings'); throw e; }
   const scan = makeTextScanner({ patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } });
   const add = (rule, file, line = 0) => findings.push({ rule, file, line });
   const scanLine = (file, line, text) => { for (const r of scan(text, file)) add(r, file, line); };
@@ -285,22 +286,26 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
   const remoteInfo = ci ? (ci.base ? { main: ci.base } : { empty: true }) : noRemote ? { empty: true } : timed(parts, 'remote', () => askRemote(dir, url || remote, env, opts.remoteAnswer || null));
   if (opts.remoteAnswer?.ms) parts.remote = (parts.remote || 0) + opts.remoteAnswer.ms;
   if (opts.remoteAnswer?.error?.message === 'timeout' || opts.remoteAnswer?.status === 124) parts.waits = (parts.waits || 0) + 1;
-  if (remoteInfo.fault) return fail(remoteInfo.fault);
+  if (remoteInfo.fault) return fail(remoteInfo.fault, 'remote');
   let mainRoots = null;
   if (remoteInfo.main) {
     // Main moved on the remote since the last fetch: read its commits now, into no branch, so the push need not stop for it.
     if (!hasCommit(dir, remoteInfo.main)) timed(parts, 'remote', () => fetchMain(dir, url || remote, env));
-    if (!hasCommit(dir, remoteInfo.main) && ci) return fail('the base commit of this change is not in the clone: fetch the whole history (in actions/checkout set fetch-depth: 0), then run again');
-    if (!hasCommit(dir, remoteInfo.main)) return fail(`the remote's main cannot be fetched, so its first commit cannot be read: run git fetch ${/^[\w.-]+$/.test(remote) ? remote : ''} and push again`);
+    if (!hasCommit(dir, remoteInfo.main) && ci) return fail('the base commit of this change is not in the clone: fetch the whole history (in actions/checkout set fetch-depth: 0), then run again', 'remote');
+    if (!hasCommit(dir, remoteInfo.main)) return fail(`the remote's main cannot be fetched, so its first commit cannot be read: run git fetch ${/^[\w.-]+$/.test(remote) ? remote : ''} and push again`, 'remote');
     const roots = git(dir, ['rev-list', '--max-parents=0', remoteInfo.main]);
-    if (roots.status !== 0) return fail('the first commit of the remote main cannot be read: fetch again, then push again');
+    if (roots.status !== 0) return fail('the first commit of the remote main cannot be read: fetch again, then push again', 'remote');
     mainRoots = new Set(roots.stdout.split('\n').filter(Boolean));
   } else notes.push(noRemote ? 'no remote: the whole history is read as a first commit' : 'the remote is empty: no first commit to compare');
 
   // 3. The commits the remote lacks: reachable from a pushed tip, not from anything the remote is known to hold.
   const held = localCommits(dir, [...(remoteInfo.main ? [remoteInfo.main] : []), ...(remoteInfo.holds || []), ...refs.map((e) => e.rsha)]);
   const remoteExcl = ['--not', ...held];
-  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digestText(extraToml), digest(opts.patternFile || ''), digestText(opts.patternText), digest(opts.policyFile || path.join(ROOT, 'policy.json')), digest(path.join(ROOT, 'rules', 'public.toml')), opts.allowedNames || [], opts.allowedEmails || []])).digest('hex');
+  // Every input that changes what a scan finds is in the key, so a stricter setting screens again what an older one passed.
+  let packsOff = []; try { packsOff = [...loadRepoSettings(dir, true).packsOff].sort(); } catch { /* no settings */ }
+  const toolStat = (() => { try { const st = fs.statSync(GITLEAKS); return [st.size, st.mtimeMs]; } catch { return null; } })();
+  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([version(), digestText(extraToml), digest(opts.patternFile || ''), digestText(opts.patternText), digest(opts.policyFile || path.join(ROOT, 'policy.json')), digest(path.join(ROOT, 'rules', 'public.toml')), opts.allowedNames || [], opts.allowedEmails || [],
+    opts.publicContacts || [], opts.fakeAllow || [], opts.ticketTeams || null, opts.privateRepoNames || null, packsOff, url || remote, toolStat])).digest('hex');
   const cachedAll = ci ? [] : readCache(env, cacheKey);
   const cached = localCommits(dir, cachedAll);
   const tips = [];
@@ -316,7 +321,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
     if (fresh.status !== 0) { findings.push({ rule: 'history-unreadable', file: 'push', line: 0 }); continue; }
     if (!fresh.stdout.trim() || !mainRoots) continue;
     // A shallow clone ends its history at a cut: the first commit of this branch cannot be told from it.
-    if (git(dir, ['rev-parse', '--is-shallow-repository']).stdout.trim() === 'true') return fail('this clone is shallow, so the first commit of the branch cannot be read: run git fetch --unshallow, then push again');
+    if (git(dir, ['rev-parse', '--is-shallow-repository']).stdout.trim() === 'true') return fail('this clone is shallow, so the first commit of the branch cannot be read: run git fetch --unshallow, then push again', 'remote');
     // The branch it becomes on the remote decides, not its local name: `git push origin badges:main` is a push to main.
     const short = t.rref.startsWith('refs/heads/') ? t.rref.slice(11) : null;
     if (short && own.has(short)) continue;
@@ -361,7 +366,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
     {
       const texts = [...(commits || []).map(({ sha, body }) => [`commit:${sha.slice(0, 8)}`, body]), ...tips.map((t) => [`branch:${t.rref}`, t.rref]), ...tagObjs.filter((t) => !t.unreadable).map((t) => [`tag:${t.oid.slice(0, 8)}`, t.message]), ...people];
       const tf = timed(parts, 'gitleaks', () => textFindings(texts, env, extraToml));
-      if (tf.fault) return fail(tf.fault);
+      if (tf.fault) return fail(tf.fault, 'gitleaks');
       findings.push(...tf.findings);
     }
     if (shas.length) {
@@ -404,7 +409,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       for (const names of [true, false]) {
         const part = nameTexts.filter((x) => Boolean(x[2]) === names);
         if (!part.length) continue;
-        const nf = timed(parts, 'gitleaks', () => textFindings(part.map(([l, t]) => [l, t]), env, extraToml)); if (nf.fault) return fail(nf.fault);
+        const nf = timed(parts, 'gitleaks', () => textFindings(part.map(([l, t]) => [l, t]), env, extraToml)); if (nf.fault) return fail(nf.fault, 'gitleaks');
         findings.push(...nf.findings.map((f) => (names && f.file.startsWith('history:') ? { ...f, named: true } : f)));
       }
       // Secrets: gitleaks over the same commits.
@@ -413,7 +418,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
       try { fs.chmodSync(outDir, 0o700); } catch { /* not ours */ }
       const gl = timed(parts, 'gitleaks', () => runGitleaksRange({ dir, logOpts: range.join(' '), findingsDir: outDir, runId, extraToml, rules: ci ? ci.rules || undefined : undefined }));
-      if (gl.fault) return fail(gl.fault);
+      if (gl.fault) return fail(gl.fault, 'gitleaks');
       // gitleaks reads each patch whole: a find on a line the same file on main already holds is not new.
       const full = new Map(shas.map((x) => [x.slice(0, 8), x])); const blobText = new Map();
       const heldFind = (f) => {
@@ -484,10 +489,6 @@ export function pushReport(res) {
   const wcount = new Map(); const wsaid = new Map();
   for (const f of res.warnings || []) { wcount.set(f.rule, (wcount.get(f.rule) || 0) + 1); wsaid.set(f.rule, messageOf(f.rule)); }
   for (const [rule, n] of [...wcount].sort()) lines.push(`warning: ${rule} x${n} - ${wsaid.get(rule)}`);
-  for (const kind of [...new Set((res.holds || []).map((h) => h.kind))].sort()) {
-    const ids = res.holds.filter((h) => h.kind === kind).map((h) => h.id);
-    lines.push(`held for your read: ${kind} x${ids.length} (id ${ids.join(', ')}); on your machine: spillproof --show-read <id>, then spillproof --approve-read <id> to let exactly that text pass`);
-  }
   if (res.record) lines.push('the full record of each finding is in the private findings record on this machine');
   if (!lines.some((l) => !l.startsWith('warning:'))) lines.push(res.scanned ? `${res.scanned} new commit${res.scanned === 1 ? '' : 's'} scanned, clean` : 'nothing new to scan');
   return lines;

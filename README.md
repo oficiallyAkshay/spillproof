@@ -29,7 +29,7 @@ spillproof reads the files, the full git history and what npm would ship, and na
 
 Three steps, in the repository you are about to make public:
 
-1. Install the spillproof package from npm, globally.
+1. Install: `npm install --global spillproof`
 2. Point it at your private list, one word or pattern on each line: `export SPILLPROOF_PRIVATE_LIST_COMMAND='cat ~/.spillproof/private.txt'`
 3. Scan: `spillproof .`
 
@@ -71,10 +71,10 @@ The `main` ruleset requires `ci` and `repo-checks`. Both run on GitHub, so a mer
 
 No credential. It runs on your own machine and in your own CI, and it calls no model.
 
-- ❌ sends a file anywhere: no module of it opens a network connection ([test](test/no-network.test.mjs))
+- ❌ sends a file anywhere: no check opens a network connection of its own ([test](test/no-network.test.mjs))
 - ❌ updates itself: the package has no install script ([package.json](package.json))
 - ❌ prints a private word: findings carry rule, file and line only ([test](test/stranger.test.mjs))
-- ❌ sends telemetry ([test](test/no-network.test.mjs))
+- ❌ sends anything about you unless you say yes: [anonymous numbers](docs/guide.md#anonymous-numbers) are off by default ([test](test/metrics-off.test.mjs))
 
 By default the word check reads plain text only: a private name in none of the folders you named, and encoded text (base64, reversed, escaped), are not caught. A leak in an older commit stays in history until you rewrite it ([guide](docs/guide.md)).
 

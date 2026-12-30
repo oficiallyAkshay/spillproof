@@ -275,6 +275,25 @@ jobs:
       - name: old-app-newer-engine
         run: node scripts/compat.mjs old-app-newer-engine
 
+  # The anonymous numbers: one step shows that an event holds only its listed fields, one that nothing is sent without a yes.
+  # Neither opens a connection.
+  metrics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: metrics-fields
+        run: node --test test/metrics-fields.test.mjs
+      - name: metrics-off
+        run: node --test test/metrics-off.test.mjs
+
   # The app part stands alone. With the engine folders removed, it builds and its tests pass on the contract samples. One named step for each
   # part; the card counts the ones that pass. The boundary check runs first, while the engine is still there to be read.
   app-alone:
@@ -308,6 +327,31 @@ jobs:
         run: swift test --package-path app --filter ClientTests/testOldAppNewMajor
       - name: old-app-no-engine
         run: swift test --package-path app --filter ClientTests/testOldAppNoEngine
+
+  # The app meets the engine: the Swift client reads every kind of answer from the real command `bin/spillproof.mjs --engine`, on a record seeded
+  # with scripts/engine-record.mjs. It is outside app-alone, which removes the engine. The step `command-line` first holds the command line of
+  # contract/commands.json to the engine; the step `app-meets-engine` runs the client against it.
+  app-meets-engine:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: command-line
+        run: node scripts/command-check.mjs
+      - name: app-meets-engine
+        env:
+          RUNNER_HOME_DIR: ${{ runner.temp }}/engine-home
+        run: |
+          node scripts/engine-record.mjs "${RUNNER_HOME_DIR}" full
+          SPILLPROOF_HOME="${RUNNER_HOME_DIR}" SPILLPROOF_COMMAND="${PWD}/bin/spillproof.mjs" \
+            swift test --package-path app --filter EngineMeetsEngineTests
 
   # Times the push screen on pushes of the usual shapes (a small change, a new branch, a merge of main, a large push), with the private
   # list and the remote answered by local stand-ins that wait a realistic time. Red when the middle time of a shape, over 5 runs, is over 5 seconds.
@@ -449,7 +493,7 @@ jobs:
   # The one context the branch ruleset requires. It exists on every run and is
   # the only job name the ruleset needs to know.
   ci:
-    needs: [test, versions, example, refuses, stops, contract, engine, app-alone, push-time, push-time-large]
+    needs: [test, versions, example, refuses, stops, contract, engine, metrics, app-alone, app-meets-engine, push-time, push-time-large]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15

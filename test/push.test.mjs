@@ -520,3 +520,14 @@ test('--ci reads the pack settings from the base, so a pull request cannot turn 
   const ok = spawnSync('node', [path.join(ROOT, 'bin', 'spillproof.mjs'), '--ci', '--base', base2], { cwd: d, env: { ...GIT_ENV, HOME: mk('home-') }, encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
 });
+
+test('a stricter fakeAllow after a clean push screens the same commits again', () => {
+  const w = world(); write(w.work, 'src/z.mjs', 'export const z = 3;\n'); commit(w.work, 'add z');
+  const lines = line('refs/heads/feature', rev(w.work));
+  const cfg = (extra) => { const d = mk('cfg-'); fs.writeFileSync(path.join(d, 'push.json'), JSON.stringify(extra)); return path.join(d, 'push.json'); };
+  const run = (extra) => spawnSync(process.execPath, [BIN, '--push', w.work, '--url', w.remote, '--config', cfg(extra)], { cwd: w.work, env: w.env, input: lines, encoding: 'utf8' });
+  const allow = [{ value: 'someone@example.com', file: 'docs/p.md', reason: 'synthetic contact in a worked example' }];
+  const first = run({ fakeAllow: allow }); assert.equal(first.status, 0, first.stderr);
+  assert.match(run({ fakeAllow: allow }).stderr, /nothing new to scan/);
+  assert.match(run({}).stderr, /1 new commit scanned/);
+});

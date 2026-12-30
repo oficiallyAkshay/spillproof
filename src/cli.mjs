@@ -10,3 +10,6 @@ export function usageFail(name, msg, usage) {
 export function parseCli(name, usage, config) {
   try { return parseArgs(config); } catch (e) { return usageFail(name, e.message.split(/\.\s/)[0].replace(/\.$/, ''), usage); }
 }
+
+// An error the command line reports as one line and exit 2 (a settings or policy file it cannot use), never as a stack trace or a finding.
+export const configFault = (message) => Object.assign(new Error(message), { configFault: true });

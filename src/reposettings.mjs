@@ -16,8 +16,16 @@ const KEYS = new Set(['pathAllow', 'commitAllow', 'packsOff']);
 const reasonOk = (e) => typeof e.reason === 'string' && e.reason.trim().length > 8;
 
 // The fault of a parsed settings object as one line (no file text, no path), or null when it is sound.
-export function repoSettingsFault(j) {
+// The shape faults (not an object, a list that is no list): the file cannot be read as settings at all, so the scan stops with exit 2.
+function repoSettingsShape(j) {
   if (!j || typeof j !== 'object' || Array.isArray(j)) return 'must hold one JSON object';
+  for (const k of ['pathAllow', 'commitAllow', 'packsOff']) if (j[k] !== undefined && !Array.isArray(j[k])) return `${k} must be a list`;
+  return null;
+}
+
+export function repoSettingsFault(j) {
+  const shape = repoSettingsShape(j);
+  if (shape) return shape;
   const unknown = Object.keys(j).filter((k) => !KEYS.has(k));
   if (unknown.length) return `unknown key(s): ${unknown.join(', ')}`;
   for (const e of j.pathAllow ?? []) {
@@ -26,13 +34,10 @@ export function repoSettingsFault(j) {
     if (!Array.isArray(e.rules) || !e.rules.length || e.rules.some((r) => !REPO_WAIVABLE.includes(r))) return `a pathAllow rules list may hold only: ${REPO_WAIVABLE.join(', ')}`;
     if (!reasonOk(e)) return 'a pathAllow entry needs a written reason';
   }
-  if (j.packsOff !== undefined && !Array.isArray(j.packsOff)) return 'packsOff must be a list';
   for (const e of j.packsOff ?? []) {
     if (!e || typeof e !== 'object' || !packNames().includes(e.pack)) return `a packsOff entry needs a pack: one of ${packNames().join(', ')}`;
     if (!reasonOk(e)) return 'a packsOff entry needs a written reason';
   }
-  if (j.pathAllow !== undefined && !Array.isArray(j.pathAllow)) return 'pathAllow must be a list';
-  if (j.commitAllow !== undefined && !Array.isArray(j.commitAllow)) return 'commitAllow must be a list';
   for (const e of j.commitAllow ?? []) {
     if (!e || typeof e !== 'object' || !OID.test(e.sha || '')) return 'a commitAllow entry needs the full 40-character commit id in lower case';
     if (!reasonOk(e)) return 'a commitAllow entry needs a written reason';
@@ -58,6 +63,8 @@ export function loadRepoSettings(dir, isGit, ref = 'HEAD') {
   }
   let j;
   try { j = JSON.parse(text); } catch { return { ...none, present: true, fault: 'is not valid JSON' }; }
+  const shape = repoSettingsShape(j);
+  if (shape) return { ...none, present: true, fault: shape, shape: true };
   const fault = repoSettingsFault(j);
   if (fault) return { ...none, present: true, fault };
   return {

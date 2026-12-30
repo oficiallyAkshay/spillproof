@@ -18,6 +18,7 @@ import { textFindings } from './gitleaks.mjs';
 import { makeTextScanner, loadPatterns } from './content.mjs';
 import { textRule } from './exports.mjs';
 import { checkAsset, readFiles, MAX_ASSET } from './asset.mjs';
+import { readMany } from './assetpool.mjs';
 
 // Rules that say a read failed, not that a leak was found.
 const READ_FAIL = /(?:^|-)unreadable$|^git-status-failed$/;
@@ -122,8 +123,13 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
   if (command) { const l = readPrivate({ command }, env); if (l.fault) listFault = 'private list: the command did not answer'; else extraToml = privateToml(l.lines, opts.owner || F.split('/')[0]); }
   const pat = loadPatterns(opts.patternFile, opts.patternText);
   const scan = makeTextScanner({ patterns: pat.patterns, contacts: { publicContacts: opts.publicContacts || [], fakeAllow: opts.fakeAllow || [] }, classes: { ticketTeams: opts.ticketTeams, privateRepoNames: opts.privateRepoNames } });
+  // The repository's own public page (and a code-scanning, pull request, issue or commit page of it) names the owner and the repository
+  // in every link. The link opens a public page, so its address passes; the same word anywhere else in the text still fires.
+  const ownLink = new RegExp(`https://github\\.com/${F.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:/(?:security/code-scanning|pull|issues|commit)(?:/[0-9a-f]{1,40})?)?(?![A-Za-z0-9_-])(?!\\.[A-Za-z0-9])`, 'gi');
+  const withoutOwnLinks = (text) => String(text).replace(ownLink, 'https://github.com/x/y');
   // texts: [[where, text]] -> findings and read failures
-  const readTexts = (texts) => {
+  const readTexts = (texts0) => {
+    const texts = texts0.map(([w, x]) => [w, withoutOwnLinks(x)]);
     const findings = []; const unreadable = [];
     if (listFault) unreadable.push(listFault);
     for (const [where, text] of texts) {
@@ -178,7 +184,7 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
   step('releases', () => {
     const l = list(`repos/${F}/releases?per_page=100`, '.[] | [.id, .tag_name, .name, .body, [.assets[] | [.id, .name, .digest]]]');
     if (l.why) return { findings: [], unreadable: [l.why], data: { images: [] } };
-    const texts = []; const images = []; const unreadable = []; const findings = []; let known = 0;
+    const texts = []; const images = []; const unreadable = []; const findings = []; let known = 0; const todo = []; const later = []; const queued = new Set();
     const seen = readFiles({ dir: cacheDir, name: F, extraToml, env });
     for (const [, tag, name, body, assets] of l.items) {
       for (const [k, x] of [['name', name], ['body', body], ['tag', tag]]) if (x) { texts.push([`release:${tag}:${k}`, String(x)]); if (k === 'body') images.push(...urlsOf(`release:${tag}:body`, x)); }
@@ -188,11 +194,31 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
         // GitHub names the content of each file (its digest): the same content under the same name is read once, and not even downloaded again.
         const kept = seen.get(digest, aname);
         if (kept) { known++; findings.push(...kept.map(([rule, inner]) => ({ rule, file: where + inner }))); continue; }
-        const b = gh.bytes(['api', '-H', 'Accept: application/octet-stream', `repos/${F}/releases/assets/${aid}`]);
-        if (b.status !== 0 || !b.stdout) { unreadable.push(`release file ${where} could not be downloaded`); continue; }
-        const r = checkAsset(where, aname, b.stdout, env, extraToml); findings.push(...r.findings); unreadable.push(...r.unreadable);
-        if (!r.unreadable.length) seen.add(digest, aname, b.stdout, r.findings.map((f) => [f.rule, f.file.slice(where.length)]));
+        const j = { where, name: aname, digest, endpoint: `repos/${F}/releases/assets/${aid}` };
+        // The same content under the same name in another release is read once: the later one follows the first.
+        if (digest && queued.has(`${digest} ${aname}`)) later.push(j); else { if (digest) queued.add(`${digest} ${aname}`); todo.push(j); }
       }
+    }
+    // Files not read before: with the real `gh`, up to 4 at the same time; with an injected one, one after the other.
+    // In groups of 16, so a stopped audit keeps the files of the groups it finished.
+    const read = (j) => {
+      const b = gh.bytes(['api', '-H', 'Accept: application/octet-stream', j.endpoint]);
+      if (b.status !== 0 || !b.stdout) return { download: false, findings: [], unreadable: [`release file ${j.where} could not be downloaded`] };
+      const r = checkAsset(j.where, j.name, b.stdout, env, extraToml);
+      return { download: true, sha: crypto.createHash('sha256').update(b.stdout).digest('hex'), ...r };
+    };
+    for (let g = 0; g < todo.length; g += 16) {
+      const group = todo.slice(g, g + 16);
+      const done = gh.parallel && group.length > 1 ? readMany(group, { extraToml, env }) : group.map(read);
+      group.forEach((j, i) => {
+        const r = done[i]; findings.push(...r.findings); unreadable.push(...r.unreadable);
+        if (r.download && !r.unreadable.length) seen.add(j.digest, j.name, { sha: r.sha }, r.findings.map((f) => [f.rule, f.file.slice(j.where.length)]));
+      });
+    }
+    for (const j of later) {
+      const kept = seen.get(j.digest, j.name);
+      if (kept) { known++; findings.push(...kept.map(([rule, inner]) => ({ rule, file: j.where + inner }))); continue; }
+      const r = read(j); findings.push(...r.findings); unreadable.push(...r.unreadable);
     }
     if (known) log(`releases: ${known} files with content read before were not read again`);
     const r = readTexts(texts);
@@ -220,6 +246,7 @@ export function defaultGh(env = process.env) {
   const keep = ['PATH', 'HOME', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_HOST', 'GH_CONFIG_DIR', 'XDG_CONFIG_HOME'];
   const e = Object.fromEntries(keep.filter((k) => env[k] !== undefined).map((k) => [k, env[k]]));
   const run = (args) => { const r = spawnSync('gh', args, { env: e, encoding: 'utf8', timeout: 900000, maxBuffer: 1 << 30 }); return { status: r.error ? 127 : r.status, stdout: r.stdout || '', stderr: r.stderr || '' }; };
+  run.parallel = true;
   run.bytes = (args) => { const r = spawnSync('gh', args, { env: e, timeout: 900000, maxBuffer: MAX_ASSET + 1024 }); return { status: r.error ? 127 : r.status, stdout: r.stdout }; };
   return run;
 }

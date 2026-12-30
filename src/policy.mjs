@@ -2,17 +2,41 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './selfcheck.mjs';
+import { configFault } from './cli.mjs';
 
 export const POLICY_FILE = path.join(ROOT, 'policy.json');
 const EMPTY = { pathAllow: [], lockfileAllow: [] };
 
+const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+// The fault of a parsed policy object as one line, or null when it is sound.
+function policyFault(j) {
+  if (!isObj(j)) return 'must hold one JSON object';
+  for (const k of ['pathAllow', 'packageAllow', 'lockfileAllow']) {
+    if (j[k] === undefined) continue;
+    if (!Array.isArray(j[k])) return `${k} must be a list`;
+    for (const e of j[k]) {
+      if (!isObj(e) || typeof e.glob !== 'string') return `a ${k} entry needs a glob`;
+      if (k !== 'lockfileAllow' && (!Array.isArray(e.rules) || e.rules.some((r) => typeof r !== 'string'))) return `a ${k} entry needs a rules list`;
+    }
+  }
+  return null;
+}
+
+// A policy file that is missing (other than the shipped one) or malformed stops the scan with one line; it never becomes an empty policy.
 export function loadPolicy(file = POLICY_FILE) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+    if (file === POLICY_FILE && e.code === 'ENOENT') return { ...EMPTY };
+    throw configFault(`the policy file cannot be read (${e.code === 'ENOENT' ? 'no such file' : e.code || 'error'})`);
+  }
   let j;
-  try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { ...EMPTY }; }
+  try { j = JSON.parse(text); } catch { throw configFault('the policy file is not valid JSON'); }
+  const fault = policyFault(j);
+  if (fault) throw configFault(`the policy file ${fault}`);
   return {
-    pathAllow: Array.isArray(j.pathAllow) ? j.pathAllow : [],
-    packageAllow: Array.isArray(j.packageAllow) ? j.packageAllow : [],
-    lockfileAllow: Array.isArray(j.lockfileAllow) ? j.lockfileAllow : [],
+    pathAllow: j.pathAllow || [],
+    packageAllow: j.packageAllow || [],
+    lockfileAllow: j.lockfileAllow || [],
   };
 }
 
