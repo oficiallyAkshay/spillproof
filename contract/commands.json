@@ -1,0 +1,17 @@
+{
+  "description": "The command line of each part: the program is called with the prefix, then the word of the part, then the flags it names. Both sides read this file: the app builds its arguments from it, and the engine's tests hold its command line to it.",
+  "program": "spillproof",
+  "prefix": ["--engine"],
+  "parts": {
+    "status": { "word": "status", "flags": { "from": "--from", "to": "--to" } },
+    "repositories": { "word": "repositories", "flags": {} },
+    "runs": { "word": "runs", "flags": { "page_size": "--page-size", "cursor": "--cursor" } },
+    "rules": { "word": "rules", "flags": {} },
+    "report": { "word": "report", "flags": {} },
+    "actions": { "word": "actions", "flags": { "action": "--action", "key": "--key" } }
+  },
+  "notes": [
+    "The report part answers about the newest check only: it takes no run flag, and the app sends none.",
+    "The error part has no command: any part answers with the error shape and exit code 1 when it fails."
+  ]
+}

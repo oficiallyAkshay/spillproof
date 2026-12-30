@@ -16,6 +16,23 @@ const camel = (s) => { const p = pascal(s); return p[0].toLowerCase() + p.slice(
 const ident = (s) => (RESERVED.has(s) ? `\`${s}\`` : s);
 const q = (s) => JSON.stringify(s);
 
+// The command line of each part (contract/commands.json), as the table the app builds its arguments from.
+function commandLines(commands) {
+  const dict = (o) => (Object.keys(o).length ? `[${Object.entries(o).map(([k, v]) => `${q(k)}: ${q(v)}`).join(', ')}]` : '[:]');
+  return [
+    '/// The command line of each part, from contract/commands.json.',
+    'public enum EngineCommand {',
+    `    public static let program = ${q(commands.program)}`,
+    `    public static let prefix: [String] = [${commands.prefix.map(q).join(', ')}]`,
+    `    public static let words: [String: String] = [${Object.entries(commands.parts).map(([k, v]) => `${q(k)}: ${q(v.word)}`).join(', ')}]`,
+    '    public static let flags: [String: [String: String]] = [',
+    ...Object.entries(commands.parts).map(([k, v]) => `        ${q(k)}: ${dict(v.flags)},`),
+    '    ]',
+    '}',
+    '',
+  ];
+}
+
 export function generate(contract = loadContract()) {
   const { schemas } = contract;
   const decls = new Map(); // swift name -> lines
@@ -159,6 +176,7 @@ export function generate(contract = loadContract()) {
     '',
   ];
   for (const name of order) out.push(...decls.get(name), '');
+  out.push(...commandLines(contract.commands));
   return out.join('\n').replace(/\n+$/, '\n');
 }
 

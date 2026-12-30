@@ -50,7 +50,8 @@ struct SpillproofApp: App {
         if let samples = env["SPILLPROOF_SAMPLES"] {
             return SpillproofClient(source: SampleSource(directory: URL(fileURLWithPath: samples)))
         }
-        return SpillproofClient(source: CommandSource(executable: URL(fileURLWithPath: env["SPILLPROOF_COMMAND"] ?? "/usr/local/bin/spillproof")))
+        // A program that is not found is a path that cannot start, so the screen says the engine needs an update.
+        return SpillproofClient(source: CommandSource(executable: EngineLocator.find(environment: env) ?? URL(fileURLWithPath: "/nonexistent/\(EngineCommand.program)")))
     }
 }
 #else

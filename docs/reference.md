@@ -172,7 +172,7 @@ Each check adds one JSON line to `<SPILLPROOF_HOME>/activity.jsonl` (without `SP
 | `repositories` | Each repository seen in the record, with its state and find counts | none |
 | `runs` | The checks, newest first | `--page-size <1 to 100>` (default 20), `--cursor <c and 8 hex>` from the page before |
 | `rules` | What is checked, and whether the private list is in use (`SPILLPROOF_PRIVATE_LIST_COMMAND` is set) | none |
-| `report` | "No report yet": totals unknown with the reason `no_record`, until a full check of all public repositories runs from this command | none |
+| `report` | "No report yet": state `none` with a null `run_id` and totals unknown with the reason `no_record`, until a full check of all public repositories runs from this command | none |
 | `actions` | `--action stop` answers `already_stopped` and `--action join` answers `nothing_to_join`; `start` answers `engine_unavailable`, as no full check starts from this command yet | `--action start|stop|join --key <16 hex>` |
 
 A failure prints the `error` shape of the contract on standard output, its sentence on standard error and ends with code 1. It never prints a stack trace or half an answer. The totals and the open leaks are read from the `new`, `open` and `fixed` states the writer records (`src/activity.mjs`, `openFinds`): the engine never decides a state again. A line of the record it cannot read is skipped and counted in `skipped_lines`. A repository is named by the part of its address after the slash. A run is one line of the record; its scope is `push_screen` for a commit or push and `one_repository` for an audit. A record with no readable line answers `status` with the reason `no_record`.

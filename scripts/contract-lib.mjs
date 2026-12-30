@@ -30,7 +30,7 @@ export function loadContract(dir = path.join(ROOT, 'contract'), { schemasOnly = 
     const sd = path.join(dir, 'samples', p);
     for (const f of fs.existsSync(sd) ? fs.readdirSync(sd).sort() : []) samples[p][f.replace(/\.json$/, '')] = JSON.parse(fs.readFileSync(path.join(sd, f), 'utf8'));
   }
-  return { schemas, samples, facts: schemasOnly ? null : read('facts.json') };
+  return { schemas, samples, facts: schemasOnly ? null : read('facts.json'), commands: schemasOnly ? null : read('commands.json') };
 }
 
 export function deref(node, file, schemas) {
@@ -198,7 +198,9 @@ const SUMS = {
     if (d.repositories_checked > d.repositories_total) p.push('more checked than the total');
     if (d.results.filter((r) => r.state === 'unreadable').length !== d.repositories_unreadable) p.push('repositories_unreadable differs from the results');
     if (d.state === 'finished' && d.repositories_checked !== d.repositories_total) p.push('finished without every repository');
-    if ((d.state === 'running') !== (d.finished_at.value === null && d.finished_at.unknown_reason === 'check_running')) p.push('finished_at does not match the state');
+    if ((d.state === 'none') !== (d.run_id === null)) p.push('run_id does not match the state');
+    if (d.state === 'none' && !(d.finished_at.value === null && d.finished_at.unknown_reason === 'no_record')) p.push('finished_at does not match the state');
+    if (d.state !== 'none' && (d.state === 'running') !== (d.finished_at.value === null && d.finished_at.unknown_reason === 'check_running')) p.push('finished_at does not match the state');
     if (d.totals.total !== null && d.totals.total !== known.reduce((s, r) => s + r.finds.total, 0)) p.push('totals do not add up from the results');
     if (d.totals.total === null && known.length) p.push('totals unknown with known results');
     if (d.totals.total !== null && !known.length && d.results.length) p.push('totals known with no readable result');

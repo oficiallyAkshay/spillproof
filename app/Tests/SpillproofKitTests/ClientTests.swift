@@ -96,16 +96,21 @@ final class ClientTests: XCTestCase {
     func testReportStates() async throws {
         let want: [String: String] = [
             "all-clear": "finished", "thin": "finished", "full": "finished", "leak-open": "finished", "unreadable-repo": "finished",
-            "empty": "nothingToCheck", "failed": "failed", "no-record": "running",
+            "empty": "nothingToCheck", "failed": "failed", "no-record": "noReportYet",
         ]
         XCTAssertEqual(Set(try sampleNames("report")), Set(want.keys))
         for (name, state) in want {
             guard case .ready(let screen) = await client(.report, name).report() else { return XCTFail(name) }
             switch (screen, state) {
-            case (.finished, "finished"), (.nothingToCheck, "nothingToCheck"), (.failed, "failed"), (.running, "running"): break
+            case (.finished, "finished"), (.nothingToCheck, "nothingToCheck"), (.failed, "failed"), (.noReportYet, "noReportYet"): break
             default: XCTFail("\(name): \(screen)")
             }
         }
+    }
+
+    func testNoReportYetHasNoRunId() async throws {
+        guard case .ready(.noReportYet(let r)) = await client(.report, "no-record").report() else { return XCTFail("no-record") }
+        XCTAssertNil(r.runId)
     }
 
     func testStoppedReportIsItsOwnState() async throws {
@@ -197,7 +202,7 @@ final class ClientTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
         let screen = await SpillproofClient(source: CommandSource(executable: script)).rules()
         guard case .ready(.privateListInUse) = screen else { return XCTFail("\(screen)") }
-        XCTAssertEqual(try String(contentsOfFile: log).trimmingCharacters(in: .whitespacesAndNewlines), "contract rules")
+        XCTAssertEqual(try String(contentsOfFile: log).trimmingCharacters(in: .whitespacesAndNewlines), "--engine rules")
         let none = await SpillproofClient(source: CommandSource(executable: dir.appendingPathComponent("missing"))).rules()
         XCTAssertEqual(none, .failed(.engineNeedsUpdate))
     }
