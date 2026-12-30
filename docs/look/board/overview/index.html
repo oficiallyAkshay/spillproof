@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spillproof, Home</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .banner { display:flex; align-items:center; justify-content:space-between; gap:var(--s-3); border:1px solid var(--rule); border-radius:var(--r-card); padding:var(--s-3) var(--s-4); }
+  .banner b { font-weight:600; }
+  .section-title { font-weight:600; font-size:var(--t-15); margin:0 0 var(--s-2); }
+  .card__next-label { color:var(--ink-3); }
+  .lane .card { text-align:left; }
+</style>
+</head>
+<body>
+<div class="window" id="win">
+  <nav class="sidebar" aria-label="Spillproof">
+    <div class="sidebar__group">Spillproof</div>
+    <a class="side-item" href="index.html" aria-current="page" data-link="home"><span>Home</span><span class="side-item__count num" id="nav-open"></span></a>
+    <a class="side-item" href="../repositories/index.html" data-link="repositories"><span>Repositories</span><span class="side-item__count num" id="nav-repos"></span></a>
+    <a class="side-item" href="../rules/index.html" data-link="rules"><span>Rules</span></a>
+    <div class="sidebar__group">Also</div>
+    <a class="side-item" href="../menu-bar/index.html" data-link="menu-bar"><span>Menu bar item</span></a>
+    <a class="side-item" href="../check-all/index.html" data-link="check-all"><span>Check all now</span></a>
+  </nav>
+  <div class="main">
+    <div class="toolbar">
+      <span class="toolbar__title">Home</span>
+      <span class="toolbar__spacer"></span>
+      <span class="range-note" id="range"></span>
+      <a class="btn btn--primary" id="check" href="../check-all/index.html">Check all now</a>
+    </div>
+    <main class="content" id="content" aria-live="polite"></main>
+  </div>
+</div>
+<p class="stage-note" id="stage"></p>
+
+<script type="module">
+import { sample, n, el, setTheme, figure, tag } from "../shared/parts.js";
+
+const STATES = ["full","thin","empty","all-clear","leak-open","no-record","unread-repo","check-running","light","dark"];
+let state = new URLSearchParams(location.search).get("state");
+if (!STATES.includes(state)) state = "full";
+if (state === "light" || state === "dark") setTheme(state);
+
+// which contract sample each state reads
+const MAP = {
+  "full":          { status:"full",      runs:"full",      repos:"full" },
+  "thin":          { status:"thin",      runs:"thin",      repos:"thin" },
+  "empty":         { status:"empty",     runs:"empty",     repos:"empty" },
+  "all-clear":     { status:"all-clear", runs:"all-clear", repos:"all-clear" },
+  "leak-open":     { status:"leak-open", runs:"leak-open", repos:"leak-open" },
+  "no-record":     { status:"no-record", runs:"empty",     repos:"no-record" },
+  "unread-repo":   { status:"all-clear", runs:"all-clear", repos:"unreadable-repo" },
+  "check-running": { status:"full",      runs:"full",      repos:"full" },
+  "light":         { status:"full",      runs:"full",      repos:"full" },
+  "dark":          { status:"full",      runs:"full",      repos:"full" },
+}[state];
+
+const KIND = { old_history:"Old history", private_word:"Private word", repo_name:"Repository name", key:"Key", address:"Address", contact:"Contact", file:"File" };
+const STEP = { remove_from_tree:"Remove it from the repository", rewrite_history:"Rewrite the history", rotate_secret:"Rotate the secret", rerun_check:"Run the check again", grant_read_access:"Give read access" };
+const WHY = { no_record:"No check has run yet", not_checked:"Not checked yet", unreadable:"Spillproof cannot read this repository", engine_unavailable:"The checker is not running", check_running:"A check is running" };
+const day = (iso) => new Date(iso).toLocaleDateString("en-US", { month:"short", day:"numeric", timeZone:"UTC" });
+const age = (ms) => { const m = Math.round(ms/60000); if (m < 60) return `${m} min`; const h = Math.round(m/60); return h < 48 ? `${h} h` : `${Math.round(h/24)} d`; };
+const plural = (v, one, many) => `${n(v)} ${v === 1 ? one : many}`;
+
+try {
+  const [st, ru, re] = await Promise.all([sample("status", MAP.status), sample("runs", MAP.runs), sample("repositories", MAP.repos)]);
+  render(st, ru, re);
+} catch (e) {
+  const c = document.getElementById("content");
+  const box = el("div", "notice notice--error");
+  box.append(el("div", "notice__title", "Spillproof could not read its record"), el("div", null, "Try again in a moment."));
+  c.append(box);
+}
+
+function render(st, ru, re) {
+  const c = document.getElementById("content");
+  const t = st.totals;
+  const unknown = t.runs === null;
+  const open = st.open_leaks;
+  const running = ru.runs.some(r => r.outcome === "running");
+
+  // links keep the state
+  document.querySelectorAll("[data-link]").forEach(a => { if (a.dataset.link !== "home") a.href += "?state=" + encodeURIComponent(state); });
+  document.getElementById("check").href += "?state=" + (running ? "running" : "before-first");
+  if (running) { const b = document.getElementById("check"); b.setAttribute("aria-busy","true"); b.textContent = "Checking"; }
+  document.getElementById("stage").textContent = `Home, state: ${state}`;
+
+  document.getElementById("nav-repos").textContent = n(re.totals.repositories);
+  const navOpen = document.getElementById("nav-open");
+  if (!unknown && t.open_now > 0) { navOpen.textContent = n(t.open_now); navOpen.classList.add("is-alert"); navOpen.setAttribute("aria-label", `${t.open_now} open`); }
+  document.getElementById("range").textContent = `${day(st.range.from)} to ${day(st.range.to)}`;
+
+  // 1. the one thing read first
+  const head = el("div", "headline" + (!unknown && t.open_now > 0 ? " is-open" : ""));
+  const h = el("h1"); h.style.cssText = "display:contents";
+  if (unknown) {
+    head.append(el("span", "headline__num", "Not known"), el("span", "headline__label", "Spillproof has no record of a check yet"));
+  } else if (t.open_now > 0) {
+    head.append(el("span", "headline__num num", n(t.open_now)), el("span", "headline__label", t.open_now === 1 ? "leak open now" : "leaks open now"));
+  } else {
+    head.append(el("span", "headline__num num", "0"), el("span", "headline__label", "leaks open now"));
+  }
+  c.append(head);
+
+  if (running) {
+    const b = el("div", "banner");
+    const l = el("div"); l.append(el("b", null, "A check is running. "), document.createTextNode("Numbers update when it ends."));
+    b.append(l, tag("Checking", false));
+    c.append(b);
+  }
+
+  // 2. the board: open leaks first, each with its next step
+  const names = new Set(open.map(o => o.repository));
+  const clear = re.repositories.filter(r => r.state === "clear" && !names.has(r.name));
+  const unread = re.repositories.filter(r => (r.state === "unreadable" || r.state === "not_checked") && !names.has(r.name));
+  const board = el("div", "board");
+
+  const lOpen = lane("Open leak", open.length, true);
+  if (!open.length) lOpen.append(el("div", "lane__empty", unknown ? "Nothing to show until a check has run" : "No leak is open"));
+  open.forEach(o => {
+    const cd = el("div", "card is-open");
+    const top = el("div", "card__name", o.repository);
+    cd.append(top, el("div", "card__meta", `${KIND[o.kind]} · open ${age(o.age_ms)}`));
+    const nx = el("div", "card__next"); nx.append(el("span", "card__next-label", "Next step: "), el("b", null, STEP[o.next_step]));
+    cd.append(nx); lOpen.append(cd);
+  });
+  board.append(lOpen);
+
+  const lClear = lane("Clear", clear.length, false);
+  if (!clear.length) lClear.append(el("div", "lane__empty", re.totals.repositories === 0 ? "No repository is watched yet" : "No repository is clear yet"));
+  clear.forEach(r => {
+    const cd = el("div", "card"); cd.append(el("div", "card__name", r.name),
+      el("div", "card__meta", r.last_check.value ? `Checked ${day(r.last_check.value)}` : WHY[r.last_check.unknown_reason]));
+    lClear.append(cd);
+  });
+  board.append(lClear);
+
+  const lUnread = lane("Not read", unread.length, false);
+  if (!unread.length) lUnread.append(el("div", "lane__empty", "Every watched repository has been read"));
+  unread.forEach(r => {
+    const cd = el("div", "card is-unread");
+    cd.append(el("div", "card__name", r.name), tag(r.state === "unreadable" ? "Cannot read" : "Not checked", false),
+      el("div", "card__why", WHY[r.last_check.unknown_reason] || ""));
+    lUnread.append(cd);
+  });
+  if (re.repositories.length || open.length) board.append(lUnread);
+
+  const bt = el("h2", "section-title", "Repositories by state");
+  c.append(bt);
+  if (!re.repositories.length && !open.length) {
+    const nt = el("div", "notice");
+    nt.append(el("div", "notice__title", "No repository is watched yet"), el("div", null, "Add a repository and Spillproof starts watching it."));
+    c.append(nt);
+  } else c.append(board);
+
+  // 3. figures, each from one contract field
+  if (!unknown) {
+    const f = el("div", "figures");
+    f.setAttribute("role", "group"); f.setAttribute("aria-label", "Totals for the range");
+    f.append(figure(re.totals.repositories, "repositories watched"), figure(t.fixed, "leaks fixed"),
+      figure(t.runs, "checks run"), figure(t.leaks_found, "leaks found"));
+    c.append(f);
+  } else {
+    const nt = el("div", "notice"); nt.append(el("div", "notice__title", "No numbers yet"),
+      el("div", null, "Checks run, leaks found and leaks fixed show here after the first check."));
+    c.append(nt);
+  }
+
+  // 4. history of runs, one column per run
+  const ch = el("section", "chart");
+  ch.append(el("div", "chart__title", "History of runs"));
+  if (!ru.runs.length) {
+    ch.append(el("div", "lane__empty", "No run yet"));
+  } else {
+    const runs = [...ru.runs].reverse();
+    const max = Math.max(...runs.map(r => r.repositories_checked.value || 0), 1);
+    const plot = el("div", "chart__plot"); plot.setAttribute("role", "img");
+    const desc = runs.map(r => `${day(r.started_at)} ${r.outcome.replace("_"," ")}`).join(", ");
+    plot.setAttribute("aria-label", `Runs, oldest first, column height is repositories checked: ${desc}`);
+    runs.forEach(r => {
+      const col = el("div", "chart__col");
+      const v = r.repositories_checked.value;
+      col.style.height = Math.round(((v == null ? max * 0.35 : v) / max) * 100) + "%";
+      if (r.finds.total == null) col.classList.add("is-failed");
+      else if (r.finds.total > 0) col.classList.add("has-finds");
+      const parts = [day(r.started_at), r.outcome.replace("_"," ")];
+      if (v != null) parts.push(plural(v, "repository", "repositories") + " checked");
+      if (r.finds.total != null) parts.push(plural(r.finds.total, "find", "finds"));
+      col.title = parts.join(", ");
+      plot.append(col);
+    });
+    ch.append(plot);
+    const ax = el("div", "chart__axis"); ax.append(el("span", null, day(runs[0].started_at)), el("span", null, day(runs[runs.length-1].started_at)));
+    ch.append(ax);
+    const lg = el("div", "chart__legend");
+    const mk = (cls, txt) => { const s = el("span"); s.append(el("span", "swatch " + cls), document.createTextNode(txt)); return s; };
+    lg.append(mk("swatch--finds", "Found something"), mk("swatch--clean", "Clear"), mk("swatch--failed", "No result: running, failed or stopped"));
+    ch.append(lg);
+    ch.append(el("div", "range-note", `Column height is repositories checked. Showing ${n(ru.runs.length)} of ${n(ru.page.total)} runs.`));
+  }
+  c.append(ch);
+
+  // 5. leaks found by kind
+  if (!unknown && t.by_kind.length) {
+    const sec = el("section"); sec.append(el("h2", "section-title", "Leaks found by kind"));
+    const k = el("div", "kinds"); const mx = Math.max(...t.by_kind.map(x => x.count));
+    t.by_kind.forEach(x => {
+      const row = el("div", "kind"); const bar = el("div", "kind__bar"); const fill = el("div", "kind__fill");
+      fill.style.width = (x.count / mx * 100) + "%"; bar.append(fill);
+      row.append(el("span", null, KIND[x.kind]), bar, el("span", "num", n(x.count))); k.append(row);
+    });
+    sec.append(k); c.append(sec);
+  }
+
+  if (st.skipped_lines > 0) c.append(el("div", "range-note", `${plural(st.skipped_lines, "line", "lines")} in the record could not be read and ${st.skipped_lines === 1 ? "was" : "were"} skipped.`));
+}
+function lane(title, count, isOpen) {
+  const l = el("section", "lane" + (isOpen ? " lane--open" : ""));
+  const h = el("div", "lane__head"); h.append(el("span", null, title), el("span", "lane__count num", n(count)));
+  l.append(h); return l;
+}
+</script>
+</body>
+</html>

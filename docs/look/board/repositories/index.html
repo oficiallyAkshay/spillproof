@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repositories — Spillproof</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .lane--open { background: var(--alert-wash); }
+  .card__kinds { display: flex; gap: var(--s-1); flex-wrap: wrap; margin-top: var(--s-1); }
+  .card__row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); }
+  .banner { display: flex; align-items: center; gap: var(--s-3); border: 1px solid var(--rule); border-radius: var(--r-card); padding: var(--s-3) var(--s-4); }
+  .banner .progress { flex: 1; }
+  @keyframes slide { from { margin-left: -40%; } to { margin-left: 100%; } }
+  .banner .progress__fill { width: 40%; animation: slide 1.4s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .banner .progress__fill { animation: none; margin-left: 0; } }
+  .errline { color: var(--ink-2); padding: var(--s-5); text-align: center; }
+</style>
+</head>
+<body>
+<div class="window" id="win">
+  <nav class="sidebar" aria-label="Spillproof">
+    <div class="sidebar__group">Spillproof</div>
+    <a class="side-item" href="../overview/index.html" data-keep>Home</a>
+    <a class="side-item" href="../repositories/index.html" data-keep aria-current="page">Repositories <span class="side-item__count num" id="side-count"></span></a>
+    <a class="side-item" href="../rules/index.html" data-keep>Rules</a>
+  </nav>
+  <div class="main">
+    <header class="toolbar">
+      <span class="toolbar__title">Repositories</span>
+      <span class="toolbar__spacer"></span>
+      <a class="btn btn--primary" id="check-all" href="../check-all/index.html" data-keep>Check all now</a>
+    </header>
+    <main class="content" id="content" aria-live="polite"></main>
+  </div>
+</div>
+<script type="module">
+import { sample, n, el, setTheme, tag } from "../shared/parts.js";
+
+const q = new URLSearchParams(location.search).get("state") || "full";
+const MAP = { // state name -> [repositories sample, status sample or null]
+  "full": ["full", "full"], "thin": ["thin", "thin"], "empty": ["empty", "empty"],
+  "all-clear": ["all-clear", "all-clear"], "leak-open": ["leak-open", "leak-open"],
+  "no-record": ["no-record", "no-record"], "unread-repo": ["unreadable-repo", null],
+  "check-running": ["full", "full"], "light": ["full", "full"], "dark": ["full", "full"],
+};
+const [repoName, statusName] = MAP[q] || MAP.full;
+if (q === "light" || q === "dark") setTheme(q);
+// keep the state when moving between screens
+document.querySelectorAll("[data-keep]").forEach(a => a.search = location.search);
+
+const words = s => s.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+const when = iso => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+const age = ms => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : `${Math.round(m / 60)} h`; };
+const WHY = {
+  unreadable: "Spillproof could not read this repository, so nothing was checked.",
+  not_checked: "Not checked yet.",
+  no_record: "No check on record yet.",
+};
+
+const content = document.getElementById("content");
+try {
+  const repos = await sample("repositories", repoName);
+  const status = statusName ? await sample("status", statusName) : null;
+  const leaks = new Map(((status && status.open_leaks) || []).map(l => [l.repository, l]));
+  const by = Object.fromEntries(repos.totals.by_state.map(s => [s.state, s.count]));
+  const open = by.leak_open || 0;
+  document.getElementById("side-count").textContent = n(repos.totals.repositories);
+
+  if (q === "check-running") {
+    const b = el("div", "banner");
+    b.setAttribute("role", "status");
+    const bar = el("div", "progress"); bar.append(el("div", "progress__fill"));
+    b.append(el("span", null, "Checking all repositories"), bar);
+    content.append(b);
+    const btn = document.getElementById("check-all");
+    btn.setAttribute("aria-busy", "true"); btn.textContent = "Checking…";
+  }
+
+  if (repos.totals.repositories === 0) {
+    const nt = el("div", "notice");
+    nt.append(el("div", "notice__title", "No repositories watched"), el("div", null, "Spillproof is not watching any repository yet."));
+    content.append(nt);
+  } else {
+    const h = el("div", "headline" + (open ? " is-open" : ""));
+    h.append(el("span", "headline__num num", n(open ? open : repos.totals.repositories)),
+      el("span", "headline__label", open
+        ? (open === 1 ? "repository has a leak open now" : "repositories have a leak open now")
+        : (repos.totals.repositories === 1 ? "repository watched" : "repositories watched")));
+    content.append(h);
+    const rn = el("div", "range-note", `Of ${n(repos.totals.repositories)} watched · as of ${when(repos.generated_at)}`);
+    content.append(rn);
+
+    const lanes = [
+      { key: "open", title: "Leak open", states: ["leak_open"], cls: " lane--open", empty: "No leak is open." },
+      { key: "clear", title: "Clear", states: ["clear"], cls: "", empty: "No repository is clear yet." },
+      { key: "unread", title: "Not read", states: ["not_checked", "unreadable"], cls: "", empty: "Every repository was read." },
+    ];
+    const board = el("div", "board");
+    for (const L of lanes) {
+      const items = repos.repositories.filter(r => L.states.includes(r.state));
+      const lane = el("section", "lane" + L.cls);
+      lane.setAttribute("aria-label", L.title);
+      const head = el("div", "lane__head"); head.append(el("span", null, L.title), el("span", "lane__count num", n(items.length)));
+      lane.append(head);
+      if (!items.length) lane.append(el("div", "lane__empty", L.empty));
+      for (const r of items) {
+        const isOpen = r.state === "leak_open", unread = r.finds.total === null || r.state === "unreadable" || r.state === "not_checked";
+        const c = el("article", "card" + (isOpen ? " is-open" : "") + (unread ? " is-unread" : ""));
+        const row = el("div", "card__row");
+        row.append(el("span", "card__name", r.name),
+          isOpen ? tag("Open", true) : tag(r.state === "clear" ? "Clear" : r.state === "unreadable" ? "Not read" : "Not checked"));
+        c.append(row);
+        c.append(el("div", "card__meta", r.last_check.value ? `Last check ${when(r.last_check.value)}` : "Last check: none"));
+        if (r.finds.total !== null) {
+          c.append(el("div", "card__meta num", `${n(r.finds.total)} ${r.finds.total === 1 ? "find" : "finds"}`));
+          if (r.finds.by_kind.length) {
+            const k = el("div", "card__kinds");
+            r.finds.by_kind.forEach(x => k.append(tag(`${words(x.kind)} ${n(x.count)}`)));
+            c.append(k);
+          }
+        } else {
+          c.append(el("div", "card__why", WHY[r.finds.unknown_reason] || WHY[r.last_check.unknown_reason] || "Not known."));
+        }
+        const lk = leaks.get(r.name);
+        if (lk) {
+          const nx = el("div", "card__next"); nx.append(el("b", null, "Next step: "), document.createTextNode(`${words(lk.next_step)} · open ${age(lk.age_ms)}`));
+          c.append(nx);
+        }
+        lane.append(c);
+      }
+      board.append(lane);
+    }
+    content.append(board);
+  }
+} catch (e) {
+  content.append(el("div", "errline", "The repository list could not be read."));
+}
+</script>
+</body>
+</html>

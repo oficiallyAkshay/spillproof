@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu bar item</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); }
+  .desk { max-width: 520px; margin: 0 auto; padding: var(--s-4); }
+  .pop-wrap { display: flex; justify-content: flex-end; padding-right: var(--s-4); }
+  .lead { display: flex; align-items: baseline; gap: var(--s-2); }
+  .lead__num { font-size: var(--t-34); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  .lead__label { color: var(--ink-2); font-size: var(--t-13); }
+  .is-open .lead__num { color: var(--alert); }
+  .row { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--t-12); color: var(--ink-2); }
+  .row b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .popover .btn { width: 100%; padding: 6px 10px; }
+  .cards { display: flex; flex-direction: column; gap: var(--s-2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mark); display: inline-block; }
+  .is-open .dot { background: var(--alert); }
+  .dot--hollow { background: transparent; border: 1.5px solid var(--ink-3); }
+</style>
+</head>
+<body>
+<div class="desk">
+  <div class="menubar" id="bar"></div>
+  <div class="pop-wrap"><div class="popover" id="pop" role="dialog" aria-label="Spillproof status"></div></div>
+  <p class="stage-note" id="note"></p>
+</div>
+<script type="module">
+import { sample, n, el, setTheme, tag } from "../shared/parts.js";
+
+const q = new URLSearchParams(location.search).get("state") || "leak-open";
+const MAP = {
+  "all-clear":     { status: "all-clear", report: "all-clear" },
+  "leak-open":     { status: "leak-open", report: "leak-open" },
+  "no-record":     { status: "no-record", report: null },
+  "unread-repo":   { status: "all-clear", report: "unreadable-repo" },
+  "check-running": { status: "full",      report: "no-record" },
+  "light":         { status: "full",      report: "full" },
+  "dark":          { status: "full",      report: "full" },
+};
+const m = MAP[q] || MAP["leak-open"];
+if (q === "light" || q === "dark") setTheme(q);
+
+const STEP = { rotate_secret: "Rotate the secret", remove_from_tree: "Remove it from the files", rewrite_history: "Rewrite the history" };
+const KIND = { key: "Key", file: "File", address: "Address" };
+function age(ms) {
+  const min = Math.round(ms / 60000);
+  if (min < 60) return `${n(min)} min`;
+  const h = Math.round(min / 60);
+  return h < 48 ? `${n(h)} h` : `${n(Math.round(h / 24))} days`;
+}
+
+const status = await sample("status", m.status);
+const report = m.report ? await sample("report", m.report) : null;
+const open = status.totals.open_now;
+const state = status.leaking_now.state;           // yes | no | unknown
+const running = report && report.state === "running";
+const unread = report ? report.repositories_unreadable : 0;
+const isLeak = state === "yes";
+
+// status item in the menu bar
+const bar = document.getElementById("bar");
+const item = el("span", "status-item" + (isLeak ? " is-open" : ""));
+item.setAttribute("aria-expanded", "true");
+item.append(el("span", "dot" + (state === "unknown" ? " dot--hollow" : "")));
+item.append(el("span", "num", isLeak ? n(open) : state === "no" ? "Clear" : "?"));
+item.title = isLeak ? `${open} open leaks` : state === "no" ? "No open leaks" : "No record yet";
+bar.append(item);
+
+// popover
+const pop = document.getElementById("pop");
+if (isLeak) pop.classList.add("is-open");
+const head = el("div", "popover__head");
+head.append(el("div", "popover__title", "Spillproof"));
+head.append(running ? tag("Checking") : isLeak ? tag("Leak open", true) : state === "no" ? tag("All clear") : tag("No record yet"));
+pop.append(head);
+
+const lead = el("div", "lead" + (isLeak ? " is-open" : ""));
+if (state === "unknown") {
+  lead.append(el("div", "lead__label", "Nothing has been checked yet, so there is no leak state to show."));
+} else {
+  lead.append(el("div", "lead__num", n(open)));
+  lead.append(el("div", "lead__label", open === 1 ? "leak open now" : "leaks open now"));
+}
+pop.append(lead);
+
+if (isLeak) {
+  const cards = el("div", "cards");
+  for (const l of status.open_leaks) {
+    const c = el("div", "card is-open");
+    c.append(el("div", "card__name", l.repository));
+    c.append(el("div", "card__meta", `${KIND[l.kind] || l.kind} · open ${age(l.age_ms)}`));
+    const nx = el("div", "card__next"); nx.append(el("b", null, "Next: "), document.createTextNode(STEP[l.next_step] || l.next_step));
+    c.append(nx);
+    cards.append(c);
+  }
+  pop.append(cards);
+}
+
+if (report && report.repositories_total != null) {
+  const r = el("div", "row");
+  r.append(el("span", null, running ? "Checking" : "Last check"));
+  const b = el("b", null, `${n(report.repositories_checked)} of ${n(report.repositories_total)} checked`);
+  r.append(b);
+  pop.append(r);
+  if (running) {
+    const p = el("div", "progress");
+    p.setAttribute("role", "progressbar");
+    p.setAttribute("aria-valuemin", "0"); p.setAttribute("aria-valuemax", String(report.repositories_total));
+    p.setAttribute("aria-valuenow", String(report.repositories_checked));
+    const f = el("div", "progress__fill");
+    f.style.width = `${report.repositories_total ? 100 * report.repositories_checked / report.repositories_total : 0}%`;
+    p.append(f); pop.append(p);
+  }
+  if (unread > 0) {
+    const nt = el("div", "card is-unread");
+    nt.append(el("div", "card__name", `${n(unread)} ${unread === 1 ? "repository" : "repositories"} not read`));
+    const w = report.results.find((x) => x.state === "unreadable");
+    nt.append(el("div", "card__why", (w ? w.repository + " could not be read, so it is not counted as clear." : "Could not be read, so it is not counted as clear.")));
+    pop.append(nt);
+  }
+} else if (state === "unknown") {
+  const r = el("div", "row"); r.append(el("span", null, "Checked"), el("b", null, "none yet")); pop.append(r);
+}
+
+const btn = el("button", "btn btn--primary", running ? "Checking…" : "Check all now");
+btn.type = "button";
+if (running) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+pop.append(btn);
+
+document.getElementById("note").textContent =
+  "Menu bar item and popover. Numbers read from contract status (leaking_now, totals.open_now, open_leaks) and report (state, repositories_checked, repositories_total). The contract has no field for an auto-fixed count, so none is shown.";
+</script>
+</body>
+</html>

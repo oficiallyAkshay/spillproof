@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rules</title>
+<link rel="stylesheet" href="../shared/style.css">
+<style>
+  .list-state { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4);
+    border: 1px solid var(--rule-soft); border-radius: var(--r-card); padding: var(--s-4); }
+  .list-state__title { font-weight: 600; font-size: var(--t-15); }
+  .list-state__line { color: var(--ink-2); margin-top: var(--s-1); }
+  .list-state.is-absent { border-style: dashed; border-color: var(--ink-3); }
+  .rules-board { display: grid; grid-template-columns: 1fr; gap: var(--s-3); }
+  .lane .rule-row { grid-template-columns: 180px 1fr; background: var(--pane); border: 1px solid var(--rule-soft);
+    border-radius: var(--r-card); padding: var(--s-3); }
+  .lane .rule-row.is-off { border-style: dashed; }
+  .lane .rule-row.is-off .rule-row__line { color: var(--ink-3); }
+  @media (max-width: 640px) { .lane .rule-row { grid-template-columns: 1fr; gap: var(--s-1); } .list-state { flex-direction: column; align-items: flex-start; } }
+</style>
+</head>
+<body>
+<p class="stage-note">Spillproof, Rules. State: <span id="state-name"></span></p>
+<div class="window" id="win">
+  <nav class="sidebar" aria-label="Sections">
+    <div class="sidebar__group">Spillproof</div>
+    <a class="side-item" id="nav-home" href="../overview/index.html">Home</a>
+    <a class="side-item" id="nav-repos" href="../repositories/index.html">Repositories</a>
+    <a class="side-item" href="index.html" aria-current="page">Rules</a>
+  </nav>
+  <div class="main">
+    <header class="toolbar">
+      <span class="toolbar__title">Rules</span>
+      <span class="toolbar__spacer"></span>
+      <button class="btn btn--primary" type="button" id="check-all">Check all now</button>
+    </header>
+    <main class="content" id="content" aria-live="polite"></main>
+  </div>
+</div>
+<script type="module">
+import { sample, el, setTheme, tag } from "../shared/parts.js";
+
+const NAMES = { old_history: "Older commits", private_word: "Private words", repo_name: "Private repository names",
+  key: "Keys and tokens", address: "Private addresses", contact: "Contact details", file: "Files not for the public" };
+const ORDER = Object.keys(NAMES);
+const REASON = { no_record: "No record yet.", not_checked: "Not checked yet.", unreadable: "The list could not be read.",
+  engine_unavailable: "The check engine is not running.", check_running: "A check is running now." };
+
+const q = new URLSearchParams(location.search);
+const state = q.get("state") || "full";
+document.getElementById("state-name").textContent = state;
+if (state === "light" || state === "dark") setTheme(state);
+const file = { full: "full", thin: "thin", "no-list": "no-list", light: "full", dark: "full" }[state] || "full";
+
+for (const id of ["nav-home", "nav-repos"]) { const a = document.getElementById(id); a.href += location.search; }
+
+const content = document.getElementById("content");
+try {
+  const [rules, catalogue] = await Promise.all([sample("rules", file), sample("rules", "full")]);
+  const on = new Map(rules.checks.map((c) => [c.id, c.text]));
+  const textOf = new Map(catalogue.checks.map((c) => [c.id, c.text]));
+
+  // The one thing read first: is the private list present?
+  const pl = rules.private_list;
+  const box = el("section", "list-state" + (pl.state === "in_use" ? "" : " is-absent"));
+  box.setAttribute("aria-label", "Private list");
+  const left = el("div");
+  const titles = { in_use: "Private list is present", not_in_use: "No private list", unknown: "Private list not known" };
+  const lines = {
+    in_use: "Spillproof looks for the words on it. The words are never shown here.",
+    not_in_use: "Add your list to let Spillproof look for your own words. Every other check still runs.",
+    unknown: REASON[pl.unknown_reason] || "",
+  };
+  left.append(el("div", "list-state__title", titles[pl.state]), el("div", "list-state__line", lines[pl.state]));
+  box.append(left, tag(pl.state === "in_use" ? "In use" : pl.state === "not_in_use" ? "Not in use" : "Unknown"));
+  const head = el("div", "headline");
+  head.append(el("div", "headline__num num", String(rules.checks.length)), el("div", "headline__label", rules.checks.length === 1 ? "check runs on every repository" : "checks run on every repository"));
+  content.append(head, box);
+
+  // Lanes: running, then not running (an expected check the file does not list).
+  const board = el("div", "board");
+  const running = el("section", "lane");
+  const rh = el("div", "lane__head"); rh.append(el("span", null, "Running"), el("span", "lane__count num", String(rules.checks.length)));
+  running.append(rh);
+  if (!rules.checks.length) running.append(el("div", "lane__empty", "No checks listed."));
+  for (const c of rules.checks) {
+    const r = el("div", "rule-row");
+    r.append(el("div", "rule-row__name", NAMES[c.id] || c.id), el("div", "rule-row__line", c.text));
+    running.append(r);
+  }
+  board.append(running);
+  const off = ORDER.filter((id) => !on.has(id));
+  if (off.length) {
+    const lane = el("section", "lane");
+    const oh = el("div", "lane__head"); oh.append(el("span", null, "Not running"), el("span", "lane__count num", String(off.length)));
+    lane.append(oh);
+    for (const id of off) {
+      const r = el("div", "rule-row is-off");
+      const why = id === "private_word" && pl.state === "not_in_use" ? "Needs the private list. " : "Not listed for this run. ";
+      r.append(el("div", "rule-row__name", NAMES[id]), el("div", "rule-row__line", why + (textOf.get(id) || "")));
+      lane.append(r);
+    }
+    board.append(lane);
+  }
+  content.append(board);
+} catch (e) {
+  const n = el("div", "notice notice--error");
+  n.append(el("div", "notice__title", "Rules could not be read"), el("div", null, "Try Check all now again, or reopen the app."));
+  content.append(n);
+}
+const b = document.getElementById("check-all");
+b.addEventListener("click", () => { b.setAttribute("aria-busy", "true"); b.textContent = "Checking…"; });
+</script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check all now</title>
+<link rel="stylesheet" href="../shared/style.css">
+</head>
+<body>
+<div class="window" id="win">
+  <nav class="sidebar" aria-label="Sections">
+    <div class="sidebar__group">Spillproof</div>
+    <a class="side-item" href="../overview/index.html"><span>Home</span></a>
+    <a class="side-item" href="../repositories/index.html"><span>Repositories</span></a>
+    <a class="side-item" href="../rules/index.html"><span>Rules</span></a>
+    <a class="side-item" href="../menu-bar/index.html"><span>Menu bar item</span></a>
+    <a class="side-item" href="index.html" aria-current="page"><span>Check all now</span></a>
+  </nav>
+  <div class="main">
+    <header class="toolbar">
+      <span class="toolbar__title">Check all now</span>
+      <span class="toolbar__spacer"></span>
+      <button class="btn" id="stop" type="button" hidden>Stop</button>
+      <button class="btn btn--primary" id="go" type="button">Check all now</button>
+    </header>
+    <main class="content" id="content" aria-live="polite"></main>
+  </div>
+</div>
+<script type="module">
+import { sample, n, el, setTheme, tag } from "../shared/parts.js";
+
+const q = new URLSearchParams(location.search).get("state") || "before-first";
+const known = ["before-first","running","done","failed","unread-repo","light","dark"];
+const state = known.includes(q) ? q : "before-first";
+if (state === "dark") setTheme("dark");
+if (state === "light") setTheme("light");
+
+const content = document.getElementById("content");
+const go = document.getElementById("go");
+const stop = document.getElementById("stop");
+
+function bar(checked, total) {
+  const p = el("div", "progress");
+  p.setAttribute("role", "progressbar");
+  p.setAttribute("aria-valuemin", "0");
+  p.setAttribute("aria-valuemax", String(total));
+  p.setAttribute("aria-valuenow", String(checked));
+  const f = el("div", "progress__fill");
+  f.style.width = total ? `${(checked / total) * 100}%` : "0%";
+  p.append(f);
+  return p;
+}
+function headline(num, label, open) {
+  const h = el("div", open ? "headline is-open" : "headline");
+  h.append(el("div", "headline__num num", num), el("div", "headline__label", label));
+  return h;
+}
+function lane(title, items, open) {
+  const l = el("section", open ? "lane lane--open" : "lane");
+  const h = el("div", "lane__head", title);
+  h.append(el("span", "lane__count num", n(items.length)));
+  l.append(h);
+  if (!items.length) l.append(el("div", "lane__empty", "None"));
+  items.forEach(i => l.append(i));
+  return l;
+}
+function card(name, meta, cls, extra) {
+  const c = el("div", "card" + (cls ? " " + cls : ""));
+  c.append(el("div", "card__name mono", name));
+  if (meta) c.append(el("div", "card__meta", meta));
+  if (extra) c.append(extra);
+  return c;
+}
+function board(rep, total) {
+  const done = rep.results.filter(r => r.state === "clear");
+  const leaks = rep.results.filter(r => r.state === "leak_open");
+  const unread = rep.results.filter(r => r.state === "unreadable");
+  const wait = Math.max(0, total - rep.results.length);
+  const b = el("div", "board");
+  b.append(lane("Open leak", leaks.map(r => {
+    const c = card(r.repository, `${n(r.finds.total)} found`, "is-open");
+    c.append(tag("Open leak", true));
+    return c;
+  }), true));
+  b.append(lane("Clear", done.map(r => card(r.repository, "No leak found"))));
+  b.append(lane("Not read", unread.map(r => {
+    const c = card(r.repository, null, "is-unread");
+    c.append(el("div", "card__why", "Could not be read, so it was not checked."));
+    return c;
+  })));
+  if (wait) {
+    const w = el("section", "lane");
+    const h = el("div", "lane__head", "Waiting");
+    h.append(el("span", "lane__count num", n(wait)));
+    w.append(h, el("div", "lane__empty", `${n(wait)} repositories not yet checked`));
+    b.append(w);
+  }
+  return b;
+}
+
+async function render() {
+  try {
+    if (state === "before-first") {
+      const r = await sample("repositories", "no-record");
+      const t = r.totals.repositories;
+      content.append(
+        headline(n(t), "repositories ready for the first check"),
+        el("div", "range-note", "No check has run yet. Check all now reads every watched repository once."),
+        bar(0, t),
+        el("div", "range-note", `0 of ${n(t)} checked`),
+        lane("Waiting", r.repositories.map(x => card(x.name, "Not checked yet")))
+      );
+      return;
+    }
+    const file = { running: "no-record", failed: "failed", "unread-repo": "unreadable-repo" }[state] || "full";
+    const rep = await sample("report", file);
+    const total = rep.repositories_total, checked = rep.repositories_checked;
+    if (state === "running") {
+      go.setAttribute("aria-busy", "true"); go.disabled = true; stop.hidden = false;
+      content.append(
+        headline(`${n(checked)} of ${n(total)}`, "repositories checked"),
+        bar(checked, total),
+        el("div", "range-note", "The check is running. You can leave this window; progress continues."),
+        board(rep, total)
+      );
+    } else if (state === "failed") {
+      const nt = el("div", "notice notice--error");
+      nt.append(el("div", "notice__title", "The check stopped before it finished"),
+        el("div", null, `${n(checked)} of ${n(total)} repositories were checked. Nothing was found in those. Run Check all now again to read the rest.`));
+      content.append(headline(`${n(checked)} of ${n(total)}`, "repositories checked before it failed"), bar(checked, total), nt, board(rep, total));
+    } else {
+      const open = rep.totals.total || 0;
+      const un = rep.repositories_unreadable;
+      content.append(
+        headline(n(open), open === 1 ? "leak open" : "leaks found", open > 0),
+        el("div", "range-note", `${n(checked)} of ${n(total)} repositories checked · ${n(un)} could not be read`),
+        bar(checked, total)
+      );
+      if (un) {
+        const nt = el("div", "notice notice--error");
+        nt.append(el("div", "notice__title", `${n(un)} repositor${un === 1 ? "y" : "ies"} could not be read`),
+          el("div", null, "Fix its access, then run Check all now again."));
+        content.append(nt);
+      }
+      content.append(board(rep, total));
+    }
+  } catch (e) {
+    const nt = el("div", "notice notice--error");
+    nt.append(el("div", "notice__title", "Could not load the check"), el("div", null, String(e.message)));
+    content.append(nt);
+  }
+}
+render();
+</script>
+</body>
+</html>
