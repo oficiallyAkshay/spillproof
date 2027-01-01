@@ -109,6 +109,13 @@ export function runGitleaks({ dir, isGit, findingsDir, runId, extraToml, limit, 
 // gitleaks run and config as a push, one file for each text. `texts` is [[label, text]]; `env` may name SPILLPROOF_GITLEAKS.
 // Returns { findings: [{ rule, file, line }] } or { fault }. Only the rule, the label and the line leave: the report is redacted and removed.
 export function textFindings(texts, env = process.env, extraToml, mode) {
+  const r = textFindingsAt(texts, env, extraToml, mode);
+  return r.fault ? { fault: r.fault } : { findings: r.findings.map(({ rule, file, line }) => ({ rule, file, line })) };
+}
+
+// The same run, and each finding also says which text it came from (`at`, the place in `texts`): a caller that reads several groups
+// of texts in one gitleaks start tells them apart by it, and starts gitleaks once, not once for each group.
+export function textFindingsAt(texts, env = process.env, extraToml, mode) {
   const saved = NAMED; NAMED = env.SPILLPROOF_GITLEAKS;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spillproof-'));
   try {
@@ -119,6 +126,6 @@ export function textFindings(texts, env = process.env, extraToml, mode) {
     texts.forEach(([, t], i) => fs.writeFileSync(path.join(src, `t${i}`), String(t ?? '')));
     const res = pass({ dir: src, noGit: true, reportFile: path.join(tmp, 'report.json'), ign, extraToml, keysOnly: mode === 'keys' });
     if (res.error) return { fault: failedFault(res.error) };
-    return { findings: res.entries.map((e) => ({ rule: String(e.RuleID), file: texts[Number(/t(\d+)$/.exec(String(e.File))?.[1])]?.[0] ?? 'text', line: Number(e.StartLine) || 0 })) };
+    return { findings: res.entries.map((e) => { const at = Number(/t(\d+)$/.exec(String(e.File))?.[1]); return { rule: String(e.RuleID), file: texts[at]?.[0] ?? 'text', line: Number(e.StartLine) || 0, at }; }) };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); NAMED = saved; }
 }

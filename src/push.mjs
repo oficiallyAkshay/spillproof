@@ -16,7 +16,7 @@ import { readCommits, checkIdentities, readTagChain } from './identity.mjs';
 import { makeTextScanner, loadPatterns } from './content.mjs';
 import { diffAdded } from './diffscan.mjs';
 import { historyDiff } from './gate.mjs';
-import { runGitleaksRange, gitleaksFault, textFindings, GITLEAKS } from './gitleaks.mjs';
+import { runGitleaksRange, gitleaksFault, textFindingsAt, GITLEAKS } from './gitleaks.mjs';
 import { readConfigured, privateToml } from './privaterules.mjs';
 import { homeOf, settingsFile, ownerOf } from './where.mjs';
 import { sourceInRepo } from './privatesources.mjs';
@@ -349,6 +349,18 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
 
   // A name the remote does not hold yet is read even when its commit is known: a new branch or tag can carry a private word by itself.
   const newName = refs.some((e) => ZERO.test(e.rsha));
+  // Every text gitleaks reads as plain text (messages, names, lines of merges) goes in one batch and one gitleaks start:
+  // each start costs a fixed time, and a push used to pay it up to three times. [label, text, kind]: kind tells the findings apart.
+  const batch = [];
+  const flushTexts = () => {
+    if (!batch.length) return null;
+    const one = batch.splice(0);
+    const tf = timed(parts, 'gitleaks', () => timed(parts, 'texts', () => textFindingsAt(one.map(([l, t]) => [l, t]), env, extraToml)));
+    parts.starts = (parts.starts || 0) + 1;
+    if (tf.fault) return fail(tf.fault, 'gitleaks');
+    findings.push(...tf.findings.map(({ at, ...f }) => (one[at][2] === 'names' && f.file.startsWith('history:') ? { ...f, named: true } : f)));
+    return null;
+  };
   if (shas.length || tagObjs.length || newName) {
     const commits = shas.length ? readCommits(dir, range) : [];
     const id = checkIdentities(dir, { names: opts.allowedNames, emails: opts.allowedEmails, commits: commits || [], tags: tagObjs });
@@ -362,9 +374,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
     // gitleaks does not read commit messages: the public rules and the private list meet them, and the branch names, as plain text.
     {
       const texts = [...(commits || []).map(({ sha, body }) => [`commit:${sha.slice(0, 8)}`, body]), ...tips.map((t) => [`branch:${t.rref}`, t.rref]), ...tagObjs.filter((t) => !t.unreadable).map((t) => [`tag:${t.oid.slice(0, 8)}`, t.message]), ...people];
-      const tf = timed(parts, 'gitleaks', () => textFindings(texts, env, extraToml));
-      if (tf.fault) return fail(tf.fault, 'gitleaks');
-      findings.push(...tf.findings);
+      batch.push(...texts.map(([l, t]) => [l, t, 'plain']));
     }
     if (shas.length) {
       const diffs = historyDiff(dir, shas); const blobs = []; const nameTexts = []; packedTexts = nameTexts;
@@ -406,15 +416,16 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       for (const names of [true, false]) {
         const part = nameTexts.filter((x) => Boolean(x[2]) === names);
         if (!part.length) continue;
-        const nf = timed(parts, 'gitleaks', () => textFindings(part.map(([l, t]) => [l, t]), env, extraToml)); if (nf.fault) return fail(nf.fault, 'gitleaks');
-        findings.push(...nf.findings.map((f) => (names && f.file.startsWith('history:') ? { ...f, named: true } : f)));
+        batch.push(...part.map(([l, t]) => [l, t, names ? 'names' : 'lines']));
       }
       // Secrets: gitleaks over the same commits.
       const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomBytes(3).toString('hex')}`;
       const outDir = opts.findingsDir || defFindingsDir(env);
       fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
       try { fs.chmodSync(outDir, 0o700); } catch { /* not ours */ }
-      const gl = timed(parts, 'gitleaks', () => runGitleaksRange({ dir, logOpts: range.join(' '), findingsDir: outDir, runId, extraToml, rules: ci ? ci.rules || undefined : undefined }));
+      const bad = flushTexts(); if (bad) return bad;
+      parts.commits = shas.length; parts.starts = (parts.starts || 0) + 1;
+      const gl = timed(parts, 'gitleaks', () => timed(parts, 'scan', () => runGitleaksRange({ dir, logOpts: range.join(' '), findingsDir: outDir, runId, extraToml, rules: ci ? ci.rules || undefined : undefined })));
       if (gl.fault) return fail(gl.fault, 'gitleaks');
       // gitleaks reads each patch whole: a find on a line the same file on main already holds is not new.
       const full = new Map(shas.map((x) => [x.slice(0, 8), x])); const blobText = new Map();
@@ -430,6 +441,7 @@ export function runPush({ dir, lines, remote = '', url = '', opts = {}, env: env
       out.runId = runId; out.outDir = outDir; out.gitleaksReports = gl.raw;
     }
   }
+  { const bad = flushTexts(); if (bad) return bad; }
   return finish(out);
 
   function finish(extra = {}) {
