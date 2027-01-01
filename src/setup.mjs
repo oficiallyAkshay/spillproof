@@ -39,3 +39,35 @@ export function setup({ home, privateListCommand, privateSources = [], cli = pat
   if (set.status !== 0) return { ok: false, message: 'git would not set core.hooksPath' };
   return { ok: true, message: `hooks installed for every repository of this machine${before ? ' (the hooks of the folder core.hooksPath named before still run after them)' : ''}; private list ${privateListCommand || privateSources.length ? 'saved on this machine' : 'not set'}` };
 }
+
+// `spillproof --remove-setup`: takes out what `setup` put in. The three hooks of this machine's hooks folder go (a file that is not
+// spillproof's stays), and git's global core.hooksPath goes back to the folder it named before setup, or is unset. The settings file
+// (the private list command) stays: it is the person's own text.
+export function removeSetup({ home, env = process.env }) {
+  if (!home) return { ok: false, message: 'no home folder: set SPILLPROOF_HOME or HOME' };
+  const dir = path.join(home, 'hooks');
+  let chain = '';
+  const removed = []; const kept = [];
+  for (const h of HOOKS) {
+    const f = path.join(dir, h);
+    if (!fs.existsSync(f)) continue;
+    const text = fs.readFileSync(f, 'utf8');
+    if (!text.includes(MARK)) { kept.push(h); continue; }
+    const m = /^chain="([^"]*)"$/m.exec(text);
+    if (m && m[1]) chain = m[1];
+    fs.rmSync(f); removed.push(h);
+  }
+  const get = spawnSync('git', ['config', '--global', '--get', 'core.hooksPath'], { encoding: 'utf8', env });
+  const current = get.status === 0 ? get.stdout.trim().replace(/^~(?=\/)/, env.HOME || '~') : '';
+  let path_ = 'left as it was';
+  if (current && path.resolve(current) === path.resolve(dir)) {
+    const back = chain && fs.existsSync(chain)
+      ? spawnSync('git', ['config', '--global', 'core.hooksPath', chain], { encoding: 'utf8', env })
+      : spawnSync('git', ['config', '--global', '--unset', 'core.hooksPath'], { encoding: 'utf8', env });
+    if (back.status !== 0) return { ok: false, message: 'git would not change core.hooksPath back' };
+    path_ = chain && fs.existsSync(chain) ? 'set back to the folder it named before setup' : 'unset';
+  }
+  try { fs.rmdirSync(dir); } catch { /* other files stay */ }
+  if (!removed.length && !kept.length && path_ === 'left as it was') return { ok: true, message: 'nothing to remove: no spillproof hooks on this machine' };
+  return { ok: true, message: `removed ${removed.length} hook${removed.length === 1 ? '' : 's'}; core.hooksPath ${path_}${kept.length ? `; ${kept.join(', ')} is not spillproof's and stays` : ''}; the settings file stays` };
+}

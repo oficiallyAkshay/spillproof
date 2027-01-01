@@ -20,6 +20,7 @@ node bin/spillproof.mjs --push [repo] [--remote name] [--url url] [--config cfg.
 node bin/spillproof.mjs --install-hook [repo]
 node bin/spillproof.mjs --metrics on|off   (anonymous numbers, off by default: see the guide)
 node bin/spillproof.mjs --setup [--private-list-command CMD] [--private-source SPEC]...
+node bin/spillproof.mjs --remove-setup
 node bin/spillproof.mjs --pre-commit [repo]      (the pre-commit hook: the staged changes)
 node bin/spillproof.mjs --commit-msg FILE        (the commit-msg hook: the message)
 node bin/spillproof.mjs --audit [path|owner/name|url] [--json] [--resume]   (a whole repository, at any time)

@@ -16,7 +16,7 @@ import { packsMarkdown, messageOf } from '../src/packs.mjs';
 import { setDeadline, DEADLINE_MS } from '../src/env.mjs';
 import { homeOf, HOME_VAR, remoteUrl } from '../src/where.mjs';
 import { runPush, startAskRemote, pushReport, loadPushConfig } from '../src/push.mjs';
-import { setup } from '../src/setup.mjs';
+import { setup, removeSetup } from '../src/setup.mjs';
 import { parseSourceSpec } from '../src/privatesources.mjs';
 import { setupConfigRepo, readConfigRepo, withDefaultList, ghRunner, tailnetName, startConfigRead } from '../src/configrepo.mjs';
 import { fileURLToPath } from 'node:url';
@@ -32,10 +32,10 @@ const CLI = fileURLToPath(import.meta.url);
 const VAR = NAME.toUpperCase();
 // A crash is reported as a cause class and a place only, and only after a yes to anonymous numbers.
 process.on('uncaughtExceptionMonitor', () => reportFault('internal', 'cli:crash'));
-const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --on-public <owner/name> | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path|owner/name|url] [--resume] [--json] | --before-public [path|owner/name|url] | --packs | --selfcheck | --engine <status|repositories|runs|rules|report|actions> [--from t] [--to t] [--page-size n] [--cursor c] [--action start|stop|join --key k] | --metrics on|off`;
+const USAGE = `usage: ${NAME} <path> [--config file.json] [--json | --report] [--allow-no-wordlist] [--package] | --diff <file|-> [--config file.json] [--json] | --push [repo] [--remote name] [--url url] [--config file.json] | --ci [--base sha] [--head sha] [--rules public.toml] [repo] | --on-public <owner/name> | --install-hook [repo] | --setup [owner] [--private-list-command cmd] [--private-source spec]... | --remove-setup | --config-list <owner> | --pre-commit [repo] | --commit-msg <file> [--repo dir] | --audit [path|owner/name|url] [--resume] [--json] | --before-public [path|owner/name|url] | --packs | --selfcheck | --engine <status|repositories|runs|rules|report|actions> [--from t] [--to t] [--page-size n] [--cursor c] [--action start|stop|join --key k] | --metrics on|off`;
 const { values: flags, positionals } = parseCli(NAME, USAGE, {
     allowPositionals: true,
-    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, resume: { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' }, 'on-public': { type: 'boolean' }, engine: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' }, 'page-size': { type: 'string' }, cursor: { type: 'string' }, action: { type: 'string' }, key: { type: 'string' }, metrics: { type: 'string' } },
+    options: { help: { type: 'boolean', short: 'h' }, config: { type: 'string' }, json: { type: 'boolean' }, report: { type: 'boolean' }, 'allow-no-wordlist': { type: 'boolean' }, package: { type: 'boolean' }, selfcheck: { type: 'boolean' }, packs: { type: 'boolean' }, diff: { type: 'string' }, 'install-hook': { type: 'boolean' }, push: { type: 'boolean' }, ci: { type: 'boolean' }, base: { type: 'string' }, head: { type: 'string' }, wordlist: { type: 'string' }, hashes: { type: 'string' }, remote: { type: 'string' }, url: { type: 'string' }, setup: { type: 'boolean' }, 'remove-setup': { type: 'boolean' }, 'private-list-command': { type: 'string' }, 'private-source': { type: 'string', multiple: true }, 'pre-commit': { type: 'boolean' }, 'commit-msg': { type: 'string' }, repo: { type: 'string' }, audit: { type: 'boolean' }, 'before-public': { type: 'boolean' }, resume: { type: 'boolean' }, rules: { type: 'string' }, 'config-list': { type: 'string' }, 'on-public': { type: 'boolean' }, engine: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' }, 'page-size': { type: 'string' }, cursor: { type: 'string' }, action: { type: 'string' }, key: { type: 'string' }, metrics: { type: 'string' } },
 });
 if (flags.help) { console.log(USAGE); process.exit(0); }
 // --metrics on|off saves the choice about anonymous numbers. Off is the default.
@@ -57,6 +57,13 @@ if (flags.packs) { console.log(packsMarkdown()); process.exit(0); }
 if (flags.json && flags.report) usageFail(NAME, 'use --json or --report, not both', USAGE);
 // --ci screens the commits a pull request or a push adds (head, not base) by the general rules only. It takes no private list,
 // no hashes and no settings file, and refuses to start when it is given one, by flag or by environment.
+// --remove-setup: takes out the hooks --setup put in and gives core.hooksPath back.
+if (flags['remove-setup']) {
+  const r = removeSetup({ home: homeOf() || '' });
+  if (!r.ok) usageFail(NAME, r.message, USAGE);
+  console.log(`${NAME}: ${r.message}`);
+  process.exit(0);
+}
 // --setup: one command installs the pre-commit, commit-msg and pre-push hooks for every repository of this machine.
 if (flags.setup) {
   const home = homeOf() || '';
