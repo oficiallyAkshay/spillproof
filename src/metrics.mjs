@@ -100,17 +100,21 @@ function claim(home, name, due, now) {
     const last = Number(readJson(file)?.at) || 0;
     if (last && !due(last)) return null;
     writeJson(file, { at: now });
-    return { last };
+    // A send that fails gives the turn back, so the day's counts are tried again at the next check and never lost.
+    return { last, undo: () => { try { if (last) writeJson(file, { at: last }); else fs.rmSync(file, { force: true }); } catch { /* the turn stays taken */ } } };
   } finally { try { fs.rmdirSync(lock); } catch { /* gone */ } }
 }
 
+// -> true when the server took the event (a stand-in that answers nothing counts as taken), false on any fault.
 async function post(event, fetchImpl) {
   try {
-    await fetchImpl(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ api_key: KEY, ...event }), redirect: 'error', signal: AbortSignal.timeout(SEND_LIMIT_MS) });
-  } catch { /* dropped: a send is never tried again and never reported */ }
+    const r = await fetchImpl(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ api_key: KEY, ...event }), redirect: 'error', signal: AbortSignal.timeout(SEND_LIMIT_MS) });
+    return r?.ok !== false;
+  } catch { return false; /* never reported */ }
 }
 
-// The counts since the daily event before (or since the yes), and what stands now. Numbers only.
+// The counts since the daily event before (or since the yes: a yes that names no time holds the whole record), and what stands now.
+// Numbers only.
 function dailyCounts(env, since, now) {
   const { entries } = readRecord(homeOf(env));
   const fresh = entries.filter((e) => e.t > since && e.t <= now);
@@ -130,7 +134,9 @@ export async function send(kind, props = {}, { env = process.env, now = Date.now
     const got = claim(home, name, due, now);
     if (!got) return false;
     const fields = kind === 'daily' ? dailyCounts(env, Math.max(got.last, Number(choiceOf(env).since) || 0), now) : props;
-    await post(buildEvent(kind, fields, { now, platform }), fetchImpl);
+    const taken = await post(buildEvent(kind, fields, { now, platform }), fetchImpl);
+    // A fault is tried again at the next hour only; the once-only `installed` and the day's counts go again at the next check.
+    if (!taken && kind !== 'fault') got.undo();
     return true;
   } catch { return false; }
 }
