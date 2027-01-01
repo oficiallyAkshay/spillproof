@@ -24,8 +24,8 @@ import { readMany } from './assetpool.mjs';
 const READ_FAIL = /(?:^|-)unreadable$|^git-status-failed$/;
 const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 // Why a part or a text was not read, as one word. The word is counted and printed; the longer `why` names the place.
-export const REASONS = ['rate-limited', 'github-error', 'not-found', 'too-large', 'packed-file', 'scanner-failed', 'private-list', 'other'];
-export function reasonOf(why) {
+// The words: rate-limited, github-error, not-found, too-large, packed-file, scanner-failed, private-list, other.
+function reasonOf(why) {
   const w = String(why);
   if (/rate limit|abuse|secondary|HTTP 429|\b429\b/i.test(w)) return 'rate-limited';
   if (/\b(?:404|410)\b|not found|was removed/i.test(w)) return 'not-found';
