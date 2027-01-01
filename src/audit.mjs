@@ -23,6 +23,20 @@ import { readMany } from './assetpool.mjs';
 // Rules that say a read failed, not that a leak was found.
 const READ_FAIL = /(?:^|-)unreadable$|^git-status-failed$/;
 const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+// Why a part or a text was not read, as one word. The word is counted and printed; the longer `why` names the place.
+export const REASONS = ['rate-limited', 'github-error', 'not-found', 'too-large', 'packed-file', 'scanner-failed', 'private-list', 'other'];
+export function reasonOf(why) {
+  const w = String(why);
+  if (/rate limit|abuse|secondary|HTTP 429|\b429\b/i.test(w)) return 'rate-limited';
+  if (/\b(?:404|410)\b|not found|was removed/i.test(w)) return 'not-found';
+  if (/too large/i.test(w)) return 'too-large';
+  if (/packed file|disk image|archive that could not|not opened here/i.test(w)) return 'packed-file';
+  if (/private list/i.test(w)) return 'private-list';
+  if (/gitleaks|scanner|could not be scanned|did not finish/i.test(w)) return 'scanner-failed';
+  if (/GitHub did not answer|GitHub gave|could not be downloaded|could not be cloned|could not be fetched|helper that reads/i.test(w)) return 'github-error';
+  return 'other';
+}
+const countBy = (list) => { const m = {}; for (const u of list) { const r = reasonOf(u.why); m[r] = (m[r] || 0) + 1; } return m; };
 const GH_IMAGE = /^https:\/\/(?:github\.com\/user-attachments\/|github\.com\/[^/]+\/[^/]+\/assets\/|(?:private-)?user-images\.githubusercontent\.com\/|raw\.githubusercontent\.com\/)/;
 
 // { kind: 'folder', dir } | { kind: 'github', full } | { fault }
@@ -50,10 +64,12 @@ export function auditLines(res) {
   const out = [head];
   if (res.findings.length) { out.push('rule\twhere\tcount'); for (const f of res.findings) out.push(`${f.rule}\t${f.where}\t${f.count}`); }
   for (const u of res.unreadable) out.push(`not read\t${u.part}\t${u.why}`);
+  // The same parts by reason, so a person sees how many of each kind and what to do about it. Counts and reasons only.
+  for (const [reason, n] of Object.entries(res.unreadableBy || {})) out.push(`not read by reason\t${reason}\t${n}`);
   return out;
 }
 
-export function runAudit({ target, opts = {}, gh, env = process.env, clone, fetchBytes, log = () => {}, resume = false, findingsDir }) {
+export function runAudit({ target, opts = {}, gh, env = process.env, clone, fetchBytes, log = () => {}, resume = false, findingsDir, wait = sleepMs, maxText = MAX_TEXT }) {
   const t = parseTarget(target);
   if (t.fault) throw new Error(t.fault);
   const notes = []; const all = []; const unreadable = []; const parts = [];
@@ -105,17 +121,24 @@ export function runAudit({ target, opts = {}, gh, env = process.env, clone, fetc
       for (const n of res.notes) if (/skipped|^history: /.test(n)) notes.push(n);
       return { findings, unreadable: bad };
     });
-    if (t.kind === 'github') githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cacheDir: findingsDir || recordHome(env) || outDir });
+    if (t.kind === 'github') githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, wait, maxText, cacheDir: findingsDir || recordHome(env) || outDir });
   } finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); if (prevLimit === undefined) delete process.env.SPILLPROOF_LIMIT; else process.env.SPILLPROOF_LIMIT = prevLimit; }
 
   const findings = group(all);
   const pass = findings.length === 0 && unreadable.length === 0;
   if (pass) try { fs.rmSync(stateFile, { force: true }); } catch { /* left */ }
-  return { pass, findings, unreadable, notes, parts, target: t.kind === 'folder' ? 'folder' : t.full };
+  return { pass, findings, unreadable, unreadableBy: countBy(unreadable), notes, parts, target: t.kind === 'folder' ? 'folder' : t.full };
 }
 
+const sleepMs = (ms) => { if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+// A read that failed for a reason that passes (a limit of GitHub, a server fault, a lost connection) is tried again, after a wait that grows.
+const PASSES = /rate limit|abuse|secondary|HTTP (?:429|5\d\d)|\b(?:429|50[0-9])\b|timed? ?out|ETIMEDOUT|ECONNRESET|connection (?:reset|refused)|EOF|TLS|temporar|unreachable|no such host|could not resolve/i;
+const TRIES = 4;
+// The largest text given to the scanner in one call (count and bytes); a failed call is cut in halves until the one text that fails is found.
+const BATCH_TEXTS = 400; const BATCH_BYTES = 24 * 1024 * 1024; const MAX_TEXT = 200 * 1024 * 1024; const SINGLE_FAULTS = 20;
+
 // The text parts of a GitHub repository.
-function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cacheDir }) {
+function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, wait, maxText, cacheDir }) {
   const F = t.full;
   // The same rules a tree file gets: the public and private rules in gitleaks, then the pattern file and the class rules.
   const command = opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
@@ -127,6 +150,28 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
   // in every link. The link opens a public page, so its address passes; the same word anywhere else in the text still fires.
   const ownLink = new RegExp(`https://github\\.com/${F.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:/(?:security/code-scanning|pull|issues|commit)(?:/[0-9a-f]{1,40})?)?(?![A-Za-z0-9_-])(?!\\.[A-Za-z0-9])`, 'gi');
   const withoutOwnLinks = (text) => String(text).replace(ownLink, 'https://github.com/x/y');
+  // [[where, text]] -> findings and read failures, one failure for each text that cannot be scanned. The texts go to the scanner in
+  // groups; a group that fails is cut in halves until the text that fails stands alone, so one bad text never leaves the rest unread.
+  const scanTexts = (texts) => {
+    const findings = []; const unreadable = []; let single = 0;
+    const one = (batch) => {
+      const tf = textFindings(batch, env, extraToml);
+      if (!tf.fault) { findings.push(...tf.findings.map((f) => ({ rule: f.rule, file: f.file }))); return; }
+      const why = tf.fault.split('\n')[0].slice(0, 120);
+      if (batch.length > 1 && single < SINGLE_FAULTS) { const h = batch.length >> 1; one(batch.slice(0, h)); one(batch.slice(h)); return; }
+      if (batch.length === 1) single++;
+      for (const [w] of batch) unreadable.push(`${w} could not be scanned: ${why}`);
+    };
+    let group = []; let bytes = 0;
+    const flush = () => { if (group.length) one(group); group = []; bytes = 0; };
+    for (const tx of texts) {
+      if (Buffer.byteLength(tx[1]) > maxText) { unreadable.push(`${tx[0]} is too large to read`); continue; }
+      if (group.length >= BATCH_TEXTS || bytes + tx[1].length > BATCH_BYTES) flush();
+      group.push(tx); bytes += tx[1].length;
+    }
+    flush();
+    return { findings, unreadable };
+  };
   // texts: [[where, text]] -> findings and read failures
   const readTexts = (texts0) => {
     const texts = texts0.map(([w, x]) => [w, withoutOwnLinks(x)]);
@@ -136,10 +181,8 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
       for (const r of scan(text, where)) findings.push({ rule: r, file: where });
       const byText = textRule(text, where); if (byText) findings.push({ rule: byText, file: where });
     }
-    if (texts.length) {
-      const tf = textFindings(texts, env, extraToml);
-      if (tf.fault) unreadable.push(tf.fault.split('\n')[0].slice(0, 200)); else findings.push(...tf.findings.map((f) => ({ rule: f.rule, file: f.file })));
-    }
+    const r = scanTexts(texts);
+    findings.push(...r.findings); unreadable.push(...r.unreadable);
     return { findings, unreadable };
   };
   const urlsOf = (where, text) => {
@@ -148,8 +191,18 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
     return out;
   };
   // A list of the API, one JSON line for each item (the jq turns each into an array).
+  let tried = 0;
+  const ask = (args) => {
+    let r;
+    for (let i = 0; i < TRIES; i++) {
+      r = gh(args);
+      if (r.status === 0 || !PASSES.test(`${r.stderr}`)) return r;
+      if (i < TRIES - 1) { tried++; wait(1000 * 2 ** i); }
+    }
+    return r;
+  };
   const list = (endpoint, jq) => {
-    const r = gh(['api', '--paginate', endpoint, '--jq', jq]);
+    const r = ask(['api', '--paginate', endpoint, '--jq', jq]);
     if (r.status !== 0) return /\b410\b/.test(r.stderr) ? { items: [] } : { why: `GitHub did not answer for ${endpoint.split('?')[0].replace(`repos/${F}/`, '')}: ${String(r.stderr).split('\n')[0].slice(0, 120)}` };
     const items = [];
     for (const l of r.stdout.split('\n')) { if (!l.trim()) continue; try { items.push(JSON.parse(l)); } catch { return { why: `GitHub gave an answer that could not be read for ${endpoint.split('?')[0].replace(`repos/${F}/`, '')}` }; } }
@@ -202,7 +255,8 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
     // Files not read before: with the real `gh`, up to 4 at the same time; with an injected one, one after the other.
     // In groups of 16, so a stopped audit keeps the files of the groups it finished.
     const read = (j) => {
-      const b = gh.bytes(['api', '-H', 'Accept: application/octet-stream', j.endpoint]);
+      let b = gh.bytes(['api', '-H', 'Accept: application/octet-stream', j.endpoint]);
+      for (let i = 1; (b.status !== 0 || !b.stdout) && i < 3; i++) { tried++; wait(1000 * 2 ** i); b = gh.bytes(['api', '-H', 'Accept: application/octet-stream', j.endpoint]); }
       if (b.status !== 0 || !b.stdout) return { download: false, findings: [], unreadable: [`release file ${j.where} could not be downloaded`] };
       const r = checkAsset(j.where, j.name, b.stdout, env, extraToml);
       return { download: true, sha: crypto.createHash('sha256').update(b.stdout).digest('hex'), ...r };
@@ -230,7 +284,8 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
       for (const [where, url] of data[part]?.images || []) {
         if (seen.has(url)) continue; seen.add(url);
         if (!GH_IMAGE.test(url)) { external++; continue; }
-        const b = fetchBytes(url);
+        let b = fetchBytes(url);
+        for (let i = 1; !b && i < 3; i++) { tried++; wait(1000 * 2 ** i); b = fetchBytes(url); }
         if (!b) { unreadable.push(`image in ${where} could not be downloaded`); continue; }
         const r = checkAsset(`image:${where}`, new URL(url).pathname.split('/').pop() || 'image', b, env, extraToml, true); findings.push(...r.findings); unreadable.push(...r.unreadable);
       }
@@ -238,6 +293,7 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
     if (external) notes.push(`${external} image${external === 1 ? '' : 's'} on other hosts than GitHub not read`);
     return { findings, unreadable, data: {} };
   });
+  if (tried) notes.push(`${tried} GitHub read${tried === 1 ? ' was' : 's were'} tried again after a limit or a fault that passes`);
   notes.push('GitHub discussions and the wiki are not read');
 }
 
