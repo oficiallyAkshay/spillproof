@@ -40,3 +40,42 @@ test('the settings and the not-shipped list are there, and a file users run is s
   for (const g of ['.github/**', 'docs/**', 'test/**', 'scripts/**']) assert.ok(lines.includes(g), g);
   for (const g of ['bin', 'src', 'hooks', 'rules', 'action']) assert.ok(!lines.some((l) => l.startsWith(`${g}/`)), g);
 });
+
+const stepsOf = (yml) => {
+  const out = [];
+  for (const line of yml.split('\n')) {
+    if (/^ {6}- /.test(line)) out.push(line + '\n');
+    else if (out.length && !/^\s*#/.test(line)) out[out.length - 1] += line + '\n';
+  }
+  return out;
+};
+
+test('npm, the release and the pin line run only when the trial output release is true, and npm publish is never first', () => {
+  const list = stepsOf(read('.github/workflows/release.yml'));
+  const trial = list.findIndex((s) => /id: plan/.test(s) && /trial: true/.test(s));
+  assert.ok(trial >= 0, 'the trial step has id plan');
+  for (const name of ['publish on npm', 'publish the release with Shipsheet', 'name the commit to pin']) {
+    const i = list.findIndex((s) => s.includes(`name: ${name}`));
+    assert.ok(i > trial, `${name} comes after the trial`);
+    assert.match(list[i], /if: .*steps\.plan\.outputs\.release == 'true'/, name);
+  }
+  const publishing = list.map((s, i) => [s, i]).filter(([s]) => /npm publish/.test(s.replace(/^\s*#.*$/gm, '')));
+  assert.equal(publishing.length, 1);
+  assert.ok(publishing[0][1] > trial, 'no npm publish before the trial');
+  assert.match(publishing[0][0], /steps\.plan\.outputs\.release == 'true'/);
+});
+
+test('both Shipsheet steps use the commit that gives the release output', () => {
+  const rel = read('.github/workflows/release.yml');
+  const shas = [...rel.matchAll(/outcome-factory\/shipsheet@([0-9a-f]{40})/g)].map((m) => m[1]);
+  assert.deepEqual(shas, Array(2).fill('d5c63c52dca4b766a56721db03f30139bad759e1'));
+});
+
+test('a version already on npm stops the run with an error and is not skipped', () => {
+  const list = stepsOf(read('.github/workflows/release.yml'));
+  const pub = list.find((s) => s.includes('name: publish on npm'));
+  const then = pub.split('npm view')[1].split('npm publish')[0];
+  assert.match(then, /::error::/);
+  assert.match(then, /exit 1/);
+  assert.doesNotMatch(pub, /\belse\b/);
+});
