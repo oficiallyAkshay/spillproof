@@ -2,7 +2,9 @@
 //   node scripts/release-due.mjs [--ref <commit>]   prints tag=, next= and due=true|false (to $GITHUB_OUTPUT too, when it is set)
 // A release is due when a file users run changed between the newest release tag and the commit (a pull request: its merge result).
 // Files users run are the files the package ships and the action: bin, src, hooks, rules, policy.json, package.json (what npm shows and ships) and action.yml and action/.
-// The next version is the newest release tag with its patch number raised by one; no person raises a number.
+// The next version is the newest release tag with its patch number raised by one; a release that holds a feature raises the middle number
+// by one and sets the patch number to 0. No person raises a number.
+// A feature is a commit since the newest tag that adds a file under .github/notes/ (the note of a feature) or whose message has the line `Kind: feature`.
 // When the newest tag is not an ancestor of the commit, a later commit is already released or the history is another: nothing is due.
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -31,15 +33,19 @@ export function newestPublished(versions) {
   return tag ? tag.slice(1) : null;
 }
 
-export const nextTag = (tag) => {
+export const nextTag = (tag, feature = false) => {
   const [a, b, c] = tag ? parts(tag) : [0, 0, 0];
-  return `v${a}.${b}.${c + 1}`;
+  return feature ? `v${a}.${b + 1}.0` : `v${a}.${b}.${c + 1}`;
 };
 
+export const isNoteFile = (file) => /^\.github\/notes\/./.test(file);
+export const hasFeatureLine = (message) => /^Kind:[ \t]*feature[ \t]*$/im.test(message || '');
+
 // changed: the files that differ between the newest tag and the commit; tagIsAncestor: the tag is an ancestor of the commit.
-export function decide({ tags, changed, tagIsAncestor }) {
+// added: the files the commits since the tag added; messages: the messages of those commits.
+export function decide({ tags, changed, tagIsAncestor, added = [], messages = [] }) {
   const tag = newestTag(tags);
-  const next = nextTag(tag);
+  const next = nextTag(tag, added.some(isNoteFile) || messages.some(hasFeatureLine));
   if (!tag) return { tag: '', next, due: changed.some(isRunFile) };
   if (!tagIsAncestor) return { tag, next, due: false };
   return { tag, next, due: changed.some(isRunFile) };
@@ -55,8 +61,12 @@ export function decideHere(ref = 'HEAD') {
   const tag = newestTag(tags);
   if (!tag) return decide({ tags, changed: git(['ls-tree', '-r', '--name-only', ref]).out.split('\n').filter(Boolean), tagIsAncestor: true });
   const tagIsAncestor = git(['merge-base', '--is-ancestor', `refs/tags/${tag}`, ref]).status === 0;
-  const changed = tagIsAncestor ? git(['diff', '--name-only', `refs/tags/${tag}`, ref]).out.split('\n').filter(Boolean) : [];
-  return decide({ tags, changed, tagIsAncestor });
+  const lines = (out) => out.split('\n').filter(Boolean);
+  const changed = tagIsAncestor ? lines(git(['diff', '--name-only', `refs/tags/${tag}`, ref]).out) : [];
+  const range = `refs/tags/${tag}..${ref}`;
+  const added = tagIsAncestor ? lines(git(['log', '--diff-filter=A', '--name-only', '--format=', range]).out) : [];
+  const messages = tagIsAncestor ? git(['log', '--format=%B%x00', range]).out.split('\0') : [];
+  return decide({ tags, changed, tagIsAncestor, added, messages });
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${fs.realpathSync(process.argv[1])}`).href) {

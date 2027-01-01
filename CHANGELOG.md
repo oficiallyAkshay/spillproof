@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A release that holds a feature raises the middle number of the version and sets the last one to 0 (0.3.7 becomes 0.4.0); a release of fixes alone still raises the last one by 1. A feature is a merge that adds a change note under `.github/notes/` or whose message has the line `Kind: feature`. Every place that reads a version already accepts a higher middle number, and a test checks each. The tests are in `test/release-due.test.mjs`.
 - The anonymous numbers name the release a git copy is, from its newest release tag. Until now every copy taken with git reported version 0.3.1, the number in `package.json`, which no release changes. The npm package reported the right version and still does. The test is in `test/metrics-fields.test.mjs`.
 - The report has a state for no full check yet: `none`, with a null `run_id`. `spillproof --engine report` no longer shows a made-up running check, so it agrees with `--action stop` and `--action join`. The contract moves to version 1.1; an older app shows the new state as unknown. The app has a no-report-yet screen state. The tests are in `test/engine.test.mjs`, `test/contract.test.mjs` and `app/Tests`.
 - The text audit of a GitHub repository passes the link to the repository's own public page (its code-scanning, pull request, issue or commit page), as in a comment of GitHub's code-scanning bot. The same word anywhere else in the text, or in a link to another repository, still fires. The test is in `test/audit.test.mjs`.
