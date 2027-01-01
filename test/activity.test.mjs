@@ -116,7 +116,7 @@ test('each push record holds the time of each part as numbers, and no word or fi
   const r = w.push(); assert.equal(r.status, 0, r.stderr);
   const [rec] = lines(w.home);
   assert.ok(rec.parts && typeof rec.parts === 'object', 'no parts in the record');
-  for (const k of ['remote', 'read', 'gitleaks']) assert.ok(Number.isFinite(rec.parts[k]) && rec.parts[k] >= 0, `part ${k}`);
+  for (const k of ['remote', 'read', 'gitleaks', 'texts', 'scan', 'starts', 'commits']) assert.ok(Number.isFinite(rec.parts[k]) && rec.parts[k] >= 0, `part ${k}`);
   assert.ok(rec.parts.remote > 0 && rec.parts.gitleaks > 0, JSON.stringify(rec.parts));
   for (const v of Object.values(rec.parts)) assert.equal(typeof v, 'number');
   assert.ok(!fs.readFileSync(path.join(w.home, 'activity.jsonl'), 'utf8').includes('partsfile'));

@@ -1,7 +1,8 @@
 // The time of each part of a check, in milliseconds: only numbers, never a word or a file name. The activity record holds them as `parts`.
 // list: the read of the private list from GitHub. remote: the questions to the remote. read: reading the changes. gitleaks: the key scan.
 // retryMs and tries: the extra calls to GitHub after the first one failed, and the time they took. waits: calls that ran out of time.
-const PART_KEYS = ['list', 'remote', 'read', 'gitleaks', 'retryMs', 'tries', 'waits'];
+// texts: gitleaks on messages, names and merge lines. scan: gitleaks on the new commits. Both are inside gitleaks. starts: how many times gitleaks started. commits: how many new commits were read.
+const PART_KEYS = ['list', 'remote', 'read', 'gitleaks', 'texts', 'scan', 'starts', 'commits', 'retryMs', 'tries', 'waits'];
 export const cleanParts = (p) => {
   if (!p || typeof p !== 'object') return undefined;
   const out = {};
