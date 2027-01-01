@@ -56,44 +56,45 @@ jobs:
       - name: version from Shipsheet (trial)
         id: plan
         if: steps.v.outputs.due == 'true'
-        uses: outcome-factory/shipsheet@e42877bf164d9c113503c0acf332f7b641d0bdc0
+        uses: outcome-factory/shipsheet@d5c63c52dca4b766a56721db03f30139bad759e1
         with:
           mode: release
           trial: true
           target: ${{ github.sha }}
       - name: read the version
         id: ver
-        if: steps.v.outputs.due == 'true'
+        if: steps.v.outputs.due == 'true' && steps.plan.outputs.release == 'true'
         run: echo "version=$(node -p "require('./shipsheet.json').version")" >> "${GITHUB_OUTPUT}"
       # The Shipsheet action sets up Node 22 (npm 10) for the steps after it. Trusted publishing needs npm 11.5.1 or newer,
       # which Node 24 brings, so Node 24 is set up again here, after the last Shipsheet step and before the publish.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.v.outputs.due == 'true'
+        if: steps.v.outputs.due == 'true' && steps.plan.outputs.release == 'true'
         with:
           node-version: "24"
+      # npm and the release run only when the trial says a release will be made (its output `release`).
       # The version is the one Shipsheet picked.
       - name: publish on npm
-        if: steps.v.outputs.due == 'true'
+        if: steps.v.outputs.due == 'true' && steps.plan.outputs.release == 'true'
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           npm pkg set "version=${VERSION}"
           if npm view "spillproof@${VERSION}" version >/dev/null 2>&1; then
-            echo "spillproof@${VERSION} is already on npm"
-          else
-            npm publish --provenance --access public
+            echo "::error::spillproof@${VERSION} is already on npm from other code: no release is made at that number. Publish nothing and find why the version was not raised."
+            exit 1
           fi
+          npm publish --provenance --access public
       # The release step makes the GitHub release v<version> at this commit and adds notes.json, shipsheet.json, held.json and cursor.json to it.
       # It makes none when no change was merged since the last release.
       - name: publish the release with Shipsheet
-        if: steps.v.outputs.due == 'true'
-        uses: outcome-factory/shipsheet@e42877bf164d9c113503c0acf332f7b641d0bdc0
+        if: steps.v.outputs.due == 'true' && steps.plan.outputs.release == 'true'
+        uses: outcome-factory/shipsheet@d5c63c52dca4b766a56721db03f30139bad759e1
         with:
           mode: release
           trial: false
           target: ${{ github.sha }}
       - name: name the commit to pin
-        if: steps.v.outputs.due == 'true'
+        if: steps.v.outputs.due == 'true' && steps.plan.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.ver.outputs.version }}
