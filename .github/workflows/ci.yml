@@ -309,7 +309,7 @@ jobs:
           fetch-depth: 0
       - name: check the change file
         if: github.event_name == 'pull_request'
-        uses: outcome-factory/shipsheet@83a181020ffb95dcd25c5c81c615d096875100c0
+        uses: outcome-factory/shipsheet@e42877bf164d9c113503c0acf332f7b641d0bdc0
         with:
           mode: check
 

@@ -2,7 +2,7 @@
 
 Everything spillproof checks, every flag and setting, and the output contract. The [README](../README.md) has the short version; the [guide](guide.md) sets it up on your own repositories.
 
-> **Renamed.** This scanner had an earlier name (see [the changelog](../CHANGELOG.md)). The old command and the old environment variable prefix still work in this release: each prints one line on standard error that gives the new name. They stop working in the next release. The choice of the name is in [name.md](name.md).
+> **Renamed.** This scanner had an earlier name (see [the release notes](https://github.com/oficiallyAkshay/spillproof/releases)). The old command and the old environment variable prefix still work in this release: each prints one line on standard error that gives the new name. They stop working in the next release. The choice of the name is in [name.md](name.md).
 
 ## What it is
 

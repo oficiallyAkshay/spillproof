@@ -4,7 +4,7 @@ The public name of the leak scanner is **spillproof**. The owner picked it on 20
 
 `leakgate` is taken on npm, so the scanner cannot be published under that name. An earlier name, `leakwise` (2026-10-29), was set aside before it was built.
 
-The package, the command and the environment variable prefix carry the new name: `spillproof`, `bin/spillproof.mjs` and `SPILLPROOF_`. The old command, the `LEAKGATE_` variables and the old word list header are removed (see `CHANGELOG.md`).
+The package, the command and the environment variable prefix carry the new name: `spillproof`, `bin/spillproof.mjs` and `SPILLPROOF_`. The old command, the `LEAKGATE_` variables and the old word list header are removed (see [the release notes](https://github.com/oficiallyAkshay/spillproof/releases)).
 
 Two parts of the rename are separate changes, not made here:
 
