@@ -43,6 +43,14 @@
       "reason": "change-note files every product using Shipsheet commits, one folder deep; content still scanned"
     },
     {
+      "id": "shipsheet-feed",
+      "glob": ".shipsheet/feed.json",
+      "rules": [
+        "disallowed-dir"
+      ],
+      "reason": "old-notes file a product using Shipsheet commits once, one exact path; content still scanned"
+    },
+    {
       "id": "shipsheet-not-shipped",
       "glob": ".shipsheet/not-shipped",
       "rules": [
