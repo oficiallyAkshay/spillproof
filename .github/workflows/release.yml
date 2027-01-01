@@ -56,7 +56,7 @@ jobs:
       - name: version from Shipsheet (trial)
         id: plan
         if: steps.v.outputs.due == 'true'
-        uses: outcome-factory/shipsheet@d5c63c52dca4b766a56721db03f30139bad759e1
+        uses: outcome-factory/shipsheet@dd13e27c26ca585549813492d006819b1669ace2
         with:
           mode: release
           trial: true
@@ -94,7 +94,7 @@ jobs:
       # It makes none when no change was merged since the last release.
       - name: publish the release with Shipsheet
         if: steps.v.outputs.due == 'true' && steps.plan.outputs.release == 'true'
-        uses: outcome-factory/shipsheet@d5c63c52dca4b766a56721db03f30139bad759e1
+        uses: outcome-factory/shipsheet@dd13e27c26ca585549813492d006819b1669ace2
         with:
           mode: release
           trial: false
