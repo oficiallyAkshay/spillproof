@@ -33,6 +33,14 @@ export function newestPublished(versions) {
   return tag ? tag.slice(1) : null;
 }
 
+// The problem when the planned version is already on npm (a release that reached npm but made no tag), else null.
+// The job stops on it before any publish: the tag of that version has to go on the commit npm built it from.
+export function npmAhead(planned, versions) {
+  const v = String(planned || '').replace(/^v/, '');
+  if (!v || !(versions || []).includes(v)) return null;
+  return `spillproof@${v} is already on npm but the tag v${v} is missing, so Shipsheet plans ${v} again. Put the tag v${v} on the commit that npm ${v} was built from (see its provenance), then run again. Nothing was published.`;
+}
+
 export const nextTag = (tag, feature = false) => {
   const [a, b, c] = tag ? parts(tag) : [0, 0, 0];
   return feature ? `v${a}.${b + 1}.0` : `v${a}.${b}.${c + 1}`;
@@ -69,7 +77,14 @@ export function decideHere(ref = 'HEAD') {
   return decide({ tags, changed, tagIsAncestor, added, messages });
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${fs.realpathSync(process.argv[1])}`).href) {
+if (process.argv[1] && process.argv[2] === '--check-npm' && import.meta.url === new URL(`file://${fs.realpathSync(process.argv[1])}`).href) {
+  // node scripts/release-due.mjs --check-npm <planned version> <package name>
+  const r = spawnSync('npm', ['view', process.argv[4] || 'spillproof', 'versions', '--json'], { encoding: 'utf8' });
+  let list = [];
+  try { list = JSON.parse(r.stdout || '[]'); } catch { list = []; }
+  const msg = npmAhead(process.argv[3], Array.isArray(list) ? list : [list]);
+  if (msg) { console.error(`::error::${msg}`); process.exit(1); }
+} else if (process.argv[1] && import.meta.url === new URL(`file://${fs.realpathSync(process.argv[1])}`).href) {
   const i = process.argv.indexOf('--ref');
   const r = decideHere(i > 0 ? process.argv[i + 1] : 'HEAD');
   const lines = `tag=${r.tag}\nnext=${r.next}\ndue=${r.due}\n`;
