@@ -7,6 +7,7 @@ name: release
 # No person raises a number.
 # The runs go one at a time. A later run covers what an earlier one missed, because it compares with the newest tag, and a run for a commit
 # that an earlier release already holds does nothing. A start by hand is possible; no schedule starts or holds a release.
+# Shipsheet (outcome-factory/shipsheet) picks the version and makes the release with its notes files; the release text keeps the line that names the commit to pin.
 # The same version goes on npm with provenance (a trusted publisher: the npm package names this repository and this workflow file, and
 # no token is stored) before the GitHub release is made.
 # Other repositories pin the action to the full commit id the release names.
@@ -50,23 +51,52 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: node scripts/ci-passed.mjs --repo "${GITHUB_REPOSITORY}" --commit "${GITHUB_SHA}" --before "${BEFORE}"
-      # Trusted publishing needs npm 11.5.1 or newer, which Node 24 brings. The version is the release tag's.
+      # Shipsheet picks the version from the changes merged since the newest release (a feature raises the middle number, a fix the last).
+      # This first run is a trial: it writes shipsheet.json and publishes nothing, so npm gets the same version the release will have.
+      - name: version from Shipsheet (trial)
+        id: plan
+        if: steps.v.outputs.due == 'true'
+        uses: outcome-factory/shipsheet@83a181020ffb95dcd25c5c81c615d096875100c0
+        with:
+          mode: release
+          trial: true
+          target: ${{ github.sha }}
+      - name: read the version
+        id: ver
+        if: steps.v.outputs.due == 'true'
+        run: echo "version=$(node -p "require('./shipsheet.json').version")" >> "${GITHUB_OUTPUT}"
+      # Trusted publishing needs npm 11.5.1 or newer, which Node 24 brings. The version is the one Shipsheet picked.
       - name: publish on npm
         if: steps.v.outputs.due == 'true'
         env:
-          NEXT: ${{ steps.v.outputs.next }}
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
-          npm pkg set "version=${NEXT#v}"
-          if npm view "spillproof@${NEXT#v}" version >/dev/null 2>&1; then
-            echo "spillproof@${NEXT#v} is already on npm"
+          npm pkg set "version=${VERSION}"
+          if npm view "spillproof@${VERSION}" version >/dev/null 2>&1; then
+            echo "spillproof@${VERSION} is already on npm"
           else
             npm publish --provenance --access public
           fi
-      - name: publish the release
+      # The release step makes the GitHub release v<version> at this commit and adds notes.json, shipsheet.json, held.json and cursor.json to it.
+      # It makes none when no change was merged since the last release.
+      - name: publish the release with Shipsheet
+        if: steps.v.outputs.due == 'true'
+        uses: outcome-factory/shipsheet@83a181020ffb95dcd25c5c81c615d096875100c0
+        with:
+          mode: release
+          trial: false
+          target: ${{ github.sha }}
+      - name: name the commit to pin
         if: steps.v.outputs.due == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.v.outputs.next }}
+          TAG: v${{ steps.ver.outputs.version }}
         run: |
-          gh release create "${TAG}" --target "${GITHUB_SHA}" --title "${TAG}" \
-            --notes "Spillproof action ${TAG}. Pin it in a workflow to the full commit id ${GITHUB_SHA}."
+          if ! gh release view "${TAG}" --json body --jq .body > body.md; then
+            echo "::warning::no release ${TAG} was made: no change was merged since the last release"
+            exit 0
+          fi
+          if ! grep -qF "${GITHUB_SHA}" body.md; then
+            printf '\n\nSpillproof action %s. Pin it in a workflow to the full commit id %s.\n' "${TAG}" "${GITHUB_SHA}" >> body.md
+            gh release edit "${TAG}" --notes-file body.md
+          fi
