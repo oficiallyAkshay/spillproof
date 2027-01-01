@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" width="480" height="270" role="img" aria-label="Many repositories flow through a queue of three checks into one report">
+  <rect width="480" height="270" fill="#fafaf7"/>
+  <g fill="#d8d8d0"><circle cx="20" cy="20" r="1.5"/><circle cx="460" cy="20" r="1.5"/><circle cx="20" cy="250" r="1.5"/><circle cx="460" cy="250" r="1.5"/></g>
+  <g fill="#fff" stroke="#555" stroke-width="2">
+    <rect x="30" y="50" width="90" height="30" rx="4"/>
+    <rect x="30" y="95" width="90" height="30" rx="4"/>
+    <rect x="30" y="140" width="90" height="30" rx="4"/>
+    <rect x="30" y="185" width="90" height="30" rx="4"/>
+  </g>
+  <text x="75" y="70" font-family="sans-serif" font-size="12" text-anchor="middle" fill="#333">repo 1</text>
+  <text x="75" y="115" font-family="sans-serif" font-size="12" text-anchor="middle" fill="#333">repo 2</text>
+  <text x="75" y="160" font-family="sans-serif" font-size="12" text-anchor="middle" fill="#333">repo 3</text>
+  <text x="75" y="205" font-family="sans-serif" font-size="12" text-anchor="middle" fill="#333">repo 65</text>
+  <path d="M125 65 H190 M125 110 H190 M125 155 H190 M125 200 H190" stroke="#555" stroke-width="2" fill="none"/>
+  <rect x="190" y="50" width="100" height="165" rx="6" fill="#fff" stroke="#f0a000" stroke-width="3"/>
+  <text x="240" y="40" font-family="sans-serif" font-size="12" text-anchor="middle" fill="#333">3 at a time</text>
+  <g fill="#f0a000"><rect x="205" y="75" width="70" height="18" rx="3"/><rect x="205" y="115" width="70" height="18" rx="3"/><rect x="205" y="155" width="70" height="18" rx="3"/></g>
+  <path d="M295 132 H345" stroke="#555" stroke-width="2" fill="none"/>
+  <rect x="345" y="70" width="110" height="125" rx="6" fill="#fff" stroke="#555" stroke-width="2"/>
+  <text x="400" y="92" font-family="sans-serif" font-size="12" text-anchor="middle" fill="#333">one report</text>
+  <path d="M362 112 H438 M362 132 H438 M362 152 H438 M362 172 H420" stroke="#999" stroke-width="3"/>
+</svg>
