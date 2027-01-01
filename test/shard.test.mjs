@@ -29,7 +29,7 @@ test('the ci workflow runs seven parts, the oldest and the newest Node version, 
   assert.match(ci, /part: \[1, 2, 3, 4, 5, 6, 7\]/);
   assert.match(ci, /node scripts\/shard\.mjs check 7/);
   assert.match(ci, /node-version: \["20", "26"\]/);
-  assert.match(ci, /needs: \[test, versions, example, refuses, stops, contract, engine, metrics, app-alone, app-meets-engine, push-time, push-time-large\]/);
+  assert.match(ci, /needs: \[test, versions, example, refuses, stops, contract, engine, metrics, shipsheet, app-alone, app-meets-engine, push-time, push-time-large\]/);
 });
 
 test('the shards skip the three suites that run as their own jobs, and the ci jobs run them', () => {

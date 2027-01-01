@@ -294,6 +294,25 @@ jobs:
       - name: metrics-off
         run: node --test test/metrics-off.test.mjs
 
+  # Shipsheet checks the change file of a pull request: it is there when a file users run changed, and its fields, words and picture
+  # follow the rules. It runs on every event so that the required ci job has a result; the step runs on a pull request only.
+  shipsheet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: check the change file
+        if: github.event_name == 'pull_request'
+        uses: outcome-factory/shipsheet@83a181020ffb95dcd25c5c81c615d096875100c0
+        with:
+          mode: check
+
   # The app part stands alone. With the engine folders removed, it builds and its tests pass on the contract samples. One named step for each
   # part; the card counts the ones that pass. The boundary check runs first, while the engine is still there to be read.
   app-alone:
@@ -493,7 +512,7 @@ jobs:
   # The one context the branch ruleset requires. It exists on every run and is
   # the only job name the ruleset needs to know.
   ci:
-    needs: [test, versions, example, refuses, stops, contract, engine, metrics, app-alone, app-meets-engine, push-time, push-time-large]
+    needs: [test, versions, example, refuses, stops, contract, engine, metrics, shipsheet, app-alone, app-meets-engine, push-time, push-time-large]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15

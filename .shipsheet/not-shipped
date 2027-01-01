@@ -1,0 +1,18 @@
+# Files the product does not ship: a pull request that changes only these needs no change file.
+# What users run is bin/, src/, hooks/, rules/, policy.json, action.yml, action/ and package.json; the rest is not shipped.
+.github/**
+.shipsheet/**
+docs/**
+test/**
+scripts/**
+site/**
+app/**
+contract/**
+fixtures/**
+assets/**
+*.md
+LICENSE
+.gitignore
+knip.json
+lychee.toml
+package-lock.json
