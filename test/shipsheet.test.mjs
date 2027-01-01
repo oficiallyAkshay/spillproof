@@ -68,7 +68,7 @@ test('npm, the release and the pin line run only when the trial output release i
 test('both Shipsheet steps use the commit that gives the release output', () => {
   const rel = read('.github/workflows/release.yml');
   const shas = [...rel.matchAll(/outcome-factory\/shipsheet@([0-9a-f]{40})/g)].map((m) => m[1]);
-  assert.deepEqual(shas, Array(2).fill('d5c63c52dca4b766a56721db03f30139bad759e1'));
+  assert.deepEqual(shas, Array(2).fill('dd13e27c26ca585549813492d006819b1669ace2'));
 });
 
 test('a version already on npm stops the run with an error and is not skipped', () => {
