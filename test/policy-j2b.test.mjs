@@ -14,7 +14,7 @@ test('policy.json holds no waiver for a named file or lockfile of another reposi
   assert.equal(policyJson.fileRuleAllow, undefined);
   assert.deepEqual(policyJson.lockfileAllow.map((a) => a.glob), ['rust/Cargo.lock']);
   assert.equal(policyJson.lineAllow, undefined);
-  assert.deepEqual(policyJson.pathAllow.map((a) => a.glob), ['**/.gitignore', '**/.npmignore', '.pre-commit-config.yaml', '.ossemble/state.json', 'templates/*/.pre-commit-config.yaml', 'examples/*/.pre-commit-config.yaml', 'templates/coderabbit/.coderabbit.yaml']);
+  assert.deepEqual(policyJson.pathAllow.map((a) => a.glob), ['**/.gitignore', '**/.npmignore', '.pre-commit-config.yaml', '.ossemble/state.json', '.shipsheet/changes/*.md', '.shipsheet/not-shipped', '.shipsheet/settings.json', 'templates/*/.pre-commit-config.yaml', 'examples/*/.pre-commit-config.yaml', 'templates/coderabbit/.coderabbit.yaml']);
 });
 test('rust/Cargo.lock is allowed, and a root Cargo.lock or another .lock is not', () => {
   const policy = loadPolicy();
@@ -42,4 +42,21 @@ test('a real-looking home path in test/mod.test.ts and test/hook-redact.test.ts 
   for (const f of ['src/paths.ts', 'test/mod.test.ts', 'test/hook-redact.test.ts']) {
     assert.ok(res.findings.some((x) => x.rule === 'private-path' && x.file === f), f);
   }
+});
+test('the Shipsheet folder gives no disallowed-dir find, look-alikes still do', () => {
+  const policy = loadPolicy();
+  for (const p of ['.shipsheet/changes/add-export.md', '.shipsheet/not-shipped', '.shipsheet/settings.json']) assert.equal(checkPath(p, { policy }), null, p);
+  assert.equal(checkPath('.shipsheet/other.json', { policy }), 'disallowed-dir');
+  assert.equal(checkPath('.shipsheet/changes/a/b.md', { policy }), 'disallowed-dir');
+  assert.equal(checkPath('.shipsheet/changes/a.json', { policy }), 'disallowed-dir');
+  assert.equal(checkPath('sub/.shipsheet/settings.json', { policy }), 'disallowed-dir');
+});
+test('a key inside a Shipsheet change note is still found', () => {
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR || '/tmp'), 'ss-'));
+  fs.mkdirSync(path.join(dir, '.shipsheet/changes'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'README.md'), '# demo\n');
+  fs.writeFileSync(path.join(dir, '.shipsheet/changes/note.md'), 'Key: ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8' + '\n');
+  const res = runGate(candidate([dir]), gateOpts());
+  assert.ok(!res.findings.some((x) => x.rule === 'disallowed-dir'), 'no dir find');
+  assert.ok(res.findings.some((x) => x.file === '.shipsheet/changes/note.md'), 'content still scanned');
 });

@@ -35,6 +35,30 @@
       "reason": "state file ossemble ships on purpose, one exact path; content still scanned"
     },
     {
+      "id": "shipsheet-changes",
+      "glob": ".shipsheet/changes/*.md",
+      "rules": [
+        "disallowed-dir"
+      ],
+      "reason": "change-note files every product using Shipsheet commits, one folder deep; content still scanned"
+    },
+    {
+      "id": "shipsheet-not-shipped",
+      "glob": ".shipsheet/not-shipped",
+      "rules": [
+        "disallowed-dir"
+      ],
+      "reason": "list file every product using Shipsheet commits, one exact path; content still scanned"
+    },
+    {
+      "id": "shipsheet-settings",
+      "glob": ".shipsheet/settings.json",
+      "rules": [
+        "disallowed-dir"
+      ],
+      "reason": "settings file every product using Shipsheet commits, one exact path; content still scanned"
+    },
+    {
       "id": "ossemble-template-pre-commit",
       "glob": "templates/*/.pre-commit-config.yaml",
       "rules": [
