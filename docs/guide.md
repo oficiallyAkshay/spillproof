@@ -55,7 +55,7 @@ There are three events, and these are all their fields:
 | `every event` | `system` | `mac` or `linux`. |
 | `every event` | `$process_person_profile` | `false`: PostHog makes no person profile. |
 | `every event` | `$geoip_disable` | `true`: PostHog looks up no place from the address. |
-| `daily` | `runs` | Checks since the daily event before (or since your yes). |
+| `daily` | `runs` | Checks since the daily event before (or since your yes; a yes that names no time counts the whole record). A day whose send failed is tried again at the next check. |
 | `daily` | `finds` | Finds first seen in those checks. |
 | `daily` | `fixed` | Finds fixed in those checks. |
 | `daily` | `open_leaks` | Finds still open. |
