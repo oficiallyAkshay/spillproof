@@ -65,7 +65,13 @@ jobs:
         id: ver
         if: steps.v.outputs.due == 'true'
         run: echo "version=$(node -p "require('./shipsheet.json').version")" >> "${GITHUB_OUTPUT}"
-      # Trusted publishing needs npm 11.5.1 or newer, which Node 24 brings. The version is the one Shipsheet picked.
+      # The Shipsheet action sets up Node 22 (npm 10) for the steps after it. Trusted publishing needs npm 11.5.1 or newer,
+      # which Node 24 brings, so Node 24 is set up again here, after the last Shipsheet step and before the publish.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.v.outputs.due == 'true'
+        with:
+          node-version: "24"
+      # The version is the one Shipsheet picked.
       - name: publish on npm
         if: steps.v.outputs.due == 'true'
         env:
