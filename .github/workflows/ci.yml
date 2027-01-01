@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Every day too, so a break from outside (a new gitleaks, a runner change) shows without a change. A schedule runs on main.
+  schedule:
+    - cron: "17 5 * * *"
 
 permissions: {}
 
