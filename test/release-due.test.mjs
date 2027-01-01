@@ -5,8 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../src/selfcheck.mjs';
+import { versionOf } from '../src/metrics.mjs';
 import { mk, sh } from './helpers.mjs';
-import { decide, decideHere, newestTag, nextTag, isRunFile } from '../scripts/release-due.mjs';
+import { decide, decideHere, newestTag, nextTag, isRunFile, newestPublished } from '../scripts/release-due.mjs';
 
 const put = (dir, file, text) => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text); };
 const commit = (dir, file, text) => { put(dir, file, text); sh(dir, ['add', '-A']); sh(dir, ['commit', '-q', '-m', `change ${file}`]); };
@@ -88,4 +89,36 @@ test('the workflows use the decision: a release due job on pull requests, a rele
   assert.match(rel, /workflow_dispatch/);
   assert.doesNotMatch(rel, /^\s*(schedule|- cron):/m);
   assert.doesNotMatch(rel.replace(/^\s*#.*$/gm, ''), /package\.json/);
+});
+
+test('a release with a feature raises the middle number and sets the last to 0; fixes alone raise the last by 1', () => {
+  assert.equal(nextTag('v0.3.7', true), 'v0.4.0');
+  assert.equal(nextTag('v0.3.7', false), 'v0.3.8');
+  assert.equal(nextTag('v0.9.2', true), 'v0.10.0');
+  assert.equal(decide({ tags: ['v0.3.7'], changed: ['src/a.mjs'], tagIsAncestor: true, added: ['.github/notes/x.svg'] }).next, 'v0.4.0');
+  assert.equal(decide({ tags: ['v0.3.7'], changed: ['src/a.mjs'], tagIsAncestor: true, messages: ['Add it\n\nKind: feature\n'] }).next, 'v0.4.0');
+  assert.equal(decide({ tags: ['v0.3.7'], changed: ['src/a.mjs'], tagIsAncestor: true, messages: ['Fix it\n\nKind: fix\n'] }).next, 'v0.3.8');
+});
+
+test('in a repository: a merge with a change note is a feature, one without is a fix', () => {
+  const dir = repo();
+  commit(dir, 'src/a.mjs', 'two');
+  assert.equal(here(dir).next, 'v0.3.2');
+  commit(dir, '.github/notes/new.svg', '<svg/>');
+  assert.deepEqual([here(dir).due, here(dir).next], [true, 'v0.4.0']);
+  sh(dir, ['tag', 'v0.4.0']);
+  commit(dir, 'src/a.mjs', 'three');
+  sh(dir, ['commit', '-q', '--allow-empty', '-m', 'Add more\n\nKind: feature']);
+  assert.equal(here(dir).next, 'v0.5.0');
+});
+
+test('each place that reads a version accepts a higher middle number', () => {
+  assert.equal(newestTag(['v0.3.9', 'v0.4.0', 'v0.3.20']), 'v0.4.0');
+  assert.equal(newestPublished(['0.3.9', '0.4.0', '0.3.20']), '0.4.0');
+  const dir = mk('rd-version-');
+  sh(dir, ['init', '-q', '-b', 'main']);
+  commit(dir, 'src/a.mjs', 'one');
+  sh(dir, ['tag', 'v0.4.0']);
+  assert.equal(versionOf(dir), '0.4.0');
+  assert.equal(decide({ tags: ['v0.4.0'], changed: ['src/a.mjs'], tagIsAncestor: true }).next, 'v0.4.1');
 });
