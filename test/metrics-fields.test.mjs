@@ -77,7 +77,9 @@ test('installed goes once, daily at most once a day, a fault at most once an hou
   const env = home(); const r = recorder();
   const go = (kind, props, now) => send(kind, props, { env, now, fetchImpl: r.fetchImpl, platform: 'linux' });
   assert.deepEqual([await go('installed', {}, NOW), await go('installed', {}, NOW + 86400000 * 30)], [true, false]);
-  assert.deepEqual([await go('daily', {}, NOW), await go('daily', {}, NOW + 3600000), await go('daily', {}, NOW + 86400000)], [true, false, true]);
+  assert.deepEqual([await go('daily', {}, NOW), await go('daily', {}, NOW + 3600000)], [true, false]);
+  fs.appendFileSync(path.join(env.SPILLPROOF_HOME, 'activity.jsonl'), `${JSON.stringify({ v: 1, at: new Date(NOW + 43200000).toISOString(), machine: 'build-box', repository: REPOS[1], public: null, step: 'push', agent: null, result: 'passed', ms: 5, finds: [] })}\n`);
+  assert.equal(await go('daily', {}, NOW + 86400000), true);
   const remote = PROPS.fault; const list = { class: 'private-list', place: 'push:list' };
   assert.deepEqual([await go('fault', remote, NOW), await go('fault', remote, NOW + 3599999), await go('fault', list, NOW + 1), await go('fault', remote, NOW + 3600000)], [true, false, true, true]);
   assert.equal(r.sent.at(-1).body.properties.system, 'linux');

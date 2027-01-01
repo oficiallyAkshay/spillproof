@@ -55,3 +55,11 @@ test('a server that refuses the event does not use up the day', async () => {
   await send('daily', {}, { env, now: NOW + 1000, fetchImpl: r.fetchImpl, platform: 'darwin' });
   assert.equal(r.sent.length, 1);
 });
+
+test('a home with a yes but no record sends no row of zeros and keeps the day open', async () => {
+  const env = home({ since: 0 }); const r = recorder();
+  fs.rmSync(path.join(env.SPILLPROOF_HOME, 'activity.jsonl'));
+  assert.equal(await send('daily', {}, { env, now: NOW, fetchImpl: r.fetchImpl, platform: 'darwin' }), false);
+  assert.equal(r.sent.length, 0);
+  assert.equal(fs.existsSync(path.join(env.SPILLPROOF_HOME, 'metrics-daily.json')), false);
+});

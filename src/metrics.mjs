@@ -134,6 +134,9 @@ export async function send(kind, props = {}, { env = process.env, now = Date.now
     const got = claim(home, name, due, now);
     if (!got) return false;
     const fields = kind === 'daily' ? dailyCounts(env, Math.max(got.last, Number(choiceOf(env).since) || 0), now) : props;
+    // A day with no check in the record is not a day of use: a home folder that holds a yes but no record (a service's own folder)
+    // used to send a row of zeros and use up the day. Nothing is sent, and the day stays open.
+    if (kind === 'daily' && !fields.runs) { got.undo(); return false; }
     const taken = await post(buildEvent(kind, fields, { now, platform }), fetchImpl);
     // A fault is tried again at the next hour only; the once-only `installed` and the day's counts go again at the next check.
     if (!taken && kind !== 'fault') got.undo();
