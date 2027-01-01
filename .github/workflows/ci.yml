@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Every day too, so a break from outside (a new gitleaks, a runner change) shows without a change. A schedule runs on main.
+  schedule:
+    - cron: "17 5 * * *"
 
 permissions: {}
 
@@ -509,10 +512,84 @@ jobs:
       - name: npm-linux
         run: node scripts/npm-linux.mjs
 
+  # One named step for each way a person sets spillproof up (scripts/setup-check.mjs): first, second-machine, no-rights, no-login, own-hooks,
+  # agent and removal. Each step starts from a clean home folder and a clean git config, installs the package packed from this checkout,
+  # and passes only when a made-up leak is refused (removal: when the hooks are gone). No step needs a GitHub sign-in.
+  setup-mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: install gitleaks
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/gitleaks.tar.gz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_arm64.tar.gz
+          echo "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5  ${RUNNER_TEMP}/gitleaks.tar.gz" | shasum -a 256 -c -
+          tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}" gitleaks
+          sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
+      - name: setup-mac-first
+        run: node scripts/setup-check.mjs mac first
+      - name: setup-mac-second-machine
+        run: node scripts/setup-check.mjs mac second-machine
+      - name: setup-mac-no-rights
+        run: node scripts/setup-check.mjs mac no-rights
+      - name: setup-mac-no-login
+        run: node scripts/setup-check.mjs mac no-login
+      - name: setup-mac-own-hooks
+        run: node scripts/setup-check.mjs mac own-hooks
+      - name: setup-mac-agent
+        run: node scripts/setup-check.mjs mac agent
+      - name: setup-mac-removal
+        run: node scripts/setup-check.mjs mac removal
+
+  # One named step for each way a person sets spillproof up (scripts/setup-check.mjs): first, second-machine, no-rights, no-login, own-hooks,
+  # agent and removal. Each step starts from a clean home folder and a clean git config, installs the package packed from this checkout,
+  # and passes only when a made-up leak is refused (removal: when the hooks are gone). No step needs a GitHub sign-in.
+  setup-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: install gitleaks
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/gitleaks.tar.gz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}" gitleaks
+          sudo install -m 0755 "${RUNNER_TEMP}/gitleaks" /usr/local/bin/gitleaks
+      - name: setup-linux-first
+        run: node scripts/setup-check.mjs linux first
+      - name: setup-linux-second-machine
+        run: node scripts/setup-check.mjs linux second-machine
+      - name: setup-linux-no-rights
+        run: node scripts/setup-check.mjs linux no-rights
+      - name: setup-linux-no-login
+        run: node scripts/setup-check.mjs linux no-login
+      - name: setup-linux-own-hooks
+        run: node scripts/setup-check.mjs linux own-hooks
+      - name: setup-linux-agent
+        run: node scripts/setup-check.mjs linux agent
+      - name: setup-linux-removal
+        run: node scripts/setup-check.mjs linux removal
+
   # The one context the branch ruleset requires. It exists on every run and is
   # the only job name the ruleset needs to know.
   ci:
-    needs: [test, versions, example, refuses, stops, contract, engine, metrics, shipsheet, app-alone, app-meets-engine, push-time, push-time-large]
+    needs: [test, versions, example, refuses, stops, contract, engine, metrics, shipsheet, app-alone, app-meets-engine, push-time, push-time-large, setup-mac, setup-linux]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -25,6 +25,8 @@ spillproof --setup --private-list-command '<a command that prints your private l
 
 It installs pre-commit (the staged changes), commit-msg (the message) and pre-push, and keeps hooks that were already there. Pre-commit and commit-msg warn and let a commit through when the list cannot be read; pre-push stops the push. From then on `git push` screens what the push would publish, and only that: the commits the remote lacks, for any branch or tag you push, not only the one you have checked out. It reads file text, file names, commit messages, authors, annotated tags, and files that a later commit of the same push removes. It stops the push for three things:
 
+To take it out again, run `spillproof --remove-setup`: it deletes the three hooks, gives git's `core.hooksPath` back to the folder it named before setup (or unsets it), and keeps your settings file.
+
 - Private content: a word from your private list, a private pattern, a secret, a home path or a private address, a personal email.
 - Private notes: a Claude memory folder, a `MEMORY.md`, a note file with its front matter, or `projects/<name>/inbox`.
 - Old history: a branch whose first commit is not a first commit of the remote's main. The settings key `ownRootBranches` lists the branches that may start on their own (default `badges` and `footfall`).
