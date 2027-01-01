@@ -65,6 +65,12 @@ jobs:
         id: ver
         if: steps.v.outputs.due == 'true' && steps.plan.outputs.release == 'true'
         run: echo "version=$(node -p "require('./shipsheet.json').version")" >> "${GITHUB_OUTPUT}"
+      # Stop before any publish when the planned version is already on npm: the tag of that version is missing.
+      - name: planned version is not on npm yet
+        if: steps.v.outputs.due == 'true' && steps.plan.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: node scripts/release-due.mjs --check-npm "${VERSION}" spillproof
       # The Shipsheet action sets up Node 22 (npm 10) for the steps after it. Trusted publishing needs npm 11.5.1 or newer,
       # which Node 24 brings, so Node 24 is set up again here, after the last Shipsheet step and before the publish.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

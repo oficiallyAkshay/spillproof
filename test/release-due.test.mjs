@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { ROOT } from '../src/selfcheck.mjs';
 import { versionOf } from '../src/metrics.mjs';
 import { mk, sh } from './helpers.mjs';
-import { decide, decideHere, newestTag, nextTag, isRunFile, newestPublished } from '../scripts/release-due.mjs';
+import { decide, decideHere, newestTag, nextTag, isRunFile, newestPublished, npmAhead } from '../scripts/release-due.mjs';
 
 const put = (dir, file, text) => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text); };
 const commit = (dir, file, text) => { put(dir, file, text); sh(dir, ['add', '-A']); sh(dir, ['commit', '-q', '-m', `change ${file}`]); };
@@ -121,4 +121,18 @@ test('each place that reads a version accepts a higher middle number', () => {
   sh(dir, ['tag', 'v0.4.0']);
   assert.equal(versionOf(dir), '0.4.0');
   assert.equal(decide({ tags: ['v0.4.0'], changed: ['src/a.mjs'], tagIsAncestor: true }).next, 'v0.4.1');
+});
+
+test('npmAhead names the missing tag when the planned version is already on npm', () => {
+  assert.match(npmAhead('0.3.22', ['0.3.21', '0.3.22']), /tag v0\.3\.22 is missing/);
+  assert.equal(npmAhead('0.3.23', ['0.3.21', '0.3.22']), null);
+  assert.equal(npmAhead('v0.3.22', ['0.3.22']) !== null, true);
+});
+
+test('release.yml checks npm for the planned version before it publishes', async () => {
+  const { readFileSync } = await import('node:fs');
+  const y = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
+  const a = y.indexOf('release-due.mjs --check-npm');
+  const b = y.indexOf('npm publish --provenance');
+  assert.ok(a > 0 && b > a);
 });
