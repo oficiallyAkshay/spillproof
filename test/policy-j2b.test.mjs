@@ -14,7 +14,7 @@ test('policy.json holds no waiver for a named file or lockfile of another reposi
   assert.equal(policyJson.fileRuleAllow, undefined);
   assert.deepEqual(policyJson.lockfileAllow.map((a) => a.glob), ['rust/Cargo.lock']);
   assert.equal(policyJson.lineAllow, undefined);
-  assert.deepEqual(policyJson.pathAllow.map((a) => a.glob), ['**/.gitignore', '**/.npmignore', '.pre-commit-config.yaml', '.ossemble/state.json', '.shipsheet/changes/*.md', '.shipsheet/not-shipped', '.shipsheet/settings.json', 'templates/*/.pre-commit-config.yaml', 'examples/*/.pre-commit-config.yaml', 'templates/coderabbit/.coderabbit.yaml']);
+  assert.deepEqual(policyJson.pathAllow.map((a) => a.glob), ['**/.gitignore', '**/.npmignore', '.pre-commit-config.yaml', '.ossemble/state.json', '.shipsheet/changes/*.md', '.shipsheet/feed.json', '.shipsheet/not-shipped', '.shipsheet/settings.json', 'templates/*/.pre-commit-config.yaml', 'examples/*/.pre-commit-config.yaml', 'templates/coderabbit/.coderabbit.yaml']);
 });
 test('rust/Cargo.lock is allowed, and a root Cargo.lock or another .lock is not', () => {
   const policy = loadPolicy();
@@ -45,7 +45,7 @@ test('a real-looking home path in test/mod.test.ts and test/hook-redact.test.ts 
 });
 test('the Shipsheet folder gives no disallowed-dir find, look-alikes still do', () => {
   const policy = loadPolicy();
-  for (const p of ['.shipsheet/changes/add-export.md', '.shipsheet/not-shipped', '.shipsheet/settings.json']) assert.equal(checkPath(p, { policy }), null, p);
+  for (const p of ['.shipsheet/changes/add-export.md', '.shipsheet/feed.json', '.shipsheet/not-shipped', '.shipsheet/settings.json']) assert.equal(checkPath(p, { policy }), null, p);
   assert.equal(checkPath('.shipsheet/other.json', { policy }), 'disallowed-dir');
   assert.equal(checkPath('.shipsheet/changes/a/b.md', { policy }), 'disallowed-dir');
   assert.equal(checkPath('.shipsheet/changes/a.json', { policy }), 'disallowed-dir');
