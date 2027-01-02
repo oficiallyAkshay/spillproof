@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../src/selfcheck.mjs';
+import { GITLEAKS } from '../src/gitleaks.mjs';
 import { runAudit, auditLines, parseTarget } from '../src/audit.mjs';
 import { readFiles, scanPrint } from '../src/asset.mjs';
 import { addAll } from '../src/gate.mjs';
@@ -333,7 +334,7 @@ test('release files are read several at a time with the same finds as one after 
   fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\nfor a; do last=$a; done\nid=\${last##*/}\n[ -f "${store}/$id" ] || exit 1\ncat "${store}/$id"\n`, { mode: 0o755 });
   const releases = Object.keys(files).map((id, i) => [i + 1, `v${i + 1}`, 'one', 'notes', [[Number(id), 'notes.txt', digestOf(files[id])]]]);
   releases.push([9, 'v9', 'one', 'notes', [[999, 'gone.txt', digestOf(plain)]]]);
-  const run = (parallel, dir) => { const gh = fakeGh({ lists: { releases }, assets: files }); gh.parallel = parallel; const res = audit(cleanRepo(), gh, { findingsDir: dir, env: { ...env, PATH: `${bin}:${process.env.PATH}` } }); return { res, read: gh.calls.filter((c) => c.startsWith('file ')) }; };
+  const run = (parallel, dir) => { const gh = fakeGh({ lists: { releases }, assets: files }); gh.parallel = parallel; const res = audit(cleanRepo(), gh, { findingsDir: dir, wait: () => {}, env: { ...env, PATH: `${bin}:${process.env.PATH}` } }); return { res, read: gh.calls.filter((c) => c.startsWith('file ')) }; };
   const one = run(false, mk('audit-state-'));
   const dir = mk('audit-state-');
   const many = run(true, dir);
@@ -343,7 +344,7 @@ test('release files are read several at a time with the same finds as one after 
   assert.equal(many.res.findings.length, 2);
   // The files read are kept: the next run (even in one process) downloads only the one that could not be read.
   const again = run(false, dir);
-  assert.deepEqual(again.read, ['file 999']);
+  assert.deepEqual([...new Set(again.read)], ['file 999'], 'only the one that could not be read is asked for again (three tries)');
   assert.deepEqual(again.res.findings, one.res.findings);
 });
 
@@ -372,4 +373,77 @@ test('an audit with a start time reads only the commits and files after it, and 
   const res = runAudit({ target: 'owner/name', opts: { ...opts(), since: '2026-12-01T00:00:00.000Z' }, gh, clone: cloneOf(d), fetchBytes: () => png(true), findingsDir: mk('audit-state-') });
   assert.deepEqual(whereOf(res), [], 'the old leak is not read again');
   assert.ok(res.notes.some((n) => /read only what changed since/.test(n)));
+});
+
+// A gh that answers as `inner` does, except that the named reads fail first with the given message, a number of times.
+const flaky = (inner, faults) => {
+  const seen = {};
+  const gh = (args) => {
+    const ep = args[2].split('?')[0].replace(/^repos\/[^/]+\/[^/]+\//, '');
+    const key = /^pulls\/\d+\/reviews$/.test(ep) ? `reviews:${ep.split('/')[1]}` : ep;
+    const f = faults[key];
+    if (f && (seen[key] = (seen[key] || 0) + 1) <= f.times) return { status: 1, stdout: '', stderr: f.stderr };
+    return inner(args);
+  };
+  gh.bytes = inner.bytes; gh.seen = seen;
+  return gh;
+};
+const noWait = { wait: () => {} };
+
+test('a read that GitHub refused for a limit or a fault that passes is tried again and the text is read', () => {
+  // unread before: one refused read of the reviews of a pull request named the whole part as not read
+  const limited = { times: 2, stderr: 'gh: API rate limit exceeded for user (HTTP 403)' };
+  const gh = flaky(leakyGh(), { 'reviews:2': limited, issues: { times: 1, stderr: 'HTTP 502: bad gateway' } });
+  const res = audit(cleanRepo(), gh, noWait);
+  assert.deepEqual(res.unreadable, []); assert.deepEqual(res.unreadableBy, {});
+  assert.ok(whereOf(res).includes('private-ip review:2:30'), 'the review is read now');
+  assert.ok(res.notes.some((n) => /3 GitHub reads were tried again/.test(n)), res.notes.join('|'));
+  // a read that keeps failing is still named, with its reason, and the repository is not clean
+  const stuck = audit(cleanRepo(), flaky(leakyGh(), { 'reviews:2': { times: 99, stderr: 'gh: API rate limit exceeded (HTTP 403)' } }), noWait);
+  assert.equal(stuck.pass, false);
+  assert.deepEqual(stuck.unreadable.map((u) => u.part), ['reviews']); assert.deepEqual(stuck.unreadableBy, { 'rate-limited': 1 });
+  assert.ok(auditLines(stuck).includes('not read by reason\trate-limited\t1'));
+});
+
+test('a text that was removed from GitHub is named as not found, and keeps the repository out of the clean count', () => {
+  const res = audit(cleanRepo(), flaky(leakyGh(), { 'reviews:2': { times: 99, stderr: 'gh: Not Found (HTTP 404)' } }), noWait);
+  assert.equal(res.pass, false);
+  assert.deepEqual(res.unreadableBy, { 'not-found': 1 });
+  assert.match(res.unreadable[0].why, /pulls\/2\/reviews/);
+  assert.ok(!JSON.stringify(res).includes(ADDR));
+});
+
+test('a picture and a release file that failed once are read on the next try', () => {
+  let n = 0; const fetchBytes = () => (++n < 3 ? null : png(true));
+  const res = audit(cleanRepo(), leakyGh(), { ...noWait, fetchBytes });
+  assert.deepEqual(res.unreadable, []);
+  assert.ok(whereOf(res).includes('image-metadata image:pull-request:3:body'));
+  const inner = leakyGh(); let k = 0;
+  const gh = Object.assign((a) => inner(a), { bytes: (a) => (++k < 2 ? { status: 1, stdout: null } : inner.bytes(a)) });
+  const r2 = audit(cleanRepo(), gh, noWait);
+  assert.deepEqual(r2.unreadable, []); assert.ok(whereOf(r2).includes('private-ip release:v1:asset:notes.txt'));
+  // a picture that is gone stays named after its tries
+  const gone = audit(cleanRepo(), leakyGh(), { ...noWait, fetchBytes: () => null });
+  assert.deepEqual(gone.unreadableBy, { 'github-error': 1 }); assert.equal(gone.pass, false);
+});
+
+test('one text the scanner cannot read is named alone: the texts beside it are still read', () => {
+  // a scanner that fails on any group holding the marker, and otherwise is gitleaks
+  const dir = mk('fake-scanner-');
+  const bin = path.join(dir, 'gitleaks');
+  fs.writeFileSync(bin, `#!/bin/sh\nfor a in "$@"; do if [ "$prev" = "--source" ]; then src="$a"; fi; prev="$a"; done\nif grep -rq POISONED "$src" 2>/dev/null; then echo "boom" >&2; exit 2; fi\nexec "${GITLEAKS}" "$@"\n`, { mode: 0o755 });
+  const gh = fakeGh({ lists: { issues: [[1, 'fine', `text ${ADDR}`, false], [2, 'POISONED', 'fine', false], [3, 'also fine', 'fine', false]] } });
+  const res = audit(cleanRepo(), gh, { ...noWait, env: { ...process.env, SPILLPROOF_GITLEAKS: bin } });
+  assert.ok(whereOf(res).includes('private-ip issue:1:body'), 'the text before it is read');
+  assert.deepEqual(res.unreadable.map((u) => u.part), ['issues']);
+  assert.equal(res.unreadable.length, 1); assert.match(res.unreadable[0].why, /^issue:2:title could not be scanned/);
+  assert.deepEqual(res.unreadableBy, { 'scanner-failed': 1 }); assert.equal(res.pass, false);
+  assert.ok(!JSON.stringify(res).includes('POISONED'));
+});
+
+test('a text too large to scan is named with its reason and keeps the repository out of the clean count', () => {
+  const big = 'x'.repeat(1000);
+  const res = audit(cleanRepo(), fakeGh({ lists: { 'issues/comments': [[10, big]] } }), { ...noWait, maxText: 500 });
+  assert.equal(res.pass, false); assert.deepEqual(res.unreadableBy, { 'too-large': 1 });
+  assert.match(res.unreadable[0].why, /^comment:10 is too large to read/);
 });
