@@ -123,9 +123,10 @@ export function textFindingsAt(texts, env = process.env, extraToml, mode) {
     if (early) return { fault: early };
     const ign = path.join(tmp, 'ignore'); fs.mkdirSync(ign);
     const src = path.join(tmp, 'src'); fs.mkdirSync(src);
-    texts.forEach(([, t], i) => fs.writeFileSync(path.join(src, `t${i}`), String(t ?? '')));
+    // A text may carry a third part, a code extension: the file is then named with it, so a rule that treats code files apart reads it as code.
+    texts.forEach(([, t, ext], i) => fs.writeFileSync(path.join(src, `t${i}${/^\.[a-z]{1,5}$/.test(ext || '') ? ext : ''}`), String(t ?? '')));
     const res = pass({ dir: src, noGit: true, reportFile: path.join(tmp, 'report.json'), ign, extraToml, keysOnly: mode === 'keys' });
     if (res.error) return { fault: failedFault(res.error) };
-    return { findings: res.entries.map((e) => { const at = Number(/t(\d+)$/.exec(String(e.File))?.[1]); return { rule: String(e.RuleID), file: texts[at]?.[0] ?? 'text', line: Number(e.StartLine) || 0, at }; }) };
+    return { findings: res.entries.map((e) => { const at = Number(/t(\d+)(?:\.[a-z]+)?$/.exec(String(e.File))?.[1]); return { rule: String(e.RuleID), file: texts[at]?.[0] ?? 'text', line: Number(e.StartLine) || 0, at }; }) };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); NAMED = saved; }
 }
