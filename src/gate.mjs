@@ -102,14 +102,16 @@ export function runGate(target, opts = {}) {
   // 1. gitleaks: working tree and full history
   // An audit (opts.dedupHistory) reads each distinct change and each distinct added line once, on a limited gitleaks.
   const dedup = Boolean(opts.dedupHistory) && isGit;
+  // opts.since (a time): only the commits made after it, and the files they changed, are read.
+  const sinceRevs = opts.since && isGit ? ['--all', `--since=${opts.since}`] : ['--all'];
   let hist = null;
   if (dedup) {
-    const cs = readCommits(dir);
+    const cs = readCommits(dir, sinceRevs);
     hist = cs ? readHistory(dir, cs.map((c) => c.sha), { onAdded: (label, line, text) => scanLine(label, line, text), progress: opts.progress }) : { fault: 'the commit list could not be read' };
     if (hist.fault) { findings.push(unreadable('history-changes')); notes.push(`history: ${hist.fault}`); }
   }
   const gl = runGitleaks({ dir, isGit, findingsDir: outDir, runId, extraToml, limit: dedup, history: dedup ? (hist.fault ? {} : hist) : undefined });
-  addAll(findings, gl.findings);
+  const glStart = findings.length; addAll(findings, gl.findings);
 
   // file set: tree files plus anything that would ship
   const all = walk(dir);
@@ -121,7 +123,12 @@ export function runGate(target, opts = {}) {
   for (const f of pack.shipped) if (isGit && !inTree.has(f)) add('tarball-untracked', f);
   for (const i of pack.issues) findings.push(i);
   notes.push(`tarball mode: ${pack.mode}; ${pack.shipped.length} files would ship`);
-  const files = [...new Set([...(tracked || all.filter((f) => !f.endsWith('/'))), ...pack.shipped])].sort();
+  let files = [...new Set([...(tracked || all.filter((f) => !f.endsWith('/'))), ...pack.shipped])].sort();
+  if (opts.since && isGit) {
+    const ch = git(dir, ['log', '--all', `--since=${opts.since}`, '--name-only', '--format=', '-z']);
+    if (ch.error || ch.status !== 0) add('history-unreadable', 'changed-files');
+    else { const changed = new Set(ch.stdout.split('\0').map((x) => x.replace(/^\n+/, '')).filter(Boolean)); files = files.filter((f) => changed.has(f)); for (let i = findings.length - 1; i >= glStart; i--) if (!/^history/.test(findings[i].file) && !changed.has(findings[i].file)) findings.splice(i, 1); notes.push(`read only what changed since ${opts.since}: ${files.length} files`); }
+  }
   const nameTexts = files.map((f) => [f, f]);
   for (const f of all.filter((x) => x.endsWith('/'))) { const r = checkPath(f, { denyDirs, policy }); if (r) add(r, f); }
 
@@ -147,7 +154,7 @@ export function runGate(target, opts = {}) {
   // 3. identity + history text
   if (isGit) {
     // The commit log and the tags are read once, for the identity check and the text scan.
-    const commits = readCommits(dir); const tags = tagObjects(dir);
+    const commits = readCommits(dir, sinceRevs); const tags = tagObjects(dir);
     const id = checkIdentities(dir, { names: opts.allowedNames, emails: opts.allowedEmails, skipCommits: repo.commitAllow, commits, tags });
     addAll(findings, id.findings);
     // A history read that fails is a history-unreadable finding, never a skip.

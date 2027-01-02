@@ -16,7 +16,7 @@ test('the engine answers the command line of the contract', () => {
 test('a renamed word, a renamed flag or a flag the engine lacks fails', () => {
   const word = commands(); word.parts.rules.word = 'rule';
   assert.match(commandProblems(word).join('\n'), /rules .*bad_request/);
-  const flag = commands(); flag.parts.status.flags.from = '--since';
+  const flag = commands(); flag.parts.status.flags.from = '--no-such-flag';
   assert.match(commandProblems(flag).join('\n'), /does not know a flag/);
   const run = commands(); run.parts.report.flags.run = '--run';
   assert.match(commandProblems(run).join('\n'), /report .*does not know a flag/);
