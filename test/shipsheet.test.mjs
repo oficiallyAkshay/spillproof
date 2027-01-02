@@ -20,12 +20,12 @@ test('the ci job needs a shipsheet job that checks the change file of a pull req
   assert.match(job, /fetch-depth: 0/);
 });
 
-test('the release job asks Shipsheet for the version, publishes on npm, then makes the release and keeps the pin line', () => {
+test('the release job asks Shipsheet for the version, makes the release, then publishes on npm, and keeps the pin line', () => {
   const rel = code(read('.github/workflows/release.yml'));
   assert.equal(rel.match(STEP).length, 2, 'a trial step and a release step');
   const [trial, real] = [rel.indexOf('trial: true'), rel.indexOf('trial: false')];
   const npm = rel.indexOf('npm publish --provenance --access public');
-  assert.ok(trial > 0 && trial < npm && npm < real, 'trial, npm publish, release');
+  assert.ok(trial > 0 && trial < real && real < npm, 'trial, release, npm publish');
   assert.ok(rel.indexOf('node scripts/ci-passed.mjs') < trial);
   assert.match(rel, /mode: release/);
   assert.match(rel, /shipsheet\.json/);
@@ -78,4 +78,13 @@ test('a version already on npm stops the run with an error and is not skipped', 
   assert.match(then, /::error::/);
   assert.match(then, /exit 1/);
   assert.doesNotMatch(pub, /\belse\b/);
+});
+
+test('npm is never ahead of the tags: the release is made before npm publish, so a failed publish leaves nothing half done', () => {
+  const list = stepsOf(read('.github/workflows/release.yml'));
+  const at = (name) => list.findIndex((s) => s.includes(`name: ${name}`));
+  const pub = at('publish on npm');
+  assert.ok(at('publish the release with Shipsheet') < pub, 'the release comes before npm publish');
+  assert.ok(at('planned version is not on npm yet') < at('publish the release with Shipsheet'), 'the guard stays before any publish');
+  assert.ok(list[at('planned version is not on npm yet')].includes('scripts/release-due.mjs --check-npm'), 'the one guard');
 });
