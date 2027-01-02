@@ -65,7 +65,7 @@ jobs:
         id: ver
         if: steps.v.outputs.due == 'true' && steps.plan.outputs.release == 'true'
         run: echo "version=$(node -p "require('./shipsheet.json').version")" >> "${GITHUB_OUTPUT}"
-      # Stop before any publish when the planned version is already on npm: the tag of that version is missing.
+      # Stop before any publish when the planned version is already on npm: the GitHub release of that version is missing.
       - name: planned version is not on npm yet
         if: steps.v.outputs.due == 'true' && steps.plan.outputs.release == 'true'
         env:
