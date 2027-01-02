@@ -33,12 +33,12 @@ export function newestPublished(versions) {
   return tag ? tag.slice(1) : null;
 }
 
-// The problem when the planned version is already on npm (a release that reached npm but made no tag), else null.
-// The job stops on it before any publish: the tag of that version has to go on the commit npm built it from.
+// The problem when the planned version is already on npm (a release that reached npm but made no GitHub release), else null.
+// The job stops on it before any publish: the GitHub release of that version has to be made on its tag.
 export function npmAhead(planned, versions) {
   const v = String(planned || '').replace(/^v/, '');
   if (!v || !(versions || []).includes(v)) return null;
-  return `spillproof@${v} is already on npm but the tag v${v} is missing, so Shipsheet plans ${v} again. Put the tag v${v} on the commit that npm ${v} was built from (see its provenance), then run again. Nothing was published.`;
+  return `spillproof@${v} is already on npm but the GitHub release v${v} is missing, so Shipsheet, which counts from the newest GitHub release, plans ${v} again. Make the GitHub release v${v} on the existing tag (the commit that npm ${v} was built from; do not move the tag), then run again. Nothing was published.`;
 }
 
 export const nextTag = (tag, feature = false) => {

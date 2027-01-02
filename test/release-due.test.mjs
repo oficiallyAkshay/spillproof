@@ -123,8 +123,8 @@ test('each place that reads a version accepts a higher middle number', () => {
   assert.equal(decide({ tags: ['v0.4.0'], changed: ['src/a.mjs'], tagIsAncestor: true }).next, 'v0.4.1');
 });
 
-test('npmAhead names the missing tag when the planned version is already on npm', () => {
-  assert.match(npmAhead('0.3.22', ['0.3.21', '0.3.22']), /tag v0\.3\.22 is missing/);
+test('npmAhead names the missing GitHub release when the planned version is already on npm', () => {
+  assert.match(npmAhead('0.3.22', ['0.3.21', '0.3.22']), /GitHub release v0\.3\.22 is missing/);
   assert.equal(npmAhead('0.3.23', ['0.3.21', '0.3.22']), null);
   assert.equal(npmAhead('v0.3.22', ['0.3.22']) !== null, true);
 });
