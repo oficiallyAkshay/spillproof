@@ -360,3 +360,16 @@ test('the link of a code-scanning comment to the repository\'s own public page i
   assert.ok(words(run(`${comment}\n\nhttps://github.com/rowan-vale-org/${word}-web-extra/pull/1`)).length > 0);
   assert.ok(words(run(`https://github.com/other-org/${word}-web/security/code-scanning/12`)).length > 0);
 });
+
+test('an audit with a start time reads only the commits and files after it, and the lists GitHub can cut by time', () => {
+  const d = mk('audit-since-'); sh(d, ['init', '-q', '-b', 'main']);
+  const at = (date) => ({ GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date });
+  fs.writeFileSync(path.join(d, 'old.mjs'), `export const old = "${ADDR}";\n`); sh(d, ['add', '-A']); sh(d, ['commit', '-q', '-m', 'first'], OK, at('2026-01-01T00:00:00Z'));
+  fs.writeFileSync(path.join(d, 'new.mjs'), 'export const n = 1;\n'); sh(d, ['add', '-A']); sh(d, ['commit', '-q', '-m', 'second'], OK, at('2026-12-30T00:00:00Z'));
+  const full = audit(d, fakeGh());
+  assert.ok(full.findings.length > 0, 'a full read finds the old leak');
+  const gh = fakeGh();
+  const res = runAudit({ target: 'owner/name', opts: { ...opts(), since: '2026-12-01T00:00:00.000Z' }, gh, clone: cloneOf(d), fetchBytes: () => png(true), findingsDir: mk('audit-state-') });
+  assert.deepEqual(whereOf(res), [], 'the old leak is not read again');
+  assert.ok(res.notes.some((n) => /read only what changed since/.test(n)));
+});

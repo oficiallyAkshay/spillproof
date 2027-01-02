@@ -23,7 +23,7 @@ node bin/spillproof.mjs --setup [--private-list-command CMD] [--private-source S
 node bin/spillproof.mjs --remove-setup
 node bin/spillproof.mjs --pre-commit [repo]      (the pre-commit hook: the staged changes)
 node bin/spillproof.mjs --commit-msg FILE        (the commit-msg hook: the message)
-node bin/spillproof.mjs --audit [path|owner/name|url] [--json] [--resume]   (a whole repository, at any time)
+node bin/spillproof.mjs --audit [path|owner/name|url] [--json] [--resume] [--since time]   (a whole repository, at any time)
 node bin/spillproof.mjs --on-public owner/name                                (the audit by the general rules, for the `public` event; SPILLPROOF_ADMIN_TOKEN makes a sure find turn the repository private)
 node bin/spillproof.mjs --before-public [path|owner/name|url]               (the same audit; stops without a private list: run it before a repository goes public)
 node bin/spillproof.mjs --ci [--rules FILE] [repo]   (public rules only; a repository may give its own rules file)
@@ -129,7 +129,7 @@ node <checks>/scripts/app-public/check.mjs gets-in
    - **Output:** one line, `CLEAN` or `FAIL (<n> finds)`, then a table of rule, where and how many (tab separated); `--json` gives the same as `{ pass, finds, findings: [{ rule, where, count }], unreadable: [{ part, why }], notes, parts }`.
    - **Cost:** history is read once. Each distinct change is diffed once (`git diff-pairs`, git 2.49 or newer; with an older git the audit fails and says so) and each distinct added line is read once, so a file kept in two places and changed many times is not read again for each change. A file version over 1 MiB that is no image is read by its changes, and a note says how many. gitleaks runs on at most 2 cores at the lowest priority, and progress goes to standard error. Each release file is read once: GitHub names the content of a file, and the same content under the same name is not downloaded again, in this run or a later one. Its finds still count for each release. The record is `read-<hash>.jsonl` beside the activity record (mode 600, rule names and places only). New rules, another gitleaks or a changed private list make every file be read again, and a file that could not be read is never kept.
    - **Exit code:** 0 clean, 1 finds, 2 a part could not be read, or a usage fault. A part that cannot be read (a failed GitHub call, a clone, a release file, an image, an archive, the private list, gitleaks) is named on a line `not read<TAB><part><TAB><why>` and fails the audit; it never counts as clean.
-   - **Progress and going on:** each part prints a progress line on standard error. A part that was read is saved (rule, place and count only, mode 600, in the findings folder); `--resume` goes on from those parts after a stop.
+   - **Progress and going on:** each part prints a progress line on standard error. A part that was read is saved (rule, place and count only, mode 600, in the findings folder); `--resume` goes on from those parts after a stop. `--since <time>` reads only the commits and files changed after that time, and only the issues and comments GitHub lists as changed after it.
 4. **Before a repository goes public**: `spillproof --before-public <path>` is the same audit and stops when no private list command is set. GitHub has no hook for the visibility switch, so the owner or the factory runs this command first.
 
 The private list is read through one small source interface (`PRIVATE_SOURCES` in `src/privaterules.mjs`); the command source is the one built so far.

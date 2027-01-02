@@ -98,11 +98,11 @@ export function runAudit({ target, opts = {}, gh, env = process.env, clone, fetc
         const f = g(['fetch', '-q', '--force', 'origin', '+refs/heads/*:refs/remotes/origin/*', '+refs/tags/*:refs/tags/*', '+refs/pull/*/head:refs/spillproof/pull/*']);
         if (f.status !== 0) bad.push('the branches, tags or pull request heads could not be fetched');
       }
-      const res = runGate(dir, { ...opts, findingsDir: outDir, dedupHistory: true, progress: (m) => log(m) });
+      const res = runGate(dir, { ...opts, since: opts.since, findingsDir: outDir, dedupHistory: true, progress: (m) => log(m) });
       if (res.fault) bad.push(res.fault.split('\n')[0].slice(0, 200));
       const findings = [];
       for (const f of res.findings) { if (READ_FAIL.test(f.rule)) bad.push(`${f.rule} at ${f.file}`); else findings.push(f); }
-      for (const n of res.notes) if (/skipped|^history: /.test(n)) notes.push(n);
+      for (const n of res.notes) if (/skipped|^history: |^read only what changed/.test(n)) notes.push(n);
       return { findings, unreadable: bad };
     });
     if (t.kind === 'github') githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cacheDir: findingsDir || recordHome(env) || outDir });
@@ -117,6 +117,8 @@ export function runAudit({ target, opts = {}, gh, env = process.env, clone, fetc
 // The text parts of a GitHub repository.
 function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cacheDir }) {
   const F = t.full;
+  // opts.since: the lists GitHub can cut by time give only what changed after it.
+  const sinceQ = opts.since ? `&since=${encodeURIComponent(new Date(opts.since).toISOString())}` : '';
   // The same rules a tree file gets: the public and private rules in gitleaks, then the pattern file and the class rules.
   const command = opts.privateListCommand || env.SPILLPROOF_PRIVATE_LIST_COMMAND || '';
   let extraToml; let listFault = null;
@@ -163,12 +165,12 @@ function githubText({ t, opts, gh, env, fetchBytes, step, data, notes, log, cach
     const r = readTexts(texts);
     return { ...r, data: { images, nums } };
   });
-  textPart('issues', `repos/${F}/issues?state=all&per_page=100`, '.[] | [.number, .title, .body, (.pull_request != null)]', ([n, title, body, pr], add, nums) => {
+  textPart('issues', `repos/${F}/issues?state=all&per_page=100${sinceQ}`, '.[] | [.number, .title, .body, (.pull_request != null)]', ([n, title, body, pr], add, nums) => {
     const k = pr ? 'pull-request' : 'issue'; if (pr) nums.push(n);
     add(`${k}:${n}:title`, title); add(`${k}:${n}:body`, body);
   });
-  textPart('comments', `repos/${F}/issues/comments?per_page=100`, '.[] | [.id, .body]', ([id, body], add) => add(`comment:${id}`, body));
-  textPart('review-comments', `repos/${F}/pulls/comments?per_page=100`, '.[] | [.id, .body]', ([id, body], add) => add(`review-comment:${id}`, body));
+  textPart('comments', `repos/${F}/issues/comments?per_page=100${sinceQ}`, '.[] | [.id, .body]', ([id, body], add) => add(`comment:${id}`, body));
+  textPart('review-comments', `repos/${F}/pulls/comments?per_page=100${sinceQ}`, '.[] | [.id, .body]', ([id, body], add) => add(`review-comment:${id}`, body));
   step('reviews', () => {
     const findings = []; const unreadable = []; const images = [];
     for (const n of data.issues?.nums || []) {
