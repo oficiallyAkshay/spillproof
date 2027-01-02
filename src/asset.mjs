@@ -17,6 +17,11 @@ import { isBinary } from './files.mjs';
 export const MAX_ASSET = 200 * 1024 * 1024;
 
 // One downloaded file: image metadata, database or message export bytes, key and private text, and (for an archive) its files.
+// The code extension a text keeps when it is scanned: a code file inside an archive, and the disk of a disk image (it holds the app's
+// scripts), are read as code, where a property read of a field named local, lan or internal is no host name.
+const CODE_EXT = /^(?:mjs|cjs|js|jsx|ts|tsx|mts|cts|vue|svelte|astro|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|cs|php)$/;
+const codeExt = (ext, name) => (name === 'disk.bin' ? '.js' : CODE_EXT.test(ext) ? `.${ext}` : '');
+
 export function checkAsset(where, name, buf, env, extraToml, imageOnly = false) {
   const findings = []; const unreadable = [];
   const add = (rule, w = where) => findings.push({ rule, file: w });
@@ -36,7 +41,7 @@ export function checkAsset(where, name, buf, env, extraToml, imageOnly = false) 
         if (exiftoolPath() && exiftoolHasMeta(abs)) add('image-metadata', w);
         if (ext !== 'svg') return;
       }
-      scanned.push([w, b.toString(isBinary(b) ? 'latin1' : 'utf8')]);
+      scanned.push([w, b.toString(isBinary(b) ? 'latin1' : 'utf8'), codeExt(ext, n)]);
       if (!isBinary(b)) { const r = textRule(b.toString('utf8'), w); if (r) add(r, w); }
     };
     const ext = path.extname(name).toLowerCase();
